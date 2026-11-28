@@ -1,0 +1,443 @@
+organization:
+  get:
+    operationId: getOrganization
+    tags: [organization]
+    summary: The active organization and its settings
+    x-erp-permissions: [organization.read]
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: The organization.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Organization'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateOrganization
+    tags: [organization]
+    summary: Change organization name, timezone or settings
+    description: |
+      The base currency cannot be changed through the API. Currency minor units cannot change after
+      the first posted journal (422 SETTINGS_LOCKED_AFTER_POSTING).
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateOrganizationRequest'
+    responses:
+      '200':
+        description: The updated organization.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Organization'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+branches:
+  get:
+    operationId: listBranches
+    tags: [organization]
+    summary: Branches of the active organization
+    x-erp-permissions: [organization.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - $ref: './schemas.yaml#/StatusFilter'
+    responses:
+      '200':
+        description: A page of branches ordered by code.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/BranchList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createBranch
+    tags: [organization]
+    summary: Create a branch
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateBranchRequest'
+    responses:
+      '201':
+        description: The created branch.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Branch'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+branch:
+  get:
+    operationId: getBranch
+    tags: [organization]
+    summary: Get a branch
+    x-erp-permissions: [organization.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The branch.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Branch'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateBranch
+    tags: [organization]
+    summary: Rename or (de)activate a branch
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateLocationRequest'
+    responses:
+      '200':
+        description: The updated branch.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Branch'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+warehouses:
+  get:
+    operationId: listWarehouses
+    tags: [organization]
+    summary: Warehouses of the active organization
+    x-erp-permissions: [organization.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - $ref: './schemas.yaml#/StatusFilter'
+      - $ref: './schemas.yaml#/BranchFilter'
+    responses:
+      '200':
+        description: A page of warehouses ordered by code.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/WarehouseList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createWarehouse
+    tags: [organization]
+    summary: Create a warehouse in a branch
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateWarehouseRequest'
+    responses:
+      '201':
+        description: The created warehouse.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Warehouse'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+warehouse:
+  get:
+    operationId: getWarehouse
+    tags: [organization]
+    summary: Get a warehouse
+    x-erp-permissions: [organization.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The warehouse.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Warehouse'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateWarehouse
+    tags: [organization]
+    summary: Rename or (de)activate a warehouse
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateLocationRequest'
+    responses:
+      '200':
+        description: The updated warehouse.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Warehouse'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+registers:
+  get:
+    operationId: listRegisters
+    tags: [organization]
+    summary: POS registers of the active organization
+    x-erp-permissions: [organization.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - $ref: './schemas.yaml#/StatusFilter'
+      - $ref: './schemas.yaml#/BranchFilter'
+    responses:
+      '200':
+        description: A page of registers ordered by code.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/RegisterList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createRegister
+    tags: [organization]
+    summary: Create a register in a branch, linked to one of the branch's warehouses
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateRegisterRequest'
+    responses:
+      '201':
+        description: The created register.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Register'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+register:
+  get:
+    operationId: getRegister
+    tags: [organization]
+    summary: Get a register
+    x-erp-permissions: [organization.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The register.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Register'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateRegister
+    tags: [organization]
+    summary: Rename or (de)activate a register
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateLocationRequest'
+    responses:
+      '200':
+        description: The updated register.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Register'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795884736956,
+      "tag": "0000_init_organizations",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795888938853,
+      "tag": "0001_phase1_identity_organization_accounting",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795888982805,
+      "tag": "0002_accounting_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795889128886,
+      "tag": "0003_uuidv7_server_defaults",
+      "breakpoints": true
+    }
+  ]
+}

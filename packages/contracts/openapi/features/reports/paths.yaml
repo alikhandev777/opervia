@@ -1,0 +1,48 @@
+trialBalance:
+  get:
+    operationId: getTrialBalance
+    tags: [reports]
+    summary: Trial balance from posted journal lines
+    description: |
+      Opening balances are all posted lines before `fromDate`; period movements are posted lines
+      from `fromDate` to `toDate` inclusive; closing = opening + period. Reversed entries and their
+      reversals are both included (they net to zero). Amounts are quantised to the organization's
+      currency minor units. Totals of debit and credit columns are equal for every column pair.
+    x-erp-permissions: [reports.financial.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: fromDate
+        in: query
+        required: true
+        schema:
+          $ref: '../../shared/schemas.yaml#/BusinessDate'
+      - name: toDate
+        in: query
+        required: true
+        schema:
+          $ref: '../../shared/schemas.yaml#/BusinessDate'
+      - name: includeZero
+        in: query
+        required: false
+        description: Include posting accounts with no balance and no movement.
+        schema:
+          type: boolean
+          default: false
+    responses:
+      '200':
+        description: The trial balance.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/TrialBalance'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

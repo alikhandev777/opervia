@@ -1,0 +1,5 @@
+{
+  "extends": "@erp/config-typescript/react.json",
+  "compilerOptions": { "rootDir": "test/mocks", "outDir": "dist-test" },
+  "include": ["test/mocks"]
+}

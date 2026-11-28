@@ -1,0 +1,5 @@
+{
+  "extends": "@erp/config-typescript/node.json",
+  "compilerOptions": { "rootDir": ".", "noEmit": true },
+  "include": ["src", "test", "vitest.config.ts"]
+}

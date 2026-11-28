@@ -1,0 +1,5 @@
+{
+  "extends": "@erp/config-typescript/react.json",
+  "compilerOptions": { "rootDir": ".", "noEmit": true, "types": ["vite/client"] },
+  "include": ["src", ".storybook", "vitest.config.ts", "vitest.setup.ts"]
+}

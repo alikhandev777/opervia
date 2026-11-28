@@ -1,0 +1,47 @@
+{
+  "name": "@erp/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test/mocks": {
+      "types": "./dist-test/index.d.ts",
+      "default": "./dist-test/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.mocks.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@erp/config-eslint": "workspace:*",
+    "@erp/config-typescript": "workspace:*",
+    "@faker-js/faker": "10.6.0",
+    "@tanstack/react-query": "5.107.1",
+    "@types/react": "19.3.0",
+    "eslint": "10.15.0",
+    "jsdom": "31.0.1",
+    "msw": "3.0.5",
+    "react": "19.3.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  },
+  "dependencies": {
+    "@erp/contracts": "workspace:*"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "react": "^19.0.0"
+  },
+  "files": [
+    "dist",
+    "dist-test"
+  ]
+}

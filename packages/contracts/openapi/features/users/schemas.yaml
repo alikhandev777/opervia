@@ -1,0 +1,111 @@
+UserStatus:
+  type: string
+  enum: [ACTIVE, DISABLED]
+RoleAssignment:
+  type: object
+  additionalProperties: false
+  required: [roleId, roleCode, roleName, branchId]
+  properties:
+    roleId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    roleCode:
+      type: string
+    roleName:
+      type: string
+    branchId:
+      type: [string, 'null']
+      format: uuid
+RoleAssignmentInput:
+  type: object
+  description: An organization-wide assignment applies throughout the organization. A branch assignment grants journal operations for that branch and read access to shared accounting reference data. Organization administration, audit and the organization-wide trial balance require organization-wide grants.
+  additionalProperties: false
+  required: [roleId, branchId]
+  properties:
+    roleId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    branchId:
+      type: [string, 'null']
+      format: uuid
+      description: null = organization-wide.
+User:
+  type: object
+  additionalProperties: false
+  required:
+    [id, email, displayName, status, membershipStatus, roleAssignments, lastLoginAt, createdAt]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    email:
+      type: string
+    displayName:
+      type: string
+    status:
+      $ref: '#/UserStatus'
+    membershipStatus:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    roleAssignments:
+      type: array
+      items:
+        $ref: '#/RoleAssignment'
+    lastLoginAt:
+      type: [string, 'null']
+      format: date-time
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+UserList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/User'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+CreateUserRequest:
+  type: object
+  additionalProperties: false
+  required: [email, displayName, initialPassword, roleAssignments]
+  properties:
+    email:
+      $ref: '../../shared/schemas.yaml#/Email'
+    displayName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    initialPassword:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 256
+      description: Initial password (12+ characters). Communicate it out of band.
+    roleAssignments:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/RoleAssignmentInput'
+UpdateUserMembershipRequest:
+  type: object
+  additionalProperties: false
+  required: [membershipStatus]
+  properties:
+    membershipStatus:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+ReplaceRoleAssignmentsRequest:
+  type: object
+  additionalProperties: false
+  required: [assignments]
+  properties:
+    assignments:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/RoleAssignmentInput'

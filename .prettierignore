@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+.turbo
+.local
+pnpm-lock.yaml
+storybook-static
+playwright-report
+test-results
+packages/contracts/src/generated
+packages/api-client/src/generated
+packages/api-client/test/mocks
+packages/db/migrations/meta
+apps/web/src/routeTree.gen.ts
+docs/ERP_MASTER_SPEC_V3.md
+packages/contracts/dist
+packages/ui/components.json

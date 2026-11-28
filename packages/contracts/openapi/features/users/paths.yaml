@@ -1,0 +1,182 @@
+users:
+  get:
+    operationId: listUsers
+    tags: [users]
+    summary: List members of the active organization
+    x-erp-permissions: [users.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - name: q
+        in: query
+        required: false
+        description: Case-insensitive match on email or display name.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+    responses:
+      '200':
+        description: A page of users, ordered by display name.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/UserList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createUser
+    tags: [users]
+    summary: Create a user and add them to the active organization
+    description: |
+      Creates a new global user with an initial password and an active membership in the active
+      organization with the given role assignments. An email already registered returns 409
+      EMAIL_IN_USE (cross-organization invitations arrive in a later phase).
+    x-erp-permissions: [users.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateUserRequest'
+    responses:
+      '201':
+        description: The created user.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/User'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+user:
+  get:
+    operationId: getUser
+    tags: [users]
+    summary: Get a member of the active organization
+    x-erp-permissions: [users.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The user.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/User'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateUserMembership
+    tags: [users]
+    summary: Activate or deactivate a user's membership in the active organization
+    description: Deactivation revokes the user's sessions scoped to this organization. You cannot deactivate yourself.
+    x-erp-permissions: [users.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateUserMembershipRequest'
+    responses:
+      '200':
+        description: The updated user.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/User'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+userRoleAssignments:
+  put:
+    operationId: replaceUserRoleAssignments
+    tags: [users]
+    summary: Replace a user's role assignments in the active organization
+    description: |
+      Replaces all assignments. `branchId: null` grants the role organization-wide; a branch id
+      grants it only while that branch is active. The organization must keep at least one active
+      member who can manage users and roles (422 LAST_ADMINISTRATOR).
+    x-erp-permissions: [users.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/ReplaceRoleAssignmentsRequest'
+    responses:
+      '200':
+        description: The user with the new assignments.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/User'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

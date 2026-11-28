@@ -1,0 +1,100 @@
+SystemStatus:
+  type: object
+  additionalProperties: false
+  required: [status, service, apiVersion, serverTime, database]
+  properties:
+    status:
+      type: string
+      enum: [ok, degraded]
+      description: '`degraded` when a required dependency (e.g. the database) is unavailable.'
+    service:
+      type: string
+      examples: ['erp-api']
+    apiVersion:
+      type: string
+      description: Contract version served by this API.
+      examples: ['0.1.0']
+    serverTime:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    database:
+      $ref: '#/DatabaseStatus'
+DatabaseStatus:
+  type: object
+  additionalProperties: false
+  required: [status, latencyMs, appliedMigrations]
+  properties:
+    status:
+      type: string
+      enum: [up, down]
+    latencyMs:
+      type: [integer, 'null']
+      minimum: 0
+      description: Round-trip time of the status query; null when the database is down.
+    appliedMigrations:
+      type: [integer, 'null']
+      minimum: 0
+      description: Number of applied schema migrations; null when unknown.
+ContractProbeRequest:
+  type: object
+  additionalProperties: false
+  required: [amount, quantity, currency, businessDate, note]
+  properties:
+    amount:
+      $ref: '../../shared/schemas.yaml#/UnitPrice'
+    quantity:
+      $ref: '../../shared/schemas.yaml#/Quantity'
+    currency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    businessDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    note:
+      description: Required but nullable (demonstrates nullable vs optional).
+      type: [string, 'null']
+      maxLength: 200
+    label:
+      description: Optional (may be omitted, but not null).
+      type: string
+      minLength: 1
+      maxLength: 40
+ContractProbeResult:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      probeId,
+      scale,
+      rounding,
+      amount,
+      quantity,
+      currency,
+      businessDate,
+      note,
+      lineTotal,
+      receivedAt,
+    ]
+  properties:
+    probeId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    scale:
+      type: integer
+      minimum: 0
+      maximum: 6
+    rounding:
+      type: string
+      enum: [HALF_UP, HALF_EVEN]
+    amount:
+      $ref: '../../shared/schemas.yaml#/UnitPrice'
+    quantity:
+      $ref: '../../shared/schemas.yaml#/Quantity'
+    currency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    businessDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    note:
+      type: [string, 'null']
+    label:
+      type: string
+    lineTotal:
+      $ref: '../../shared/schemas.yaml#/Money'
+    receivedAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'

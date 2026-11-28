@@ -1,0 +1,130 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
+import { createRequire } from 'node:module';
+import fastifyCookie from '@fastify/cookie';
+import fastifyHelmet from '@fastify/helmet';
+import fastifySwagger from '@fastify/swagger';
+import fastifySwaggerUi from '@fastify/swagger-ui';
+import { type DynamicModule, Module } from '@nestjs/common';
+import { APP_FILTER, NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { Logger } from 'pino';
+import type { AppConfig } from './core/config/app-config.ts';
+import { ConfigModule } from './core/config/config.module.ts';
+import { ContractModule } from './core/contract/contract.module.ts';
+import { DatabaseModule } from './core/db/database.module.ts';
+import { ProblemDetailsFilter } from './core/errors/problem-details.filter.ts';
+import { HealthModule } from './core/health/health.controller.ts';
+import { createLogger, PinoNestLogger } from './core/logging/logger.ts';
+import { PlatformModule } from './core/platform/platform.module.ts';
+import { SecurityModule } from './core/security/security.module.ts';
+import { AccountingModule } from './modules/accounting/public.ts';
+import { AuditModule } from './modules/audit/public.ts';
+import { AuthModule } from './modules/auth/public.ts';
+import { OrganizationModule } from './modules/organization/public.ts';
+import { ReportsModule } from './modules/reports/public.ts';
+import { RolesModule } from './modules/roles/public.ts';
+import { SystemModule } from './modules/system/public.ts';
+import { UsersModule } from './modules/users/public.ts';
+
+export const API_PREFIX = 'api/v1';
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
+
+@Module({})
+export class AppModule {
+  static forRoot(config: AppConfig): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        ConfigModule.forRoot(config),
+        DatabaseModule,
+        PlatformModule,
+        ContractModule,
+        SecurityModule,
+        HealthModule,
+        AuthModule,
+        RolesModule,
+        UsersModule,
+        OrganizationModule,
+        AccountingModule,
+        ReportsModule,
+        AuditModule,
+        SystemModule.register({ contractProbeEnabled: config.contractProbeEnabled }),
+      ],
+      providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+    };
+  }
+}
+
+export interface RouteRecord {
+  method: string;
+  url: string;
+}
+
+/** Fastify adapter with structured logging, request IDs, body limits and route inventory. */
+export function buildAdapter(
+  config: AppConfig,
+  logger: Logger,
+  routes: RouteRecord[] = [],
+): FastifyAdapter {
+  const adapter = new FastifyAdapter({
+    loggerInstance: logger,
+    bodyLimit: config.bodyLimitBytes,
+    trustProxy: config.trustProxy,
+    genReqId: (req: IncomingMessage) => {
+      const incoming = req.headers['x-request-id'];
+      return typeof incoming === 'string' && REQUEST_ID_PATTERN.test(incoming)
+        ? incoming
+        : randomUUID();
+    },
+  });
+  const fastify = adapter.getInstance();
+  fastify.addHook('onRoute', (route) => {
+    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    for (const method of methods) routes.push({ method: String(method), url: route.url });
+  });
+  fastify.addHook('onSend', async (request, reply) => {
+    void reply.header('x-request-id', request.id);
+  });
+  return adapter;
+}
+
+/** Registers plugins and global settings. Must run before `app.init()`. */
+export async function configureApp(app: NestFastifyApplication, config: AppConfig): Promise<void> {
+  app.setGlobalPrefix(API_PREFIX, { exclude: ['health/live', 'health/ready'] });
+  await app.register(fastifyCookie);
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        frameAncestors: ["'none'"],
+      },
+    },
+  });
+  if (config.apiDocsEnabled) {
+    // Serve the canonical Redocly bundle; never generate a competing contract from decorators.
+    const require = createRequire(import.meta.url);
+    const document = require('@erp/contracts/openapi.json') as Record<string, unknown>;
+    await app.register(fastifySwagger, { mode: 'static', specification: { document } } as never);
+    await app.register(fastifySwaggerUi, { routePrefix: '/api/docs' });
+  }
+  app.enableShutdownHooks();
+}
+
+export async function createApp(
+  config: AppConfig,
+): Promise<{ app: NestFastifyApplication; routes: RouteRecord[] }> {
+  const logger = createLogger(config);
+  const routes: RouteRecord[] = [];
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.forRoot(config),
+    buildAdapter(config, logger, routes),
+    { logger: new PinoNestLogger(logger), abortOnError: false },
+  );
+  await configureApp(app, config);
+  return { app, routes };
+}

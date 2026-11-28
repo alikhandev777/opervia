@@ -1,0 +1,79 @@
+AuditActor:
+  type: object
+  additionalProperties: false
+  required: [id, displayName]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    displayName:
+      type: string
+AuditEvent:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      occurredAt,
+      action,
+      entityType,
+      entityId,
+      actor,
+      branchId,
+      reason,
+      correlationId,
+      before,
+      after,
+      metadata,
+    ]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    occurredAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    action:
+      type: string
+    entityType:
+      type: string
+    entityId:
+      type: [string, 'null']
+    actor:
+      oneOf:
+        - $ref: '#/AuditActor'
+        - type: 'null'
+    branchId:
+      type: [string, 'null']
+      format: uuid
+    reason:
+      type: [string, 'null']
+    correlationId:
+      type: [string, 'null']
+    before:
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/JsonObject'
+        - type: 'null'
+    after:
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/JsonObject'
+        - type: 'null'
+    metadata:
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/JsonObject'
+        - type: 'null'
+AuditEventList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AuditEvent'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0

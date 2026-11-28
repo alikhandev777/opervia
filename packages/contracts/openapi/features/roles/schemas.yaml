@@ -1,0 +1,110 @@
+PermissionCode:
+  type: string
+  pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+  examples: ['journal.post']
+Permission:
+  type: object
+  additionalProperties: false
+  required: [code, module, description]
+  properties:
+    code:
+      $ref: '#/PermissionCode'
+    module:
+      type: string
+    description:
+      type: string
+PermissionList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Permission'
+RoleCode:
+  type: string
+  pattern: '^[a-z][a-z0-9_]{1,47}$'
+  examples: ['accountant']
+Role:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, description, isSystem, permissions, assignedUserCount, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      $ref: '#/RoleCode'
+    name:
+      type: string
+    description:
+      type: [string, 'null']
+    isSystem:
+      type: boolean
+    permissions:
+      type: array
+      items:
+        $ref: '#/PermissionCode'
+    assignedUserCount:
+      type: integer
+      minimum: 0
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+RoleList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Role'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+CreateRoleRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, permissions]
+  properties:
+    code:
+      $ref: '#/RoleCode'
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: [string, 'null']
+      maxLength: 500
+    permissions:
+      type: array
+      maxItems: 200
+      uniqueItems: true
+      items:
+        $ref: '#/PermissionCode'
+UpdateRoleRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: [string, 'null']
+      maxLength: 500
+    permissions:
+      type: array
+      maxItems: 200
+      uniqueItems: true
+      items:
+        $ref: '#/PermissionCode'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'

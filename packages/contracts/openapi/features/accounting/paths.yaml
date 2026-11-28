@@ -1,0 +1,660 @@
+fiscalYears:
+  get:
+    operationId: listFiscalYears
+    tags: [accounting]
+    summary: Fiscal years with their periods
+    x-erp-permissions: [accounting.period.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+    responses:
+      '200':
+        description: A page of fiscal years, newest first.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/FiscalYearList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createFiscalYear
+    tags: [accounting]
+    summary: Create a fiscal year with twelve monthly periods
+    description: |
+      The year starts on `startDate` (the first day of a month) and has twelve monthly OPEN
+      periods. Overlapping fiscal years are rejected (409 FISCAL_YEAR_OVERLAP).
+    x-erp-permissions: [accounting.period.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateFiscalYearRequest'
+    responses:
+      '201':
+        description: The created fiscal year.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/FiscalYear'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+fiscalPeriodClose:
+  post:
+    operationId: closeFiscalPeriod
+    tags: [accounting]
+    summary: Soft-close or close a fiscal period
+    description: |
+      SOFT_CLOSED allows posting only with `journal.post_soft_closed`; CLOSED blocks all posting.
+      Takes a lock that conflicts with concurrent postings into the period, so a posting either
+      commits before the close or is rejected after it.
+    x-erp-permissions: [accounting.period.close]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CloseFiscalPeriodRequest'
+    responses:
+      '200':
+        description: The period with its new status.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/FiscalPeriod'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+fiscalPeriodReopen:
+  post:
+    operationId: reopenFiscalPeriod
+    tags: [accounting]
+    summary: Reopen a soft-closed or closed fiscal period
+    x-erp-permissions: [accounting.period.reopen]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/ReopenFiscalPeriodRequest'
+    responses:
+      '200':
+        description: The reopened period.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/FiscalPeriod'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+accounts:
+  get:
+    operationId: listAccounts
+    tags: [accounting]
+    summary: Chart of accounts
+    x-erp-permissions: [accounting.account.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '../../shared/schemas.yaml#/EntityStatus'
+      - name: accountType
+        in: query
+        required: false
+        schema:
+          $ref: './schemas.yaml#/AccountType'
+      - name: postingOnly
+        in: query
+        required: false
+        description: When true, only posting (leaf) accounts are returned.
+        schema:
+          type: boolean
+      - name: q
+        in: query
+        required: false
+        description: Case-insensitive match on code prefix or name.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+    responses:
+      '200':
+        description: A page of accounts ordered by code.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AccountList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createAccount
+    tags: [accounting]
+    summary: Create an account
+    x-erp-permissions: [accounting.account.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateAccountRequest'
+    responses:
+      '201':
+        description: The created account.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Account'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+account:
+  get:
+    operationId: getAccount
+    tags: [accounting]
+    summary: Get an account
+    x-erp-permissions: [accounting.account.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The account.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Account'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateAccount
+    tags: [accounting]
+    summary: Change an account's name, subtype, parent or status
+    description: Type, normal balance and posting flag are fixed after creation. Accounts in use can be deactivated but never deleted.
+    x-erp-permissions: [accounting.account.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateAccountRequest'
+    responses:
+      '200':
+        description: The updated account.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Account'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+accountMappings:
+  get:
+    operationId: listAccountMappings
+    tags: [accounting]
+    summary: Posting key catalog with the currently mapped accounts
+    x-erp-permissions: [accounting.mapping.read]
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Every supported posting key and its mapping (or null).
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AccountMappingList'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+accountMapping:
+  put:
+    operationId: setAccountMapping
+    tags: [accounting]
+    summary: Map a posting key to an account
+    description: The account must be an active posting account of the type the key requires (422 MAPPING_ACCOUNT_INVALID).
+    x-erp-permissions: [accounting.mapping.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          $ref: './schemas.yaml#/MappingKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/SetAccountMappingRequest'
+    responses:
+      '200':
+        description: The mapping.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AccountMapping'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+journalEntries:
+  get:
+    operationId: listJournalEntries
+    tags: [accounting]
+    summary: Journal register
+    description: In a branch context, the journal register and individual journal commands cover only entries belonging entirely to that branch. Organization context covers all entries.
+    x-erp-permissions: [journal.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: './schemas.yaml#/JournalStatus'
+      - name: kind
+        in: query
+        required: false
+        schema:
+          $ref: './schemas.yaml#/JournalKind'
+      - name: fromDate
+        in: query
+        required: false
+        schema:
+          $ref: '../../shared/schemas.yaml#/BusinessDate'
+      - name: toDate
+        in: query
+        required: false
+        schema:
+          $ref: '../../shared/schemas.yaml#/BusinessDate'
+      - name: q
+        in: query
+        required: false
+        description: Match on entry number prefix or description.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+    responses:
+      '200':
+        description: A page of entries, newest business date first.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/JournalEntryList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createJournalEntry
+    tags: [accounting]
+    summary: Create a draft journal entry
+    description: Drafts may be unbalanced. Posting requires balance. Use kind OPENING for opening cash/bank balances. In a branch context, the entry belongs to the selected branch and all lines must belong to that branch or inherit it.
+    x-erp-permissions: [journal.create]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateJournalEntryRequest'
+    responses:
+      '201':
+        description: The draft.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/JournalEntry'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+journalEntry:
+  get:
+    operationId: getJournalEntry
+    tags: [accounting]
+    summary: Get a journal entry with its lines
+    x-erp-permissions: [journal.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The entry.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/JournalEntry'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateJournalEntry
+    tags: [accounting]
+    summary: Change a draft journal entry
+    description: Only drafts can change (409 INVALID_STATE). `lines`, when sent, replaces all lines.
+    x-erp-permissions: [journal.create]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateJournalEntryRequest'
+    responses:
+      '200':
+        description: The updated draft.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/JournalEntry'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+journalEntryCancel:
+  post:
+    operationId: cancelJournalEntry
+    tags: [accounting]
+    summary: Cancel a draft journal entry
+    x-erp-permissions: [journal.create]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/VersionedCommand'
+    responses:
+      '200':
+        description: The cancelled entry.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/JournalEntry'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+journalEntryPost:
+  post:
+    operationId: postJournalEntry
+    tags: [accounting]
+    summary: Post a draft journal entry
+    description: |
+      Atomically validates balance (UNBALANCED_JOURNAL), accounts (ACCOUNT_NOT_POSTABLE,
+      CONTROL_ACCOUNT_RESTRICTED), amount precision (AMOUNT_PRECISION_EXCEEDED) and the fiscal period
+      (PERIOD_NOT_FOUND, PERIOD_CLOSED), assigns the entry number and records audit and outbox
+      events. Idempotent per `Idempotency-Key`.
+    x-erp-permissions: [journal.post]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+      - $ref: '../../shared/parameters.yaml#/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/VersionedCommand'
+    responses:
+      '200':
+        description: The posted entry.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/JournalEntry'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+journalEntryReverse:
+  post:
+    operationId: reverseJournalEntry
+    tags: [accounting]
+    summary: Reverse a posted journal entry
+    description: |
+      Posts a new REVERSAL entry with debits and credits swapped, dated `businessDate` (which must
+      fall in a period that accepts postings), and links both entries. The original stays in history.
+      An entry can be reversed once; reversal entries cannot be reversed. Idempotent per `Idempotency-Key`.
+    x-erp-permissions: [journal.reverse]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+      - $ref: '../../shared/parameters.yaml#/IdempotencyKey'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/ReverseJournalEntryRequest'
+    responses:
+      '201':
+        description: The posted reversal entry.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/JournalEntry'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

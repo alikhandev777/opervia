@@ -1,0 +1,151 @@
+permissions:
+  get:
+    operationId: listPermissions
+    tags: [roles]
+    summary: The global permission catalog
+    x-erp-permissions: [roles.read]
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: All permission codes.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PermissionList'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+roles:
+  get:
+    operationId: listRoles
+    tags: [roles]
+    summary: Roles of the active organization
+    x-erp-permissions: [roles.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+    responses:
+      '200':
+        description: A page of roles ordered by name.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/RoleList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  post:
+    operationId: createRole
+    tags: [roles]
+    summary: Create a role
+    x-erp-permissions: [roles.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateRoleRequest'
+    responses:
+      '201':
+        description: The created role.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Role'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+role:
+  get:
+    operationId: getRole
+    tags: [roles]
+    summary: Get a role
+    x-erp-permissions: [roles.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The role.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Role'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateRole
+    tags: [roles]
+    summary: Change a role's name, description or permissions
+    description: The system `owner` role cannot be changed (422 SYSTEM_ROLE_IMMUTABLE).
+    x-erp-permissions: [roles.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateRoleRequest'
+    responses:
+      '200':
+        description: The updated role.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Role'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

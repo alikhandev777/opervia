@@ -1,0 +1,45 @@
+auditEvents:
+  get:
+    operationId: listAuditEvents
+    tags: [audit]
+    summary: Audit trail of the active organization
+    x-erp-permissions: [audit.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - name: entityType
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[a-z][a-z_]{1,63}$'
+      - name: entityId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[a-z][a-z0-9_.]{2,79}$'
+    responses:
+      '200':
+        description: A page of audit events, newest first.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AuditEventList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

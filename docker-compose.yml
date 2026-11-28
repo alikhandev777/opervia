@@ -1,0 +1,30 @@
+# Local infrastructure for development. Alternative to `pnpm db:local ensure` when Docker is
+# available. Matches .env.example (port 54329). MinIO and Redis are added in the phases that
+# first need them (media in Phase 2, durable jobs later) — see docs/DECISIONS.md.
+name: erp
+
+services:
+  postgres:
+    image: postgres:19.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: erp_dev_password
+      POSTGRES_DB: erp
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256 --encoding=UTF8
+    ports:
+      - '127.0.0.1:54329:5432'
+    volumes:
+      - erp-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U erp -d erp']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [erp]
+
+volumes:
+  erp-postgres:
+
+networks:
+  erp:

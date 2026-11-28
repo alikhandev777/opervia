@@ -1,0 +1,137 @@
+csrf:
+  get:
+    operationId: getCsrfToken
+    tags: [auth]
+    summary: Issue a CSRF token
+    description: |
+      Issues a signed double-submit CSRF token bound to the current session (or to the anonymous
+      state before login). The token is returned in the body and its counterpart is set as an
+      HttpOnly, SameSite=Strict cookie. Send it in `X-CSRF-Token` on every state-changing request.
+      Tokens issued before login are invalid after login (the session changes); fetch a new one.
+    security: []
+    responses:
+      '200':
+        description: A fresh CSRF token. The response also sets the CSRF cookie.
+        headers:
+          Set-Cookie:
+            description: CSRF cookie (HttpOnly, SameSite=Strict, Secure outside local development).
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CsrfToken'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+login:
+  post:
+    operationId: login
+    tags: [auth]
+    summary: Sign in with email and password
+    description: |
+      Verifies credentials (Argon2id), rotates any existing session and sets an HttpOnly session
+      cookie. Failed attempts are throttled per email and per client address. Errors never reveal
+      whether an email exists.
+    security:
+      - csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/LoginRequest'
+    responses:
+      '200':
+        description: Signed in. The response sets the session cookie.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/SessionInfo'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '429':
+        $ref: '../../shared/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+logout:
+  post:
+    operationId: logout
+    tags: [auth]
+    summary: Sign out and revoke the current session
+    x-erp-scope: user
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    responses:
+      '204':
+        description: Signed out. The session is revoked and the cookie cleared.
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+me:
+  get:
+    operationId: getCurrentSession
+    tags: [auth]
+    summary: Current user, memberships, active scope and effective permissions
+    x-erp-scope: user
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: The current session.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/SessionInfo'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+sessionContext:
+  put:
+    operationId: switchSessionContext
+    tags: [auth]
+    summary: Switch the active organization and branch
+    description: |
+      Verifies membership (and that the branch belongs to the organization) and stores the new
+      scope on the server-side session. Clients must discard all cached private data afterwards.
+    x-erp-scope: user
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/SwitchContextRequest'
+    responses:
+      '200':
+        description: The session with its new scope.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/SessionInfo'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

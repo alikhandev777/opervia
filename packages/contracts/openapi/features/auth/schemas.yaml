@@ -1,0 +1,117 @@
+CsrfToken:
+  type: object
+  additionalProperties: false
+  required: [token, headerName]
+  properties:
+    token:
+      type: string
+      minLength: 32
+      description: Opaque token to send in the CSRF header.
+    headerName:
+      type: string
+      enum: [X-CSRF-Token]
+      description: Header that must carry the token.
+LoginRequest:
+  type: object
+  additionalProperties: false
+  required: [email, password]
+  properties:
+    email:
+      $ref: '../../shared/schemas.yaml#/Email'
+    password:
+      type: string
+      minLength: 1
+      maxLength: 256
+      format: password
+OrganizationSummary:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, baseCurrency, currencyMinorUnits, timezone]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    name:
+      type: string
+    baseCurrency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    currencyMinorUnits:
+      type: integer
+      minimum: 0
+      maximum: 4
+      description: Decimal places of the base currency (amount entry and display).
+    timezone:
+      type: string
+      description: IANA business timezone (business-date defaults).
+BranchSummary:
+  type: object
+  additionalProperties: false
+  required: [id, code, name]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    name:
+      type: string
+Membership:
+  type: object
+  additionalProperties: false
+  required: [organization, branches]
+  properties:
+    organization:
+      $ref: '#/OrganizationSummary'
+    branches:
+      type: array
+      items:
+        $ref: '#/BranchSummary'
+SessionUser:
+  type: object
+  additionalProperties: false
+  required: [id, email, displayName]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    email:
+      type: string
+    displayName:
+      type: string
+SessionInfo:
+  type: object
+  additionalProperties: false
+  required: [user, activeOrganization, activeBranch, memberships, permissions, sessionExpiresAt]
+  properties:
+    user:
+      $ref: '#/SessionUser'
+    activeOrganization:
+      oneOf:
+        - $ref: '#/OrganizationSummary'
+        - type: 'null'
+    activeBranch:
+      oneOf:
+        - $ref: '#/BranchSummary'
+        - type: 'null'
+    memberships:
+      type: array
+      items:
+        $ref: '#/Membership'
+    permissions:
+      type: array
+      description: Effective permission codes in the active organization/branch.
+      items:
+        type: string
+    sessionExpiresAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+SwitchContextRequest:
+  type: object
+  additionalProperties: false
+  required: [organizationId, branchId]
+  properties:
+    organizationId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    branchId:
+      description: Branch within the organization, or null for organization-wide scope.
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/Uuid'
+        - type: 'null'

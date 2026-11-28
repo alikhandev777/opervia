@@ -1,0 +1,76 @@
+systemStatus:
+  get:
+    operationId: getSystemStatus
+    tags: [system]
+    summary: Non-sensitive service status
+    description: |
+      Public, non-sensitive status of the API and its database connectivity. Always returns 200;
+      use `/health/ready` (outside the versioned API) for orchestration readiness.
+    security: []
+    responses:
+      '200':
+        description: Current service status.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/SystemStatus'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+
+contractProbe:
+  post:
+    operationId: submitContractProbe
+    tags: [system]
+    summary: Contract validation probe (diagnostic)
+    description: |
+      Stateless diagnostic operation used to prove end-to-end contract validation of path, query,
+      header and body inputs, decimal-string transport and response validation. It performs exact
+      decimal arithmetic (`amount × quantity`, quantised to `scale`) and persists nothing.
+      Available only when `CONTRACT_PROBE_ENABLED=true` (default in development and test).
+    x-erp-availability: non-production
+    security:
+      - csrfToken: []
+    parameters:
+      - name: probeId
+        in: path
+        required: true
+        schema:
+          $ref: '../../shared/schemas.yaml#/Uuid'
+      - name: scale
+        in: query
+        required: false
+        description: Number of fraction digits for `lineTotal`.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 6
+          default: 2
+      - name: X-Probe-Rounding
+        in: header
+        required: false
+        description: Rounding mode applied to `lineTotal`.
+        schema:
+          type: string
+          enum: [HALF_UP, HALF_EVEN]
+          default: HALF_UP
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/ContractProbeRequest'
+    responses:
+      '200':
+        description: Normalised echo of the validated request with the computed line total.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/ContractProbeResult'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

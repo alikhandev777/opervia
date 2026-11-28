@@ -1,0 +1,69 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["packages/config-typescript/*.json", "tsconfig.json"],
+  "tasks": {
+    "generate": {
+      "inputs": [
+        "openapi/**",
+        "orval.config.ts",
+        "redocly.yaml",
+        "$TURBO_ROOT$/scripts/contracts-generate.ts",
+        "$TURBO_ROOT$/scripts/generate-operation-map.ts",
+        "$TURBO_ROOT$/packages/api-client/src/mutator.ts"
+      ],
+      "outputs": [
+        "dist/openapi.json",
+        "src/generated/**",
+        "$TURBO_ROOT$/packages/api-client/src/generated/**",
+        "$TURBO_ROOT$/packages/api-client/test/mocks/generated/**"
+      ]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "dist-test/**", "lib/**", "storybook-static/**"]
+    },
+    "@erp/contracts#build": {
+      "dependsOn": ["generate", "^build"],
+      "outputs": ["lib/**"]
+    },
+    "@erp/api-client#build": {
+      "dependsOn": ["@erp/contracts#generate", "^build"],
+      "outputs": ["dist/**", "dist-test/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.js",
+        "$TURBO_ROOT$/packages/config-eslint/index.js"
+      ]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "test:integration": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["TEST_DATABASE_ADMIN_URL", "CI"]
+    },
+    "test:e2e": {
+      "dependsOn": ["^build", "@erp/api#build"],
+      "cache": false,
+      "passThroughEnv": ["TEST_DATABASE_ADMIN_URL", "PLAYWRIGHT_CHANNEL", "CI"]
+    },
+    "build-storybook": {
+      "dependsOn": ["^build"],
+      "outputs": ["storybook-static/**"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"]
+    }
+  }
+}

@@ -1,0 +1,243 @@
+StatusFilter:
+  name: status
+  in: query
+  required: false
+  schema:
+    $ref: '../../shared/schemas.yaml#/EntityStatus'
+BranchFilter:
+  name: branchId
+  in: query
+  required: false
+  schema:
+    $ref: '../../shared/schemas.yaml#/Uuid'
+RoundingMode:
+  type: string
+  enum: [HALF_UP, HALF_EVEN]
+OrganizationSettings:
+  type: object
+  additionalProperties: false
+  required: [currencyMinorUnits, roundingMode, fiscalYearStartMonth, locale]
+  properties:
+    currencyMinorUnits:
+      type: integer
+      minimum: 0
+      maximum: 4
+      description: Decimal places of the base currency used for posted amounts (e.g. 2 for PKR).
+    roundingMode:
+      $ref: '#/RoundingMode'
+    fiscalYearStartMonth:
+      type: integer
+      minimum: 1
+      maximum: 12
+    locale:
+      type: string
+      pattern: '^[a-z]{2}(-[A-Z]{2})?$'
+Organization:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, baseCurrency, timezone, status, settings, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    name:
+      type: string
+    baseCurrency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    timezone:
+      type: string
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    settings:
+      $ref: '#/OrganizationSettings'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+UpdateOrganizationSettings:
+  type: object
+  additionalProperties: false
+  properties:
+    currencyMinorUnits:
+      type: integer
+      minimum: 0
+      maximum: 4
+    roundingMode:
+      $ref: '#/RoundingMode'
+    fiscalYearStartMonth:
+      type: integer
+      minimum: 1
+      maximum: 12
+    locale:
+      type: string
+      pattern: '^[a-z]{2}(-[A-Z]{2})?$'
+UpdateOrganizationRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name:
+      $ref: '../../shared/schemas.yaml#/Name'
+    timezone:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: IANA timezone, e.g. Asia/Karachi.
+    settings:
+      $ref: '#/UpdateOrganizationSettings'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+Branch:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, status, createdAt, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      $ref: '../../shared/schemas.yaml#/Code'
+    name:
+      type: string
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+BranchList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Branch'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+CreateBranchRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name]
+  properties:
+    code:
+      $ref: '../../shared/schemas.yaml#/Code'
+    name:
+      $ref: '../../shared/schemas.yaml#/Name'
+UpdateLocationRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name:
+      $ref: '../../shared/schemas.yaml#/Name'
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+Warehouse:
+  type: object
+  additionalProperties: false
+  required: [id, branchId, code, name, status, createdAt, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    branchId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      $ref: '../../shared/schemas.yaml#/Code'
+    name:
+      type: string
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+WarehouseList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Warehouse'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+CreateWarehouseRequest:
+  type: object
+  additionalProperties: false
+  required: [branchId, code, name]
+  properties:
+    branchId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      $ref: '../../shared/schemas.yaml#/Code'
+    name:
+      $ref: '../../shared/schemas.yaml#/Name'
+Register:
+  type: object
+  additionalProperties: false
+  required: [id, branchId, warehouseId, code, name, status, createdAt, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    branchId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    warehouseId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      $ref: '../../shared/schemas.yaml#/Code'
+    name:
+      type: string
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+RegisterList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Register'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+CreateRegisterRequest:
+  type: object
+  additionalProperties: false
+  required: [branchId, warehouseId, code, name]
+  properties:
+    branchId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    warehouseId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      $ref: '../../shared/schemas.yaml#/Code'
+    name:
+      $ref: '../../shared/schemas.yaml#/Name'

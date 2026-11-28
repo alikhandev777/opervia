@@ -1,0 +1,497 @@
+PeriodStatus:
+  type: string
+  enum: [OPEN, SOFT_CLOSED, CLOSED]
+FiscalPeriod:
+  type: object
+  additionalProperties: false
+  required: [id, fiscalYearId, periodNo, startDate, endDate, status, statusChangedAt, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    fiscalYearId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    periodNo:
+      type: integer
+      minimum: 1
+      maximum: 13
+    startDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    endDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    status:
+      $ref: '#/PeriodStatus'
+    statusChangedAt:
+      type: [string, 'null']
+      format: date-time
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+FiscalYear:
+  type: object
+  additionalProperties: false
+  required: [id, code, startDate, endDate, status, periods]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    startDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    endDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    status:
+      type: string
+      enum: [OPEN, CLOSED]
+    periods:
+      type: array
+      items:
+        $ref: '#/FiscalPeriod'
+FiscalYearList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/FiscalYear'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+CreateFiscalYearRequest:
+  type: object
+  additionalProperties: false
+  required: [code, startDate]
+  properties:
+    code:
+      type: string
+      pattern: '^[A-Z0-9][A-Z0-9_-]{1,15}$'
+      examples: ['FY2026']
+    startDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+CloseFiscalPeriodRequest:
+  type: object
+  additionalProperties: false
+  required: [targetStatus, reason, version]
+  properties:
+    targetStatus:
+      type: string
+      enum: [SOFT_CLOSED, CLOSED]
+    reason:
+      $ref: '../../shared/schemas.yaml#/Reason'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+ReopenFiscalPeriodRequest:
+  type: object
+  additionalProperties: false
+  required: [reason, version]
+  properties:
+    reason:
+      $ref: '../../shared/schemas.yaml#/Reason'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+AccountType:
+  type: string
+  enum: [ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE]
+NormalBalance:
+  type: string
+  enum: [DEBIT, CREDIT]
+AccountCode:
+  type: string
+  pattern: '^[0-9A-Za-z][0-9A-Za-z.-]{0,19}$'
+  examples: ['1000']
+Account:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      code,
+      name,
+      accountType,
+      subtype,
+      normalBalance,
+      parentId,
+      isPosting,
+      isControl,
+      status,
+      version,
+    ]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      $ref: '#/AccountCode'
+    name:
+      type: string
+    accountType:
+      $ref: '#/AccountType'
+    subtype:
+      type: [string, 'null']
+    normalBalance:
+      $ref: '#/NormalBalance'
+    parentId:
+      type: [string, 'null']
+      format: uuid
+    isPosting:
+      type: boolean
+      description: Only posting (leaf) accounts receive journal lines; others are headers.
+    isControl:
+      type: boolean
+      description: Control accounts are fed by subledgers and reject manual journal lines.
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+AccountList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Account'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+CreateAccountRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, accountType, isPosting]
+  properties:
+    code:
+      $ref: '#/AccountCode'
+    name:
+      $ref: '../../shared/schemas.yaml#/Name'
+    accountType:
+      $ref: '#/AccountType'
+    normalBalance:
+      $ref: '#/NormalBalance'
+    subtype:
+      type: [string, 'null']
+      maxLength: 60
+    parentId:
+      type: [string, 'null']
+      format: uuid
+    isPosting:
+      type: boolean
+    isControl:
+      type: boolean
+      default: false
+UpdateAccountRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name:
+      $ref: '../../shared/schemas.yaml#/Name'
+    subtype:
+      type: [string, 'null']
+      maxLength: 60
+    parentId:
+      type: [string, 'null']
+      format: uuid
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+MappingKey:
+  type: string
+  pattern: '^[A-Z][A-Z0-9_]{2,63}$'
+  examples: ['CASH_ON_HAND']
+AccountMapping:
+  type: object
+  additionalProperties: false
+  required: [key, description, expectedAccountType, accountId, accountCode, accountName]
+  properties:
+    key:
+      $ref: '#/MappingKey'
+    description:
+      type: string
+    expectedAccountType:
+      $ref: '#/AccountType'
+    accountId:
+      type: [string, 'null']
+      format: uuid
+    accountCode:
+      type: [string, 'null']
+    accountName:
+      type: [string, 'null']
+AccountMappingList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AccountMapping'
+SetAccountMappingRequest:
+  type: object
+  additionalProperties: false
+  required: [accountId]
+  properties:
+    accountId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+JournalStatus:
+  type: string
+  enum: [DRAFT, POSTED, CANCELLED]
+JournalKind:
+  type: string
+  enum: [MANUAL, OPENING, REVERSAL, SYSTEM]
+JournalLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, accountId, accountCode, accountName, debit, credit, description, branchId]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    lineNo:
+      type: integer
+      minimum: 1
+    accountId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    accountCode:
+      type: string
+    accountName:
+      type: string
+    debit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    credit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    description:
+      type: [string, 'null']
+    branchId:
+      type: [string, 'null']
+      format: uuid
+JournalEntrySummary:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      entryNumber,
+      status,
+      kind,
+      businessDate,
+      description,
+      currency,
+      totalDebit,
+      totalCredit,
+      reversalOfEntryId,
+      reversedByEntryId,
+      postedAt,
+      createdAt,
+    ]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    entryNumber:
+      type: [string, 'null']
+    status:
+      $ref: '#/JournalStatus'
+    kind:
+      $ref: '#/JournalKind'
+    businessDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    description:
+      type: string
+    currency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    totalDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    totalCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    reversalOfEntryId:
+      type: [string, 'null']
+      format: uuid
+    reversedByEntryId:
+      type: [string, 'null']
+      format: uuid
+    postedAt:
+      type: [string, 'null']
+      format: date-time
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+JournalEntry:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      entryNumber,
+      status,
+      kind,
+      businessDate,
+      description,
+      currency,
+      branchId,
+      fiscalPeriodId,
+      totalDebit,
+      totalCredit,
+      isBalanced,
+      reversalOfEntryId,
+      reversedByEntryId,
+      lines,
+      createdAt,
+      createdBy,
+      postedAt,
+      postedBy,
+      version,
+    ]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    entryNumber:
+      type: [string, 'null']
+    status:
+      $ref: '#/JournalStatus'
+    kind:
+      $ref: '#/JournalKind'
+    businessDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    description:
+      type: string
+    currency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    branchId:
+      type: [string, 'null']
+      format: uuid
+    fiscalPeriodId:
+      type: [string, 'null']
+      format: uuid
+    totalDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    totalCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    isBalanced:
+      type: boolean
+    reversalOfEntryId:
+      type: [string, 'null']
+      format: uuid
+    reversedByEntryId:
+      type: [string, 'null']
+      format: uuid
+    lines:
+      type: array
+      items:
+        $ref: '#/JournalLine'
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    createdBy:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    postedAt:
+      type: [string, 'null']
+      format: date-time
+    postedBy:
+      type: [string, 'null']
+      format: uuid
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+JournalEntryList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/JournalEntrySummary'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0
+JournalLineInput:
+  type: object
+  additionalProperties: false
+  required: [accountId, debit, credit]
+  properties:
+    accountId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    debit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    credit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    description:
+      type: [string, 'null']
+      maxLength: 500
+    branchId:
+      type: [string, 'null']
+      format: uuid
+CreateJournalEntryRequest:
+  type: object
+  additionalProperties: false
+  required: [businessDate, description, lines]
+  properties:
+    businessDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    description:
+      type: string
+      minLength: 1
+      maxLength: 500
+    kind:
+      type: string
+      enum: [MANUAL, OPENING]
+      default: MANUAL
+    branchId:
+      type: [string, 'null']
+      format: uuid
+    lines:
+      type: array
+      maxItems: 500
+      items:
+        $ref: '#/JournalLineInput'
+UpdateJournalEntryRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    businessDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    description:
+      type: string
+      minLength: 1
+      maxLength: 500
+    branchId:
+      type: [string, 'null']
+      format: uuid
+    lines:
+      type: array
+      maxItems: 500
+      items:
+        $ref: '#/JournalLineInput'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+VersionedCommand:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+ReverseJournalEntryRequest:
+  type: object
+  additionalProperties: false
+  required: [businessDate, reason]
+  properties:
+    businessDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    reason:
+      $ref: '../../shared/schemas.yaml#/Reason'

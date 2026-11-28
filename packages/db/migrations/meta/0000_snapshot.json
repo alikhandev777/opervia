@@ -1,0 +1,131 @@
+{
+  "id": "9e360ef3-65de-4806-bcf8-571b108ac0db",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.organizations": {
+      "name": "organizations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_currency": {
+          "name": "base_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ACTIVE'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "organizations_code_uq": {
+          "name": "organizations_code_uq",
+          "columns": [
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "organizations_code_chk": {
+          "name": "organizations_code_chk",
+          "value": "\"organizations\".\"code\" ~ '^[A-Z0-9][A-Z0-9_-]{1,31}$'"
+        },
+        "organizations_name_chk": {
+          "name": "organizations_name_chk",
+          "value": "length(btrim(\"organizations\".\"name\")) between 1 and 200"
+        },
+        "organizations_base_currency_chk": {
+          "name": "organizations_base_currency_chk",
+          "value": "\"organizations\".\"base_currency\" ~ '^[A-Z]{3}$'"
+        },
+        "organizations_timezone_chk": {
+          "name": "organizations_timezone_chk",
+          "value": "length(\"organizations\".\"timezone\") between 1 and 64"
+        },
+        "organizations_status_chk": {
+          "name": "organizations_status_chk",
+          "value": "\"organizations\".\"status\" in ('ACTIVE', 'INACTIVE')"
+        },
+        "organizations_version_chk": {
+          "name": "organizations_version_chk",
+          "value": "\"organizations\".\"version\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

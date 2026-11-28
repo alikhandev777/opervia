@@ -1,0 +1,264 @@
+import { Injectable } from '@nestjs/common';
+import type { TransactionContext } from '@erp/db';
+import { ExactDecimal } from '@erp/domain';
+import { AppError } from '../../../core/errors/app-error.ts';
+import { AuditService } from '../../../core/platform/audit.service.ts';
+import { NumberingService } from '../../../core/platform/numbering.service.ts';
+import { OutboxService } from '../../../core/platform/outbox.service.ts';
+import { TenantSettingsService } from '../../../core/tenancy/tenant-settings.service.ts';
+import {
+  lineAmountErrors,
+  type PostingProblem,
+  postingProblems,
+  reversedLines,
+} from '../domain/journal-rules.ts';
+import { AccountsRepository } from '../infrastructure/accounts.repository.ts';
+import { FiscalRepository } from '../infrastructure/fiscal.repository.ts';
+import { type JournalRecord, JournalsRepository } from '../infrastructure/journals.repository.ts';
+
+export interface PostingActor {
+  userId: string;
+  branchId: string | null;
+  permissions: ReadonlySet<string>;
+  requestId?: string | undefined;
+}
+
+function problemToError(problem: PostingProblem, all: PostingProblem[]): AppError {
+  const fieldErrors = all.map((p) => ({
+    field: 'body',
+    code: p.code,
+    message:
+      p.code === 'UNBALANCED_JOURNAL'
+        ? `Debits ${p.debit} must equal credits ${p.credit} and be greater than zero.`
+        : p.code === 'TOO_FEW_LINES'
+          ? 'A journal entry needs at least two lines.'
+          : p.code === 'CONTROL_ACCOUNT_RESTRICTED'
+            ? `Account ${p.accountCode} is a control account fed by a subledger.`
+            : `Account ${p.accountCode} is not an active posting account.`,
+  }));
+  const code = problem.code === 'TOO_FEW_LINES' ? 'UNBALANCED_JOURNAL' : problem.code;
+  return AppError.unprocessable(
+    code,
+    fieldErrors[0]?.message ?? 'The journal cannot be posted.',
+    fieldErrors,
+  );
+}
+
+/**
+ * The ONLY writer of posted journals (spec §5.1 PostingService.post(tx, command)). Callers open
+ * the transaction and pass it in, so stock, documents and journals of one business event commit
+ * or roll back together. Lock order: entry (FOR UPDATE) -> fiscal period (FOR SHARE, conflicts with
+ * period close) -> accounts (FOR SHARE, ordered by id) -> document sequence row.
+ */
+@Injectable()
+export class PostingService {
+  constructor(
+    private readonly journals: JournalsRepository,
+    private readonly accounts: AccountsRepository,
+    private readonly fiscal: FiscalRepository,
+    private readonly numbering: NumberingService,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+    private readonly tenant: TenantSettingsService,
+  ) {}
+
+  async postDraft(
+    tx: TransactionContext,
+    orgId: string,
+    entryId: string,
+    actor: PostingActor,
+    options: { expectedVersion?: number; reversal?: boolean } = {},
+  ): Promise<JournalRecord> {
+    const record = await this.journals.lock(tx, orgId, entryId, actor.branchId);
+    if (!record) throw AppError.notFound('Journal entry');
+    const { entry, lines } = record;
+    if (entry.status !== 'DRAFT') {
+      throw AppError.conflict(
+        'INVALID_STATE',
+        `The journal entry is ${entry.status} and cannot be posted.`,
+      );
+    }
+    if (options.expectedVersion !== undefined && entry.version !== options.expectedVersion) {
+      throw AppError.staleVersion();
+    }
+
+    const settings = await this.tenant.get(tx, orgId, true);
+    if (entry.currency !== settings.baseCurrency) {
+      throw AppError.unprocessable(
+        'CURRENCY_MISMATCH',
+        'Journal currency must equal the organization base currency.',
+      );
+    }
+    const period = await this.fiscal.periodForDate(tx, orgId, entry.businessDate);
+    if (!period) {
+      throw AppError.unprocessable(
+        'PERIOD_NOT_FOUND',
+        `No fiscal period covers ${entry.businessDate}.`,
+      );
+    }
+    if (period.status === 'CLOSED') {
+      throw AppError.unprocessable(
+        'PERIOD_CLOSED',
+        `The fiscal period containing ${entry.businessDate} is closed.`,
+      );
+    }
+    if (period.status === 'SOFT_CLOSED' && !actor.permissions.has('journal.post_soft_closed')) {
+      throw AppError.unprocessable(
+        'PERIOD_CLOSED',
+        `The fiscal period containing ${entry.businessDate} is soft-closed; posting requires journal.post_soft_closed.`,
+      );
+    }
+
+    const amountErrors = lineAmountErrors(lines, settings.currencyMinorUnits);
+    if (amountErrors.length) {
+      throw AppError.unprocessable(
+        'AMOUNT_PRECISION_EXCEEDED',
+        'Line amounts are invalid for posting.',
+        amountErrors,
+      );
+    }
+    const accountIds = [...new Set(lines.map((l) => l.accountId))].sort();
+    const accounts = new Map(
+      (await this.accounts.lockForPosting(tx, orgId, accountIds)).map((a) => [a.id, a]),
+    );
+    const problems = postingProblems(lines, accounts, settings.currencyMinorUnits, {
+      allowControlAccounts: options.reversal === true,
+      allowInactiveAccounts: options.reversal === true,
+    });
+    if (problems.length) throw problemToError(problems[0] as PostingProblem, problems);
+
+    const totals = lines.reduce(
+      (acc, l) => ({ debit: acc.debit.plus(l.debit), credit: acc.credit.plus(l.credit) }),
+      { debit: new ExactDecimal(0), credit: new ExactDecimal(0) },
+    );
+    const entryNumber = await this.numbering.next(tx, {
+      orgId,
+      documentType: 'JOURNAL',
+      prefix: 'JV',
+      periodKey: period.fiscalYearCode,
+    });
+    await this.journals.markPosted(tx, orgId, entryId, {
+      entryNumber,
+      fiscalPeriodId: period.id,
+      totalDebit: totals.debit.toFixed(6),
+      totalCredit: totals.credit.toFixed(6),
+      postedBy: actor.userId,
+    });
+    await this.audit.record(tx, {
+      orgId,
+      branchId: entry.branchId,
+      actorUserId: actor.userId,
+      action: 'journal.posted',
+      entityType: 'journal_entry',
+      entityId: entryId,
+      correlationId: actor.requestId ?? null,
+      after: {
+        entryNumber,
+        businessDate: entry.businessDate,
+        kind: entry.kind,
+        totalDebit: totals.debit.toFixed(settings.currencyMinorUnits),
+      },
+    });
+    await this.outbox.enqueue(tx, {
+      orgId,
+      eventType: 'accounting.journal_posted',
+      aggregateType: 'journal_entry',
+      aggregateId: entryId,
+      payload: { entryId, entryNumber, businessDate: entry.businessDate, kind: entry.kind },
+    });
+    return (await this.journals.get(tx, orgId, entryId)) as JournalRecord;
+  }
+
+  /**
+   * Posts a REVERSAL entry (debits/credits swapped) and links it to the original. The original
+   * remains in history; an entry can be reversed once and reversals cannot be reversed.
+   */
+  async reverse(
+    tx: TransactionContext,
+    orgId: string,
+    entryId: string,
+    input: { businessDate: string; reason: string },
+    actor: PostingActor,
+  ): Promise<JournalRecord> {
+    const original = await this.journals.lock(tx, orgId, entryId, actor.branchId);
+    if (!original) throw AppError.notFound('Journal entry');
+    const { entry } = original;
+    if (entry.status !== 'POSTED') {
+      throw AppError.conflict('INVALID_STATE', 'Only posted journal entries can be reversed.');
+    }
+    if (entry.reversedByEntryId) {
+      throw AppError.conflict(
+        'ALREADY_REVERSED',
+        `Journal entry ${entry.entryNumber} is already reversed.`,
+      );
+    }
+    if (entry.kind === 'REVERSAL') {
+      throw AppError.unprocessable(
+        'CANNOT_REVERSE_REVERSAL',
+        'A reversal entry cannot itself be reversed.',
+      );
+    }
+    if (input.businessDate < entry.businessDate) {
+      throw AppError.unprocessable(
+        'REVERSAL_DATE_BEFORE_ORIGINAL',
+        'The reversal date cannot precede the original entry date.',
+      );
+    }
+    const draft = await this.journals.insertDraft(
+      tx,
+      {
+        orgId,
+        businessDate: input.businessDate,
+        kind: 'REVERSAL',
+        description: `Reversal of ${entry.entryNumber}: ${input.reason}`.slice(0, 500),
+        currency: entry.currency,
+        branchId: entry.branchId,
+        reversalOfEntryId: entry.id,
+        createdBy: actor.userId,
+      },
+      reversedLines(original.lines).map((l) => ({
+        accountId: l.accountId,
+        debit: l.debit,
+        credit: l.credit,
+        description: l.description,
+        branchId: l.branchId,
+      })),
+    );
+    const posted = await this.postDraft(tx, orgId, draft.id, actor, { reversal: true });
+    await this.journals.linkReversal(tx, orgId, entry.id, draft.id);
+    await this.audit.record(tx, {
+      orgId,
+      branchId: entry.branchId,
+      actorUserId: actor.userId,
+      action: 'journal.reversed',
+      entityType: 'journal_entry',
+      entityId: entry.id,
+      reason: input.reason,
+      correlationId: actor.requestId ?? null,
+      after: {
+        reversalEntryId: draft.id,
+        reversalNumber: posted.entry.entryNumber,
+        businessDate: input.businessDate,
+      },
+    });
+    return posted;
+  }
+
+  /** Validates line amounts for drafts (precision and one-sided lines). */
+  async assertDraftLines(
+    tx: TransactionContext,
+    orgId: string,
+    lines: { debit: string; credit: string }[],
+  ) {
+    const settings = await this.tenant.get(tx, orgId);
+    const errors = lineAmountErrors(lines, settings.currencyMinorUnits);
+    if (errors.length) {
+      throw AppError.unprocessable(
+        'INVALID_JOURNAL_LINES',
+        'One or more journal lines are invalid.',
+        errors,
+      );
+    }
+    return settings;
+  }
+}

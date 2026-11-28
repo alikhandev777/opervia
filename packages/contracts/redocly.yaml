@@ -1,0 +1,51 @@
+extends:
+  - recommended
+
+rules:
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-operationId-url-safe: error
+  operation-tag-defined: error
+  operation-singular-tag: error
+  operation-4xx-response: off
+  no-server-example.com: error
+  no-unused-components: off
+  security-defined: error
+  tag-description: error
+  info-license: off
+  no-invalid-media-type-examples: error
+  no-invalid-schema-examples: error
+  rule/operation-id-camel-case:
+    subject:
+      type: Operation
+      property: operationId
+    assertions:
+      pattern: /^[a-z][a-zA-Z0-9]+$/
+    message: operationId must be lowerCamelCase.
+  rule/tag-is-feature:
+    subject:
+      type: Operation
+      property: tags
+    assertions:
+      enum:
+        - system
+        - auth
+        - users
+        - roles
+        - organization
+        - catalog
+        - tax
+        - inventory
+        - parties
+        - purchasing
+        - sales
+        - pos
+        - accounting
+        - treasury
+        - hr
+        - payroll
+        - commissions
+        - reports
+        - media
+        - audit
+    message: Operation tag must be a registered feature name (docs/ERP_MASTER_SPEC_V3.md §2.1).

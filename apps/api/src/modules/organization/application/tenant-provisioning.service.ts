@@ -1,0 +1,134 @@
+import { Injectable } from '@nestjs/common';
+import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
+import { AppError } from '../../../core/errors/app-error.ts';
+import { AuditService } from '../../../core/platform/audit.service.ts';
+import { AccountingProvisioningService } from '../../accounting/public.ts';
+import { RolesService } from '../../roles/public.ts';
+import { UsersService } from '../../users/public.ts';
+import { OrganizationRepository } from '../infrastructure/organization.repository.ts';
+import { isValidTimezone } from './organization.service.ts';
+
+export interface ProvisionTenantInput {
+  code: string;
+  name: string;
+  baseCurrency: string;
+  timezone: string;
+  currencyMinorUnits?: number;
+  fiscalYearStartMonth?: number;
+  /** Fiscal year to create; defaults to the year containing today (from fiscalYearStartMonth). */
+  fiscalYear?: { code: string; startDate: string };
+  owner: { email: string; displayName: string; password: string };
+}
+
+export interface ProvisionedTenant {
+  orgId: string;
+  ownerUserId: string;
+  branchId: string;
+  warehouseId: string;
+  registerId: string;
+  created: true;
+}
+
+function defaultFiscalYear(startMonth: number, timezone: string) {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(new Date());
+  const localYear = Number(parts.find((part) => part.type === 'year')!.value);
+  const localMonth = Number(parts.find((part) => part.type === 'month')!.value);
+  const year = localMonth >= startMonth ? localYear : localYear - 1;
+  const startDate = `${year}-${String(startMonth).padStart(2, '0')}-01`;
+  return {
+    code: startMonth === 1 ? `FY${year}` : `FY${year}-${String((year + 1) % 100).padStart(2, '0')}`,
+    startDate,
+  };
+}
+
+/**
+ * Creates a complete, usable organization in ONE transaction: organization + settings, a default
+ * branch/warehouse/register, system roles, the owner (membership + owner role), the template chart
+ * of accounts with posting key mappings, and the first fiscal year. Idempotent by organization code.
+ * Platform-level use case: exposed through the CLI only in Phase 1 (no public API).
+ */
+@Injectable()
+export class TenantProvisioningService {
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly repository: OrganizationRepository,
+    private readonly roles: RolesService,
+    private readonly users: UsersService,
+    private readonly accounting: AccountingProvisioningService,
+    private readonly audit: AuditService,
+  ) {}
+
+  provision(
+    input: ProvisionTenantInput,
+  ): Promise<ProvisionedTenant | { orgId: string; created: false }> {
+    if (!isValidTimezone(input.timezone)) {
+      return Promise.reject(
+        AppError.unprocessable('INVALID_TIMEZONE', `Unknown timezone ${input.timezone}`),
+      );
+    }
+    return this.uow.run(async (tx) => {
+      const startMonth = input.fiscalYearStartMonth ?? 1;
+      const { org, initialized } = await this.repository.initializeOrganization(tx, {
+        code: input.code,
+        name: input.name,
+        baseCurrency: input.baseCurrency,
+        timezone: input.timezone,
+        currencyMinorUnits: input.currencyMinorUnits ?? 2,
+        fiscalYearStartMonth: startMonth,
+      });
+      if (!initialized) return { orgId: org.id, created: false };
+      const branch = await this.repository.insertBranch(tx, org.id, {
+        code: 'MAIN',
+        name: 'Main branch',
+      });
+      const warehouse = await this.repository.insertWarehouse(tx, org.id, {
+        branchId: branch.id,
+        code: 'MAIN',
+        name: 'Main warehouse',
+      });
+      const register = await this.repository.insertRegister(tx, org.id, {
+        branchId: branch.id,
+        warehouseId: warehouse.id,
+        code: 'POS-01',
+        name: 'Register 1',
+      });
+      const roleIds = await this.roles.provisionSystemRoles(tx, org.id);
+      const ownerUserId = await this.users.provisionOwner(
+        tx,
+        org.id,
+        input.owner,
+        roleIds.get('owner') as string,
+      );
+      const fiscalYear = input.fiscalYear ?? defaultFiscalYear(startMonth, org.timezone);
+      await this.accounting.provision(tx, org.id, {
+        fiscalYearCode: fiscalYear.code,
+        fiscalYearStart: fiscalYear.startDate,
+      });
+      await this.audit.record(tx, {
+        orgId: org.id,
+        actorUserId: null,
+        action: 'organization.provisioned',
+        entityType: 'organization',
+        entityId: org.id,
+        after: {
+          code: org.code,
+          name: org.name,
+          baseCurrency: org.baseCurrency,
+          fiscalYear: fiscalYear.code,
+        },
+      });
+      return {
+        orgId: org.id,
+        ownerUserId,
+        branchId: branch.id,
+        warehouseId: warehouse.id,
+        registerId: register.id,
+        created: true,
+      };
+    });
+  }
+}

@@ -1,0 +1,76 @@
+TrialBalanceAmounts:
+  type: object
+  additionalProperties: false
+  required: [openingDebit, openingCredit, periodDebit, periodCredit, closingDebit, closingCredit]
+  properties:
+    openingDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    openingCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    periodDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    periodCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    closingDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    closingCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+TrialBalanceRow:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      accountId,
+      accountCode,
+      accountName,
+      accountType,
+      openingDebit,
+      openingCredit,
+      periodDebit,
+      periodCredit,
+      closingDebit,
+      closingCredit,
+    ]
+  properties:
+    accountId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    accountCode:
+      type: string
+    accountName:
+      type: string
+    accountType:
+      type: string
+      enum: [ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE]
+    openingDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    openingCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    periodDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    periodCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    closingDebit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+    closingCredit:
+      $ref: '../../shared/schemas.yaml#/NonNegativeMoney'
+TrialBalance:
+  type: object
+  additionalProperties: false
+  required: [fromDate, toDate, currency, generatedAt, rows, totals, isBalanced]
+  properties:
+    fromDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    toDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    currency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    generatedAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    rows:
+      type: array
+      items:
+        $ref: '#/TrialBalanceRow'
+    totals:
+      $ref: '#/TrialBalanceAmounts'
+    isBalanced:
+      type: boolean

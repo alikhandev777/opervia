@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: ERP API
+  version: 0.2.0
+  summary: Canonical public HTTP contract for the ERP (contract-first, see docs/ERP_MASTER_SPEC_V3.md §3).
+  description: |
+    This document is the single source of truth for the public HTTP API. All paths are relative to
+    the `/api/v1` server base. Decimal values are transported as strings; see `Money`, `Quantity`
+    and `Rate`. Errors use RFC 9457 Problem Details (`application/problem+json`).
+
+    Authenticated operations use the HttpOnly session cookie. Organization-scoped operations act on
+    the session's active organization/branch (`PUT /auth/session/context`). Optional
+    `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
+    the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
+servers:
+  - url: /api/v1
+tags:
+  - name: system
+    description: Infrastructure status and contract diagnostics (registered infrastructure feature, see docs/DECISIONS.md).
+  - name: auth
+    description: Login, logout, session and CSRF.
+  - name: users
+    description: Organization members and their role assignments.
+  - name: roles
+    description: Roles and the permission catalog.
+  - name: organization
+    description: Organization settings, branches, warehouses and registers.
+  - name: accounting
+    description: Fiscal calendar, chart of accounts, account mappings and journals.
+  - name: reports
+    description: Read-only financial and operational reports.
+  - name: audit
+    description: Audit trail queries.
+paths:
+  /system/status:
+    $ref: './features/system/paths.yaml#/systemStatus'
+  /system/contract-probes/{probeId}:
+    $ref: './features/system/paths.yaml#/contractProbe'
+  /auth/csrf:
+    $ref: './features/auth/paths.yaml#/csrf'
+  /auth/login:
+    $ref: './features/auth/paths.yaml#/login'
+  /auth/logout:
+    $ref: './features/auth/paths.yaml#/logout'
+  /auth/me:
+    $ref: './features/auth/paths.yaml#/me'
+  /auth/session/context:
+    $ref: './features/auth/paths.yaml#/sessionContext'
+  /users:
+    $ref: './features/users/paths.yaml#/users'
+  /users/{id}:
+    $ref: './features/users/paths.yaml#/user'
+  /users/{id}/role-assignments:
+    $ref: './features/users/paths.yaml#/userRoleAssignments'
+  /permissions:
+    $ref: './features/roles/paths.yaml#/permissions'
+  /roles:
+    $ref: './features/roles/paths.yaml#/roles'
+  /roles/{id}:
+    $ref: './features/roles/paths.yaml#/role'
+  /organization:
+    $ref: './features/organization/paths.yaml#/organization'
+  /branches:
+    $ref: './features/organization/paths.yaml#/branches'
+  /branches/{id}:
+    $ref: './features/organization/paths.yaml#/branch'
+  /warehouses:
+    $ref: './features/organization/paths.yaml#/warehouses'
+  /warehouses/{id}:
+    $ref: './features/organization/paths.yaml#/warehouse'
+  /registers:
+    $ref: './features/organization/paths.yaml#/registers'
+  /registers/{id}:
+    $ref: './features/organization/paths.yaml#/register'
+  /fiscal-years:
+    $ref: './features/accounting/paths.yaml#/fiscalYears'
+  /fiscal-periods/{id}/close:
+    $ref: './features/accounting/paths.yaml#/fiscalPeriodClose'
+  /fiscal-periods/{id}/reopen:
+    $ref: './features/accounting/paths.yaml#/fiscalPeriodReopen'
+  /accounts:
+    $ref: './features/accounting/paths.yaml#/accounts'
+  /accounts/{id}:
+    $ref: './features/accounting/paths.yaml#/account'
+  /account-mappings:
+    $ref: './features/accounting/paths.yaml#/accountMappings'
+  /account-mappings/{key}:
+    $ref: './features/accounting/paths.yaml#/accountMapping'
+  /journal-entries:
+    $ref: './features/accounting/paths.yaml#/journalEntries'
+  /journal-entries/{id}:
+    $ref: './features/accounting/paths.yaml#/journalEntry'
+  /journal-entries/{id}/cancel:
+    $ref: './features/accounting/paths.yaml#/journalEntryCancel'
+  /journal-entries/{id}/post:
+    $ref: './features/accounting/paths.yaml#/journalEntryPost'
+  /journal-entries/{id}/reverse:
+    $ref: './features/accounting/paths.yaml#/journalEntryReverse'
+  /reports/trial-balance:
+    $ref: './features/reports/paths.yaml#/trialBalance'
+  /audit-events:
+    $ref: './features/audit/paths.yaml#/auditEvents'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: erp_session
+      description: |
+        Opaque, revocable server-side session (HttpOnly cookie; `__Host-erp_session` when Secure).
+        Set by `POST /auth/login`.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: |
+        Double-submit CSRF token obtained from `GET /auth/csrf`. Required on every state-changing
+        request together with the CSRF cookie set by that endpoint.

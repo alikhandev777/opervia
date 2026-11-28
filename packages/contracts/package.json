@@ -1,0 +1,51 @@
+{
+  "name": "@erp/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./zod": {
+      "types": "./lib/zod.d.ts",
+      "default": "./lib/zod.js"
+    },
+    "./operation-map": {
+      "types": "./lib/operation-map.d.ts",
+      "default": "./lib/operation-map.js"
+    },
+    "./openapi.json": "./dist/openapi.json"
+  },
+  "files": [
+    "lib",
+    "dist",
+    "openapi"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "contracts:lint": "redocly lint openapi/openapi.yaml --config redocly.yaml",
+    "contracts:bundle": "redocly bundle openapi/openapi.yaml --config redocly.yaml --output dist/openapi.json --ext json",
+    "generate": "node ../../scripts/contracts-generate.ts"
+  },
+  "devDependencies": {
+    "@erp/config-eslint": "workspace:*",
+    "@erp/config-typescript": "workspace:*",
+    "@redocly/cli": "2.78.0",
+    "@types/node": "26.6.6",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "eslint": "10.15.0",
+    "orval": "8.48.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

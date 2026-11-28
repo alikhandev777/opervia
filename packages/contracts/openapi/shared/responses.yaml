@@ -1,0 +1,54 @@
+BadRequest:
+  description: The request failed contract validation.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+Unauthorized:
+  description: No valid session (UNAUTHENTICATED) or invalid credentials (INVALID_CREDENTIALS).
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+Forbidden:
+  description: Not permitted (PERMISSION_DENIED, CSRF_INVALID, ORGANIZATION_CONTEXT_REQUIRED, SCOPE_MISMATCH).
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+NotFound:
+  description: The resource does not exist in the active organization.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+Conflict:
+  description: Conflict (STALE_VERSION, DUPLICATE_CODE, IDEMPOTENCY_CONFLICT, INVALID_STATE).
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+UnprocessableEntity:
+  description: A business rule rejected the request (e.g. UNBALANCED_JOURNAL, PERIOD_CLOSED).
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+UnsupportedMediaType:
+  description: The request body media type is not supported by this operation.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+TooManyRequests:
+  description: Too many attempts (LOGIN_THROTTLED).
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
+InternalError:
+  description: Unexpected server error. Details are never exposed; use `traceId` for support.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas.yaml#/ProblemDetails'
