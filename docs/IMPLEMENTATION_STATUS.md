@@ -1,6 +1,59 @@
 # Implementation status
 
-**Current phase:** Phase 2 — Catalog and parties (code complete, **not yet verified**). Phase 1 passed its §18 exit criteria locally on 2026-11-29.
+**Current phase:** Phase 3 — Inventory and purchasing. Gates passed locally on 2026-11-29. E2E tests were not run for Phases 2 and 3. The next milestone is Phase 4, sales and POS.
+
+### Phase 2 + 3 verification on 2026-11-29
+
+| Check | Result |
+| --- | --- |
+| `pnpm typecheck` | 13 tasks passed |
+| `pnpm lint` | 7 tasks passed, including the architecture check |
+| `pnpm test` | 139 unit and component tests passed. The contract map test now allows binary request and response bodies to have no Zod schema |
+| `pnpm test:integration` | 96 tests passed on real PostgreSQL (77 API, 19 DB) with migrations 0000–0007. Purchasing covers a partial PO receipt, idempotent posting, a duplicate supplier invoice, a concurrent invoice-match race, and a billed return reconciling GRNI, AP, stock and the trial balance. Inventory covers opening stock, two concurrent issues racing for the same stock, a transfer, a count loss, a stale-count refusal and a write-off reconciling stock to GL |
+| `pnpm test:e2e` | Not run for Phases 2–3 |
+
+## Phase 3 implementation (2026-11-29, unverified)
+
+> Written quickly at the owner's request. It was then verified with typecheck, lint, unit and
+> integration tests (see the table above). Playwright E2E for the new screens is still missing.
+
+- **Database:**
+  - Migration `0006_phase3_inventory_purchasing` (generated) adds:
+    - lots, stock and valuation balances, and the stock ledger;
+    - adjustments, transfers and counts;
+    - purchase orders, goods receipts, supplier invoices and purchase returns;
+    - AP/AR `open_items` and a `party_id` dimension on journal lines.
+  - Migration `0007_phase3_integrity` makes `stock_movements` append-only. It also maps `PURCHASE_PRICE_VARIANCE` and `INVENTORY_ADJUSTMENT` for existing organizations, adds 15 permissions and grants them to the owner role.
+- **Domain:** `packages/domain/src/inventory.ts` holds the weighted-average receipt and issue math, FEFO allocation, exact value splitting and proportional GRNI relief. Its tests in `inventory.test.ts` have not been run.
+- **Accounting:**
+  - `PostingService.postSystem` posts subledger journals by mapping key, with control accounts allowed and a unique source per event.
+  - `assertPostingDate` enforces the period gate for documents that post no journal.
+  - `OpenItemsService` records AP items. `GET /open-items` lists them.
+- **Inventory module:**
+  - `InventoryEngine` is the only writer of balances and movements. It enforces:
+    - no negative stock;
+    - no backdating behind an item's latest movement;
+    - zero quantity always carries zero value.
+  - Lock order is the valuation row, then stock rows by lot.
+  - **Opening stock:** Dr Inventory / Cr Opening balance equity.
+  - **Adjustments and write-offs:** offset to `INVENTORY_ADJUSTMENT`.
+  - **Transfers:** dispatch, then receive, with the value held on the allocations in transit. A dimensions-only journal is posted when the two warehouses belong to different branches.
+  - **Counts:** snapshot, count, submit, then post. Posting is refused with `COUNT_STALE` if stock moved after the snapshot.
+- **Purchasing module:**
+  - Purchase orders go draft → approved → partially received / received / closed.
+  - **Goods receipts:** from a PO or direct. Bonus units are free, over-receipt needs permission, and the capitalisable cost includes non-recoverable purchase tax. Posting is Dr Inventory / Cr GRNI.
+  - **Supplier invoices:** matched across receipt lines. Posting relieves GRNI, books recoverable input tax and posts the price difference to purchase price variance, crediting AP with an open item. Supplier invoice numbers are unique per vendor.
+  - **Purchase returns:**
+    - Uninvoiced quantity relieves GRNI first; the rest becomes a vendor credit at the original invoice net and tax (AP debit open item).
+    - Stock leaves at the current carrying value, and any difference goes to purchase price variance.
+- **Web:**
+  - **Inventory:** stock on hand, the stock ledger, expiring lots, and multi-line opening stock, adjustments, write-offs and transfers; stock counts.
+  - **Purchasing:** documents (POs, receipts with or without a PO, invoices, returns), uninvoiced receipts (GRNI) with multi-receipt invoice matching, and vendor payables.
+- **Not done:**
+  - Integration and E2E tests, including concurrency and lot tests and the §16 golden flow up to the vendor return.
+  - Landed cost allocation, alternative-lot return substitution and lot quarantine status changes.
+  - Vendor payments, which belong to treasury in Phase 5.
+  - Stock and GL reconciliation reports.
 
 ## Phase 2 implementation (2026-11-29, unverified)
 

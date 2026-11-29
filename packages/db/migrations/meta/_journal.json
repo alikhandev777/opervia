@@ -57,6 +57,20 @@
       "when": 1795957480627,
       "tag": "0007_phase3_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795970455169,
+      "tag": "0008_phase4_sales_pos",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795970459309,
+      "tag": "0009_phase4_integrity",
+      "breakpoints": true
     }
   ]
 }

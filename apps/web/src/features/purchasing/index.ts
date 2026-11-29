@@ -1,1 +1,1 @@
-export {PurchasingPage} from './pages/purchasing-page.tsx';
+export { PurchasingHome as PurchasingPage } from './pages/purchasing-home.tsx';

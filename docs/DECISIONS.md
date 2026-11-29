@@ -157,6 +157,29 @@ Amend the spec only through an owner-approved entry here (spec "Reading guide an
   the provisioning transaction. Organizations provisioned before Phase 2 do not receive them
   retroactively.
 
+## Phase 3 decisions (2026-11-29)
+
+- **Valuation precision.** Inventory movement values are rounded to the currency minor units when
+  they are posted. Stock value and GL inventory therefore reconcile exactly; the 6-decimal columns
+  hold currency-precision amounts. The final issue that empties a balance takes the remaining value.
+- **Chronological stream.** A movement dated before the latest movement of the same
+  warehouse/variant is rejected (`BACKDATED_MOVEMENT`). Retrospective costing needs an
+  accountant-approved replay or revaluation design (spec §9.1).
+- **Count and transfer gains at average cost.** Count gains are valued at the current weighted
+  average, which is zero when the item has no stock history. Opening-stock and adjustment gains may
+  carry an explicit unit cost; an adjustment gain on an item with no average cost requires one.
+- **In-transit value.** A dispatched transfer's value sits on its allocations, outside any warehouse
+  valuation. Stock-to-GL reconciliation must add open transfers. With one inventory account, the
+  journal is posted only for the branch dimension.
+- **Discounts per unit.** PO, GRN and invoice discounts are amounts per unit, so partial receipts and
+  matches need no proration.
+- **Return consumption order.** A purchase return consumes uninvoiced accepted quantity first (GRNI
+  relief at provisional cost), then invoiced quantity (vendor credit at the original invoice net and
+  tax). Receipt-return and invoice-credit eligibility are tracked separately on the receipt line.
+- **Vendor credits.** Billed returns create a negative AP open item. Allocation against invoices and
+  refunds belongs to treasury (Phase 5). New posting keys: `PURCHASE_PRICE_VARIANCE` (5050) and
+  `INVENTORY_ADJUSTMENT` (5100, used for both losses and gains). Both require accountant review.
+
 ## Deferred infrastructure (by phase)
 
 - MinIO/S3 media storage → Phase 2 (product images). Redis + BullMQ worker → the first phase that

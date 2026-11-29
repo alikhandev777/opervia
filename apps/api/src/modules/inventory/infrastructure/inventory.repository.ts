@@ -297,4 +297,23 @@ export class InventoryRepository {
       .orderBy(asc(inventoryLots.expiryDate), asc(products.name))
       .limit(1000);
   }
+
+  /** Sellable on-hand per variant: ACTIVE, unexpired lots (or untracked stock) as of `date`. */
+  async sellable(db: Db, orgId: string, warehouseId: string, variantIds: string[], date: string) {
+    if (!variantIds.length) return new Map<string, string>();
+    const rows = await db
+      .select({ variantId: stockBalances.variantId, quantity: sql<string>`coalesce(sum(${stockBalances.quantity}), 0)` })
+      .from(stockBalances)
+      .leftJoin(inventoryLots, and(eq(inventoryLots.orgId, stockBalances.orgId), eq(inventoryLots.id, stockBalances.lotId)))
+      .where(
+        and(
+          eq(stockBalances.orgId, orgId),
+          eq(stockBalances.warehouseId, warehouseId),
+          inArray(stockBalances.variantId, variantIds),
+          or(isNull(stockBalances.lotId), and(eq(inventoryLots.status, 'ACTIVE'), or(isNull(inventoryLots.expiryDate), gte(inventoryLots.expiryDate, date)))),
+        ),
+      )
+      .groupBy(stockBalances.variantId);
+    return new Map(rows.map((r) => [r.variantId, r.quantity]));
+  }
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ERP API
-  version: 0.4.0
+  version: 0.5.0
   summary: Canonical public HTTP contract for the ERP (contract-first, see docs/ERP_MASTER_SPEC_V3.md §3).
   description: |
     This document is the single source of truth for the public HTTP API. All paths are relative to
@@ -41,6 +41,10 @@ tags:
     description: Stock on hand, the stock ledger, lots, opening stock, adjustments, transfers and counts.
   - name: purchasing
     description: Purchase orders, goods receipts, supplier invoices and purchase returns.
+  - name: sales
+    description: Sales invoices, customer returns and credit notes.
+  - name: pos
+    description: Register shifts, cash events, held carts, quotes and checkout.
 paths:
   /system/status:
     $ref: './features/system/paths.yaml#/systemStatus'
@@ -248,6 +252,30 @@ paths:
     $ref: './features/purchasing/paths.yaml#/purchaseReturnPost'
   /purchase-returns/{id}/cancel:
     $ref: './features/purchasing/paths.yaml#/purchaseReturnCancel'
+  /sales-invoices:
+    $ref: './features/sales/paths.yaml#/salesInvoices'
+  /sales-invoices/{id}:
+    $ref: './features/sales/paths.yaml#/salesInvoice'
+  /sales-returns:
+    $ref: './features/sales/paths.yaml#/salesReturns'
+  /sales-returns/{id}:
+    $ref: './features/sales/paths.yaml#/salesReturn'
+  /pos/shifts:
+    $ref: './features/pos/paths.yaml#/posShifts'
+  /pos/shifts/{id}:
+    $ref: './features/pos/paths.yaml#/posShift'
+  /pos/shifts/{id}/close:
+    $ref: './features/pos/paths.yaml#/posShiftClose'
+  /pos/shifts/{id}/cash-events:
+    $ref: './features/pos/paths.yaml#/posShiftCashEvents'
+  /pos/quotes:
+    $ref: './features/pos/paths.yaml#/posQuotes'
+  /pos/checkouts:
+    $ref: './features/pos/paths.yaml#/posCheckouts'
+  /pos/held-carts:
+    $ref: './features/pos/paths.yaml#/posHeldCarts'
+  /pos/held-carts/{id}:
+    $ref: './features/pos/paths.yaml#/posHeldCart'
 components:
   securitySchemes:
     sessionCookie:

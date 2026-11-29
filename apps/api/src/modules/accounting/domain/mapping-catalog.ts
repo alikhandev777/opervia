@@ -114,6 +114,18 @@ export const MAPPING_CATALOG: readonly MappingDefinition[] = [
     expectedAccountType: 'EXPENSE',
     defaultAccountCode: '5100',
   },
+  {
+    key: 'CASH_SHORTAGE',
+    description: 'Cash shortage at shift close',
+    expectedAccountType: 'EXPENSE',
+    defaultAccountCode: '6300',
+  },
+  {
+    key: 'CASH_OVERAGE',
+    description: 'Cash overage at shift close',
+    expectedAccountType: 'REVENUE',
+    defaultAccountCode: '4900',
+  },
 ];
 
 export const MAPPING_BY_KEY = new Map(MAPPING_CATALOG.map((m) => [m.key, m]));

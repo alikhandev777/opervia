@@ -215,8 +215,11 @@ describe('operation map', () => {
       expect(op.schemas.params === null).toBe(op.parameters.path.length === 0);
       expect(op.schemas.query === null).toBe(op.parameters.query.length === 0);
       expect(op.schemas.header === null).toBe(op.parameters.header.length === 0);
-      expect(op.schemas.body === null).toBe(op.requestBody === null);
-      expect(op.schemas.response === null).toBe(op.successStatus === 204);
+      // Binary bodies (x-erp-binary-body) and non-JSON success responses carry no Zod schema.
+      const binaryBody = (op.requestBody as { binary?: boolean } | null)?.binary === true;
+      const jsonResponse = (op.responseMediaTypes[String(op.successStatus)] ?? []).includes('application/json');
+      expect(op.schemas.body === null).toBe(op.requestBody === null || binaryBody);
+      expect(op.schemas.response === null).toBe(op.successStatus === 204 || !jsonResponse);
       expect(op.scope !== 'organization' || op.permissions.length > 0).toBe(true);
       expect(op.method === 'GET' || op.requiresCsrf).toBe(true);
     }

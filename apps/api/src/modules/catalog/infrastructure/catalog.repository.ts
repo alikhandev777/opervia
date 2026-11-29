@@ -399,6 +399,8 @@ export class CatalogRepository {
         baseUnitId: products.baseUnitId,
         purchaseUnitId: products.purchaseUnitId,
         purchaseTaxGroupId: products.purchaseTaxGroupId,
+        saleUnitId: products.saleUnitId,
+        saleTaxGroupId: products.saleTaxGroupId,
         reorderLevel: products.reorderLevel,
       })
       .from(productVariants)
@@ -423,5 +425,23 @@ export class CatalogRepository {
       .update(productVariants)
       .set({ lastPurchaseCost: unitCost, updatedAt: new Date() })
       .where(and(eq(productVariants.orgId, orgId), eq(productVariants.id, variantId)));
+  }
+
+  /** Price-list prices effective on `date` (per base unit). */
+  async priceListPrices(db: Db, orgId: string, priceListId: string, variantIds: string[], date: string) {
+    if (!variantIds.length) return new Map<string, string>();
+    const rows = await db
+      .select({ variantId: priceListItems.variantId, price: priceListItems.price })
+      .from(priceListItems)
+      .where(
+        and(
+          eq(priceListItems.orgId, orgId),
+          eq(priceListItems.priceListId, priceListId),
+          inArray(priceListItems.variantId, variantIds),
+          lte(priceListItems.effectiveFrom, date),
+          or(isNull(priceListItems.effectiveTo), gte(priceListItems.effectiveTo, date)),
+        ),
+      );
+    return new Map(rows.map((r) => [r.variantId, r.price]));
   }
 }

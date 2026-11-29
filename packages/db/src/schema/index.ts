@@ -7,3 +7,4 @@ export * from './catalog.ts';
 export * from './parties.ts';
 export * from './inventory.ts';
 export * from './purchasing.ts';
+export * from './sales.ts';

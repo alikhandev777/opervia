@@ -48,6 +48,16 @@ export const PERMISSIONS = [
   'purchasing.invoice',
   'purchasing.return',
   'accounting.open_item.read',
+  'pos.sell',
+  'pos.shift',
+  'pos.cash',
+  'pos.discount',
+  'pos.price_override',
+  'pos.shift.read_all',
+  'sales.read',
+  'sales.invoice',
+  'sales.credit',
+  'sales.return',
 ] as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[number];

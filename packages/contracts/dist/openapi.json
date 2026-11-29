@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ERP API",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "summary": "Canonical public HTTP contract for the ERP (contract-first, see docs/ERP_MASTER_SPEC_V3.md §3).",
     "description": "This document is the single source of truth for the public HTTP API. All paths are relative to\nthe `/api/v1` server base. Decimal values are transported as strings; see `Money`, `Quantity`\nand `Rate`. Errors use RFC 9457 Problem Details (`application/problem+json`).\n\nAuthenticated operations use the HttpOnly session cookie. Organization-scoped operations act on\nthe session's active organization/branch (`PUT /auth/session/context`). Optional\n`X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match\nthe active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.\n"
   },
@@ -63,6 +63,14 @@
     {
       "name": "purchasing",
       "description": "Purchase orders, goods receipts, supplier invoices and purchase returns."
+    },
+    {
+      "name": "sales",
+      "description": "Sales invoices, customer returns and credit notes."
+    },
+    {
+      "name": "pos",
+      "description": "Register shifts, cash events, held carts, quotes and checkout."
     }
   ],
   "paths": {
@@ -9151,6 +9159,1020 @@
           }
         }
       }
+    },
+    "/sales-invoices": {
+      "get": {
+        "operationId": "listSalesInvoices",
+        "tags": [
+          "sales"
+        ],
+        "summary": "Sales history (receipt number, customer, shift, dates), newest first",
+        "x-erp-permissions": [
+          "sales.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "shiftId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invoices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesInvoiceList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSalesInvoice",
+        "tags": [
+          "sales"
+        ],
+        "summary": "Post a back-office sales invoice",
+        "description": "Prices, tax, stock (FEFO, expired lots excluded) and COGS are computed server-side; posts Dr AR / Cr sales, output tax; Dr COGS / Cr inventory and settles non-cash tenders. Idempotent per Idempotency-Key.",
+        "x-erp-permissions": [
+          "sales.invoice"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesInvoiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The posted invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/sales-invoices/{id}": {
+      "get": {
+        "operationId": "getSalesInvoice",
+        "tags": [
+          "sales"
+        ],
+        "summary": "Sales invoice with lines, tenders and lots (receipt data)",
+        "x-erp-permissions": [
+          "sales.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/sales-returns": {
+      "get": {
+        "operationId": "listSalesReturns",
+        "tags": [
+          "sales"
+        ],
+        "summary": "Customer returns and credit notes, newest first",
+        "x-erp-permissions": [
+          "sales.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesReturnList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSalesReturn",
+        "tags": [
+          "sales"
+        ],
+        "summary": "Post a customer return / credit note with optional refund",
+        "description": "Original price, tax and COGS snapshots are prorated (final residual on the last unit); returned quantity never exceeds the sold quantity. Idempotent per Idempotency-Key.",
+        "x-erp-permissions": [
+          "sales.return"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesReturnRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The posted return.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesReturn"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/sales-returns/{id}": {
+      "get": {
+        "operationId": "getSalesReturn",
+        "tags": [
+          "sales"
+        ],
+        "summary": "Customer return",
+        "x-erp-permissions": [
+          "sales.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The return.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesReturn"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/shifts": {
+      "get": {
+        "operationId": "listPosShifts",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Register shifts (own shifts unless pos.shift.read_all)",
+        "x-erp-permissions": [
+          "pos.shift"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "registerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "CLOSED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shifts, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosShiftList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "openPosShift",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Open a register shift with its opening float",
+        "x-erp-permissions": [
+          "pos.shift"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenPosShiftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The open shift.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosShift"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/shifts/{id}": {
+      "get": {
+        "operationId": "getPosShift",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Shift with cashier report (tender breakdown, expected cash)",
+        "x-erp-permissions": [
+          "pos.shift"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The shift.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosShift"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/shifts/{id}/close": {
+      "post": {
+        "operationId": "closePosShift",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Close a shift with the counted cash",
+        "description": "Posts the variance to CASH_SHORTAGE or CASH_OVERAGE. Idempotent per Idempotency-Key.",
+        "x-erp-permissions": [
+          "pos.shift"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosePosShiftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The closed shift.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosShift"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/shifts/{id}/cash-events": {
+      "post": {
+        "operationId": "recordCashEvent",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Record a cash pay-in or pay-out with reason and counter account",
+        "x-erp-permissions": [
+          "pos.cash"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashEventRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The shift.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosShift"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/quotes": {
+      "post": {
+        "operationId": "quotePosCart",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Price, tax and stock preview of a cart (no posting)",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosQuoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/checkouts": {
+      "post": {
+        "operationId": "finalizePosCheckout",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Finalize a POS sale",
+        "description": "Atomically posts the sales invoice, stock issue and COGS, AR, tender receipts and audit. Idempotent per Idempotency-Key.",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The posted sale.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesInvoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/held-carts": {
+      "get": {
+        "operationId": "listHeldCarts",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Held carts of a register",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "registerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Held carts, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeldCartList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "holdCart",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Hold a cart (draft only; no stock reservation)",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldCartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The held cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeldCart"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/pos/held-carts/{id}": {
+      "delete": {
+        "operationId": "deleteHeldCart",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Discard a held cart",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Discarded."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -17212,6 +18234,1475 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "SalesInvoiceSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "documentNumber",
+          "channel",
+          "customerId",
+          "customerName",
+          "businessDate",
+          "grossTotal",
+          "paidTotal",
+          "creditAmount",
+          "shiftId"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "POS",
+              "BACK_OFFICE"
+            ]
+          },
+          "customerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "grossTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "paidTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "creditAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SalesInvoiceList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesInvoiceSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "SaleLineInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "variantId",
+          "quantity"
+        ],
+        "properties": {
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "unitId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Default: the product sale unit, else the base unit."
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "unitPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Price override per unit (pos.price_override). Default: customer price list, else retail."
+          },
+          "discount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Line discount amount (pos.discount)."
+          }
+        }
+      },
+      "TenderMethod": {
+        "type": "string",
+        "enum": [
+          "CASH",
+          "CARD",
+          "BANK",
+          "WALLET"
+        ]
+      },
+      "TenderInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method",
+          "amount"
+        ],
+        "description": "`amount` is the amount applied to the document (positive). For CASH, `tendered` is the cash\nreceived; change = tendered - amount and is never sourced from non-cash tenders. CARD, WALLET and\nBANK need the confirmed transaction `reference` (unique per method).\n",
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/TenderMethod"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "tendered": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 3,
+            "maxLength": 80
+          }
+        }
+      },
+      "CreateSalesInvoiceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "warehouseId",
+          "businessDate",
+          "lines"
+        ],
+        "description": "Back-office sale posted immediately. Cash tenders belong to POS shifts and are rejected here.",
+        "properties": {
+          "warehouseId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "customerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "salespersonUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "orderDiscount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 300,
+            "items": {
+              "$ref": "#/components/schemas/SaleLineInput"
+            }
+          },
+          "tenders": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/TenderInput"
+            }
+          }
+        }
+      },
+      "SaleLot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lotNumber",
+          "expiryDate",
+          "quantity"
+        ],
+        "properties": {
+          "lotNumber": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          }
+        }
+      },
+      "SalesInvoiceLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "lineNo",
+          "variantId",
+          "sku",
+          "description",
+          "unitId",
+          "unitCode",
+          "quantity",
+          "unitPrice",
+          "discount",
+          "orderDiscountShare",
+          "net",
+          "tax",
+          "gross",
+          "cogs",
+          "returnedQuantity",
+          "lots"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "lineNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "unitId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unitPrice": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "discount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "orderDiscountShare": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "net": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "gross": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "cogs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null without inventory.cost.read."
+          },
+          "returnedQuantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaleLot"
+            }
+          }
+        }
+      },
+      "SaleTender": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "method",
+          "amount",
+          "tendered",
+          "change",
+          "reference"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "method": {
+            "$ref": "#/components/schemas/TenderMethod"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tendered": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "change": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SaleTotals": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lineAmount",
+          "discount",
+          "net",
+          "tax",
+          "gross"
+        ],
+        "properties": {
+          "lineAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "discount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "net": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "gross": {
+            "$ref": "#/components/schemas/Money"
+          }
+        }
+      },
+      "SalesInvoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "documentNumber",
+          "channel",
+          "branchId",
+          "warehouseId",
+          "registerId",
+          "shiftId",
+          "customerId",
+          "customerName",
+          "isWalkIn",
+          "businessDate",
+          "status",
+          "currency",
+          "lines",
+          "tenders",
+          "totals",
+          "paidTotal",
+          "creditAmount",
+          "changeGiven",
+          "cogsTotal",
+          "returnStatus",
+          "salespersonUserId",
+          "notes",
+          "journalEntryId",
+          "postedAt"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "POS",
+              "BACK_OFFICE"
+            ]
+          },
+          "branchId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "warehouseId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "registerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "customerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "isWalkIn": {
+            "type": "boolean"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "POSTED"
+            ]
+          },
+          "currency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesInvoiceLine"
+            }
+          },
+          "tenders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaleTender"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SaleTotals"
+          },
+          "paidTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "creditAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "changeGiven": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "cogsTotal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "returnStatus": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PARTIAL",
+              "FULL"
+            ]
+          },
+          "salespersonUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "journalEntryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "postedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "SalesReturnSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "documentNumber",
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "businessDate",
+          "grossTotal",
+          "refundTotal"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "grossTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "refundTotal": {
+            "$ref": "#/components/schemas/Money"
+          }
+        }
+      },
+      "SalesReturnList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesReturnSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateSalesReturnRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "invoiceId",
+          "reason",
+          "lines"
+        ],
+        "description": "Credit first reduces the invoice's open receivable; the rest is refunded with `refunds` or kept\nas customer credit (walk-in customers must be refunded in full). Cash refunds need the caller's\nopen shift (`shiftId`); without a shift the business date defaults to today.\n",
+        "properties": {
+          "invoiceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "businessDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 300,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "invoiceLineId",
+                "quantity",
+                "restock"
+              ],
+              "properties": {
+                "invoiceLineId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+                  "description": "Non-negative decimal."
+                },
+                "restock": {
+                  "type": "boolean",
+                  "description": "Resaleable: back into stock at the original cost. Otherwise written off."
+                }
+              }
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/TenderInput"
+            }
+          }
+        }
+      },
+      "SalesReturnLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "lineNo",
+          "invoiceLineId",
+          "variantId",
+          "sku",
+          "description",
+          "quantity",
+          "restock",
+          "net",
+          "tax",
+          "gross",
+          "cogs"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "lineNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "invoiceLineId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "restock": {
+            "type": "boolean"
+          },
+          "net": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "gross": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "cogs": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SalesReturn": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "documentNumber",
+          "invoiceId",
+          "invoiceNumber",
+          "customerId",
+          "customerName",
+          "shiftId",
+          "businessDate",
+          "reason",
+          "lines",
+          "totals",
+          "arReduction",
+          "refundTotal",
+          "customerCredit",
+          "refunds",
+          "journalEntryId",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "customerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesReturnLine"
+            }
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "net",
+              "tax",
+              "gross"
+            ],
+            "properties": {
+              "net": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "tax": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "gross": {
+                "$ref": "#/components/schemas/Money"
+              }
+            }
+          },
+          "arReduction": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "refundTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "customerCredit": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaleTender"
+            }
+          },
+          "journalEntryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "PosShiftSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "registerId",
+          "registerCode",
+          "cashierName",
+          "status",
+          "businessDate",
+          "openedAt",
+          "closedAt",
+          "variance"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "registerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "registerCode": {
+            "type": "string"
+          },
+          "cashierName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED"
+            ]
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "variance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          }
+        }
+      },
+      "PosShiftList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosShiftSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OpenPosShiftRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "registerId",
+          "openingFloat"
+        ],
+        "properties": {
+          "registerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "openingFloat": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          }
+        }
+      },
+      "ShiftTotals": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "salesCount",
+          "salesGross",
+          "cash",
+          "card",
+          "bank",
+          "wallet",
+          "credit",
+          "cashRefunds",
+          "otherRefunds",
+          "payIns",
+          "payOuts"
+        ],
+        "properties": {
+          "salesCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "salesGross": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "cash": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "card": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "bank": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "wallet": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "credit": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "cashRefunds": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "otherRefunds": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "payIns": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "payOuts": {
+            "$ref": "#/components/schemas/Money"
+          }
+        }
+      },
+      "CashEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "amount",
+          "reason",
+          "accountId",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PAY_IN",
+              "PAY_OUT"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "accountId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "PosShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "registerId",
+          "registerCode",
+          "branchId",
+          "warehouseId",
+          "cashierUserId",
+          "cashierName",
+          "status",
+          "businessDate",
+          "openedAt",
+          "openingFloat",
+          "closedAt",
+          "countedCash",
+          "expectedCash",
+          "variance",
+          "totals",
+          "cashEvents",
+          "notes",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "registerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "registerCode": {
+            "type": "string"
+          },
+          "branchId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "warehouseId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "cashierUserId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "cashierName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED"
+            ]
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "openingFloat": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "countedCash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "expectedCash": {
+            "type": "string",
+            "description": "Running expected drawer cash while open; snapshotted at close."
+          },
+          "variance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ShiftTotals"
+          },
+          "cashEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashEvent"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "ClosePosShiftRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "countedCash"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "countedCash": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        }
+      },
+      "CashEventRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "amount",
+          "reason",
+          "accountId"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "PAY_IN",
+              "PAY_OUT"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          },
+          "accountId": {
+            "$ref": "#/components/schemas/Uuid",
+            "description": "Counter account (e.g. safe cash, petty expense)."
+          }
+        }
+      },
+      "PosQuoteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "orderDiscount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 300,
+            "items": {
+              "$ref": "#/components/schemas/SaleLineInput"
+            }
+          }
+        }
+      },
+      "PosQuoteLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "variantId",
+          "sku",
+          "description",
+          "unitId",
+          "unitCode",
+          "quantity",
+          "listPrice",
+          "unitPrice",
+          "discount",
+          "orderDiscountShare",
+          "net",
+          "tax",
+          "gross",
+          "available"
+        ],
+        "properties": {
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "unitId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "listPrice": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "unitPrice": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "discount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "orderDiscountShare": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "net": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "gross": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "available": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sellable stock in the shift warehouse (base units); null for services."
+          }
+        }
+      },
+      "PosQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "businessDate",
+          "lines",
+          "totals"
+        ],
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosQuoteLine"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SaleTotals"
+          }
+        }
+      },
+      "PosCheckoutRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "shiftId",
+          "lines",
+          "tenders"
+        ],
+        "description": "Server-side requote: prices, discounts, tax, stock and cost are recomputed; client totals are\nnever trusted. Applied tenders + credit remainder = grand total; credit needs a non-walk-in\ncustomer within the credit limit (sales.credit).\n",
+        "properties": {
+          "shiftId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "customerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "salespersonUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "orderDiscount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "heldCartId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 300,
+            "items": {
+              "$ref": "#/components/schemas/SaleLineInput"
+            }
+          },
+          "tenders": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/TenderInput"
+            }
+          }
+        }
+      },
+      "HeldCart": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "registerId",
+          "label",
+          "cart",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "registerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "cart": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "HeldCartList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeldCart"
+            }
+          }
+        }
+      },
+      "HoldCartRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "registerId",
+          "label",
+          "cart"
+        ],
+        "properties": {
+          "registerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "cart": {
+            "$ref": "#/components/schemas/JsonObject"
           }
         }
       }

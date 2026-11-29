@@ -185,6 +185,11 @@ export class InventoryEngine {
     }
   }
 
+  /** Read-only sellable quantity (quotes / display only; checkout re-validates under lock). */
+  sellable(db: Parameters<InventoryRepository['sellable']>[0], orgId: string, warehouseId: string, variantIds: string[], date: string) {
+    return this.repository.sellable(db, orgId, warehouseId, variantIds, date);
+  }
+
   async findLotId(tx: TransactionContext, orgId: string, variantId: string, lotNumber: string): Promise<string | null> {
     return (await this.repository.findLot(tx, orgId, variantId, lotNumber.trim()))?.id ?? null;
   }

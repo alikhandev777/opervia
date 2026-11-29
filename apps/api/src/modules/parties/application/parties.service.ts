@@ -383,6 +383,19 @@ export class PartiesService {
     });
   }
 
+  /**
+   * Customer for a sale or return (spec §10.1): the given customer, else the walk-in profile.
+   * `lock` serialises credit-limit checks per customer.
+   */
+  async customerForSale(tx: TransactionContext, orgId: string, customerId: string | null | undefined, lock = false) {
+    const id = customerId ?? (await this.repository.walkInId(tx, orgId));
+    if (!id) throw AppError.unprocessable('WALK_IN_MISSING', 'No walk-in customer is configured; select a customer.');
+    const customer = await this.repository.customerForSale(tx, orgId, id, lock);
+    if (!customer) throw AppError.unprocessable('CUSTOMER_NOT_FOUND', 'The customer does not exist in this organization.');
+    if (customer.status !== 'ACTIVE') throw AppError.unprocessable('CUSTOMER_INACTIVE', `${customer.name} is inactive.`);
+    return customer;
+  }
+
   /** Default credit terms and the walk-in customer (inside the provisioning transaction). */
   async provisionDefaults(tx: TransactionContext, orgId: string) {
     await this.repository.insertCreditTerm(tx, { orgId, code: 'CASH', name: 'Cash / immediate', netDays: 0 });

@@ -19,7 +19,9 @@ import { type JournalRecord, JournalsRepository } from '../infrastructure/journa
 
 /** A subledger-generated journal line addressed by semantic mapping key (spec §12.1). */
 export interface SystemJournalLine {
-  mappingKey: string;
+  /** Semantic key, or an explicit posting account (e.g. a chosen cash counter account). */
+  mappingKey?: string;
+  accountId?: string;
   /** Signed amount at currency precision: positive = debit, negative = credit. Zero lines are dropped. */
   amount: InstanceType<typeof ExactDecimal>;
   description?: string | null;
@@ -280,13 +282,13 @@ export class PostingService {
     const merged = new Map<string, SystemJournalLine>();
     for (const line of command.lines) {
       if (line.amount.isZero()) continue;
-      const key = [line.mappingKey, line.partyId ?? '', line.branchId ?? command.branchId ?? '', line.amount.isPositive() ? 'D' : 'C', line.description ?? ''].join('|');
+      const key = [line.mappingKey ?? line.accountId, line.partyId ?? '', line.branchId ?? command.branchId ?? '', line.amount.isPositive() ? 'D' : 'C', line.description ?? ''].join('|');
       const prev = merged.get(key);
       merged.set(key, prev ? { ...prev, amount: prev.amount.plus(line.amount) } : line);
     }
     const resolved = [];
     for (const line of merged.values()) {
-      const mapping = await this.mappings.get(tx, orgId, line.mappingKey);
+      const mapping = line.accountId ? { accountId: line.accountId } : await this.mappings.get(tx, orgId, line.mappingKey as string);
       if (!mapping) {
         throw AppError.unprocessable('MAPPING_MISSING', `Account mapping ${line.mappingKey} is not configured for this organization.`);
       }

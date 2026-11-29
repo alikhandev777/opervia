@@ -121,4 +121,36 @@ export class PartiesRepository {
       .values(values)
       .onConflictDoUpdate({ target: vendorProfiles.partyId, set: { ...set, updatedAt: new Date() } });
   }
+
+  // --- Sales integration -------------------------------------------------------------------------
+  /** Customer facts for a sale; locks the customer profile (credit-limit serialisation). */
+  async customerForSale(tx: TransactionContext, orgId: string, partyId: string, lock: boolean) {
+    const q = tx
+      .select({
+        id: parties.id,
+        code: parties.code,
+        name: parties.name,
+        status: parties.status,
+        isWalkIn: parties.isWalkIn,
+        creditLimit: customerProfiles.creditLimit,
+        priceListId: customerProfiles.priceListId,
+        netDays: creditTerms.netDays,
+      })
+      .from(parties)
+      .innerJoin(customerProfiles, eq(customerProfiles.partyId, parties.id))
+      .leftJoin(creditTerms, and(eq(creditTerms.orgId, customerProfiles.orgId), eq(creditTerms.id, customerProfiles.creditTermId)))
+      .where(and(eq(parties.orgId, orgId), eq(parties.id, partyId), eq(parties.isCustomer, true)));
+    const [row] = await (lock ? q.for('update', { of: customerProfiles }) : q);
+    return row ?? null;
+  }
+
+  async walkInId(db: Db, orgId: string) {
+    const [row] = await db
+      .select({ id: parties.id })
+      .from(parties)
+      .where(and(eq(parties.orgId, orgId), eq(parties.isWalkIn, true), eq(parties.status, 'ACTIVE')))
+      .orderBy(asc(parties.code))
+      .limit(1);
+    return row?.id ?? null;
+  }
 }

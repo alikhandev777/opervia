@@ -1,0 +1,248 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  qty: &qty { $ref: '../../shared/schemas.yaml#/Quantity' }
+  posQty: &posQty { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Non-negative decimal.' }
+  money: &money { $ref: '../../shared/schemas.yaml#/Money' }
+  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+  text: &text { type: [string, 'null'] }
+
+TenderMethod:
+  type: string
+  enum: [CASH, CARD, BANK, WALLET]
+TenderInput:
+  type: object
+  additionalProperties: false
+  required: [method, amount]
+  description: |
+    `amount` is the amount applied to the document (positive). For CASH, `tendered` is the cash
+    received; change = tendered - amount and is never sourced from non-cash tenders. CARD, WALLET and
+    BANK need the confirmed transaction `reference` (unique per method).
+  properties:
+    method: { $ref: '#/TenderMethod' }
+    amount: *posQty
+    tendered: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+    reference: { type: [string, 'null'], minLength: 3, maxLength: 80 }
+SaleTender:
+  type: object
+  additionalProperties: false
+  required: [id, method, amount, tendered, change, reference]
+  properties:
+    id: *uuid
+    method: { $ref: '#/TenderMethod' }
+    amount: *money
+    tendered: *nullableMoney
+    change: *money
+    reference: *text
+SaleLineInput:
+  type: object
+  additionalProperties: false
+  required: [variantId, quantity]
+  properties:
+    variantId: *uuid
+    unitId: { type: [string, 'null'], format: uuid, description: 'Default: the product sale unit, else the base unit.' }
+    quantity: *posQty
+    unitPrice: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Price override per unit (pos.price_override). Default: customer price list, else retail.' }
+    discount: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Line discount amount (pos.discount).' }
+SaleTotals:
+  type: object
+  additionalProperties: false
+  required: [lineAmount, discount, net, tax, gross]
+  properties:
+    lineAmount: *money
+    discount: *money
+    net: *money
+    tax: *money
+    gross: *money
+SaleLot:
+  type: object
+  additionalProperties: false
+  required: [lotNumber, expiryDate, quantity]
+  properties:
+    lotNumber: { type: string }
+    expiryDate: { type: [string, 'null'], format: date }
+    quantity: *qty
+SalesInvoiceLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, variantId, sku, description, unitId, unitCode, quantity, unitPrice, discount, orderDiscountShare, net, tax, gross, cogs, returnedQuantity, lots]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    variantId: *uuid
+    sku: { type: string }
+    description: { type: string }
+    unitId: *uuid
+    unitCode: { type: string }
+    quantity: *qty
+    unitPrice: *money
+    discount: *money
+    orderDiscountShare: *money
+    net: *money
+    tax: *money
+    gross: *money
+    cogs: { type: [string, 'null'], description: 'Null without inventory.cost.read.' }
+    returnedQuantity: *qty
+    lots: { type: array, items: { $ref: '#/SaleLot' } }
+SalesInvoice:
+  type: object
+  additionalProperties: false
+  required:
+    [id, documentNumber, channel, branchId, warehouseId, registerId, shiftId, customerId, customerName, isWalkIn, businessDate, status, currency, lines, tenders, totals, paidTotal, creditAmount, changeGiven, cogsTotal, returnStatus, salespersonUserId, notes, journalEntryId, postedAt]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    channel: { type: string, enum: [POS, BACK_OFFICE] }
+    branchId: *uuid
+    warehouseId: *uuid
+    registerId: *nullableUuid
+    shiftId: *nullableUuid
+    customerId: *uuid
+    customerName: { type: string }
+    isWalkIn: { type: boolean }
+    businessDate: *date
+    status: { type: string, enum: [POSTED] }
+    currency: { $ref: '../../shared/schemas.yaml#/CurrencyCode' }
+    lines: { type: array, items: { $ref: '#/SalesInvoiceLine' } }
+    tenders: { type: array, items: { $ref: '#/SaleTender' } }
+    totals: { $ref: '#/SaleTotals' }
+    paidTotal: *money
+    creditAmount: *money
+    changeGiven: *money
+    cogsTotal: *nullableMoney
+    returnStatus: { type: string, enum: [NONE, PARTIAL, FULL] }
+    salespersonUserId: *nullableUuid
+    notes: *text
+    journalEntryId: *uuid
+    postedAt: *ts
+SalesInvoiceSummary:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, channel, customerId, customerName, businessDate, grossTotal, paidTotal, creditAmount, shiftId]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    channel: { type: string, enum: [POS, BACK_OFFICE] }
+    customerId: *uuid
+    customerName: { type: string }
+    businessDate: *date
+    grossTotal: *money
+    paidTotal: *money
+    creditAmount: *money
+    shiftId: *nullableUuid
+SalesInvoiceList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/SalesInvoiceSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateSalesInvoiceRequest:
+  type: object
+  additionalProperties: false
+  required: [warehouseId, businessDate, lines]
+  description: Back-office sale posted immediately. Cash tenders belong to POS shifts and are rejected here.
+  properties:
+    warehouseId: *uuid
+    businessDate: *date
+    customerId: *nullableUuid
+    salespersonUserId: *nullableUuid
+    orderDiscount: *posQty
+    notes: { type: [string, 'null'], maxLength: 500 }
+    lines: { type: array, minItems: 1, maxItems: 300, items: { $ref: '#/SaleLineInput' } }
+    tenders: { type: array, maxItems: 10, items: { $ref: '#/TenderInput' } }
+
+# --- Returns ---------------------------------------------------------------------------------------
+SalesReturnLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, invoiceLineId, variantId, sku, description, quantity, restock, net, tax, gross, cogs]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    invoiceLineId: *uuid
+    variantId: *uuid
+    sku: { type: string }
+    description: { type: string }
+    quantity: *qty
+    restock: { type: boolean }
+    net: *money
+    tax: *money
+    gross: *money
+    cogs: { type: [string, 'null'] }
+SalesReturn:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, invoiceId, invoiceNumber, customerId, customerName, shiftId, businessDate, reason, lines, totals, arReduction, refundTotal, customerCredit, refunds, journalEntryId, createdAt]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    invoiceId: *uuid
+    invoiceNumber: { type: string }
+    customerId: *uuid
+    customerName: { type: string }
+    shiftId: *nullableUuid
+    businessDate: *date
+    reason: { type: string }
+    lines: { type: array, items: { $ref: '#/SalesReturnLine' } }
+    totals: { type: object, additionalProperties: false, required: [net, tax, gross], properties: { net: *money, tax: *money, gross: *money } }
+    arReduction: *money
+    refundTotal: *money
+    customerCredit: *money
+    refunds: { type: array, items: { $ref: '#/SaleTender' } }
+    journalEntryId: *uuid
+    createdAt: *ts
+SalesReturnSummary:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, invoiceId, invoiceNumber, customerName, businessDate, grossTotal, refundTotal]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    invoiceId: *uuid
+    invoiceNumber: { type: string }
+    customerName: { type: string }
+    businessDate: *date
+    grossTotal: *money
+    refundTotal: *money
+SalesReturnList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/SalesReturnSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateSalesReturnRequest:
+  type: object
+  additionalProperties: false
+  required: [invoiceId, reason, lines]
+  description: |
+    Credit first reduces the invoice's open receivable; the rest is refunded with `refunds` or kept
+    as customer credit (walk-in customers must be refunded in full). Cash refunds need the caller's
+    open shift (`shiftId`); without a shift the business date defaults to today.
+  properties:
+    invoiceId: *uuid
+    shiftId: *nullableUuid
+    businessDate: { type: [string, 'null'], format: date }
+    reason: { type: string, minLength: 1, maxLength: 300 }
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 300
+      items:
+        type: object
+        additionalProperties: false
+        required: [invoiceLineId, quantity, restock]
+        properties:
+          invoiceLineId: *uuid
+          quantity: *posQty
+          restock: { type: boolean, description: 'Resaleable: back into stock at the original cost. Otherwise written off.' }
+    refunds: { type: array, maxItems: 10, items: { $ref: '#/TenderInput' } }

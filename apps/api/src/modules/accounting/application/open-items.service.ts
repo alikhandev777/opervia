@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { OpenItem, OpenItemList } from '@erp/contracts';
 import { openItems, parties, type Database, type TransactionContext } from '@erp/db';
 import { ExactDecimal, toDecimalString } from '@erp/domain';
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
 import { offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
@@ -23,6 +23,8 @@ export interface OpenItemCommand {
   dueDate: string;
   /** Signed: positive = obligation in the control account's normal direction; negative = credit. */
   originalAmount: string;
+  /** Amount settled at creation (e.g. tenders paid at the POS), same sign as originalAmount. */
+  settledAmount?: string;
 }
 
 /**
@@ -39,9 +41,46 @@ export class OpenItemsService {
   async record(tx: TransactionContext, orgId: string, command: OpenItemCommand) {
     const [row] = await tx
       .insert(openItems)
-      .values({ orgId, ...command, reference: command.reference ?? null })
+      .values({
+        orgId,
+        ...command,
+        reference: command.reference ?? null,
+        settledAmount: command.settledAmount ?? '0',
+        status: new ExactDecimal(command.settledAmount ?? '0').eq(command.originalAmount) ? 'CLOSED' : 'OPEN',
+      })
       .returning();
     return row!;
+  }
+
+  /** Net outstanding of a party's open items (AR: positive = customer owes us). */
+  async outstanding(tx: TransactionContext, orgId: string, kind: 'AR' | 'AP', partyId: string) {
+    const [row] = await tx
+      .select({ total: sql<string>`coalesce(sum(${openItems.originalAmount} - ${openItems.settledAmount}), 0)` })
+      .from(openItems)
+      .where(and(eq(openItems.orgId, orgId), eq(openItems.kind, kind), eq(openItems.partyId, partyId), eq(openItems.status, 'OPEN')));
+    return new ExactDecimal(row?.total ?? '0');
+  }
+
+  /** Locks the open item of a source document. */
+  async lockBySource(tx: TransactionContext, orgId: string, sourceType: string, sourceId: string) {
+    const [row] = await tx
+      .select()
+      .from(openItems)
+      .where(and(eq(openItems.orgId, orgId), eq(openItems.sourceType, sourceType), eq(openItems.sourceId, sourceId)))
+      .for('update');
+    return row ?? null;
+  }
+
+  /** Applies a settlement (same sign as the item) and closes the item when fully settled. */
+  async settle(tx: TransactionContext, orgId: string, id: string, amount: string) {
+    const [row] = await tx.select().from(openItems).where(and(eq(openItems.orgId, orgId), eq(openItems.id, id))).for('update');
+    if (!row) throw new Error('open item not found');
+    const settled = new ExactDecimal(row.settledAmount).plus(amount);
+    if (settled.abs().gt(new ExactDecimal(row.originalAmount).abs())) throw new Error('settlement exceeds the open item');
+    await tx
+      .update(openItems)
+      .set({ settledAmount: settled.toFixed(6), status: settled.eq(row.originalAmount) ? 'CLOSED' : 'OPEN', updatedAt: new Date() })
+      .where(eq(openItems.id, id));
   }
 
   async list(
