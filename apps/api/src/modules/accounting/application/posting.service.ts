@@ -13,8 +13,29 @@ import {
   reversedLines,
 } from '../domain/journal-rules.ts';
 import { AccountsRepository } from '../infrastructure/accounts.repository.ts';
+import { MappingsRepository } from '../infrastructure/mappings.repository.ts';
 import { FiscalRepository } from '../infrastructure/fiscal.repository.ts';
 import { type JournalRecord, JournalsRepository } from '../infrastructure/journals.repository.ts';
+
+/** A subledger-generated journal line addressed by semantic mapping key (spec §12.1). */
+export interface SystemJournalLine {
+  mappingKey: string;
+  /** Signed amount at currency precision: positive = debit, negative = credit. Zero lines are dropped. */
+  amount: InstanceType<typeof ExactDecimal>;
+  description?: string | null;
+  partyId?: string | null;
+  branchId?: string | null;
+}
+
+export interface SystemJournalCommand {
+  businessDate: string;
+  description: string;
+  branchId: string | null;
+  sourceType: string;
+  sourceId: string;
+  sourceEvent: string;
+  lines: SystemJournalLine[];
+}
 
 export interface PostingActor {
   userId: string;
@@ -56,6 +77,7 @@ export class PostingService {
     private readonly journals: JournalsRepository,
     private readonly accounts: AccountsRepository,
     private readonly fiscal: FiscalRepository,
+    private readonly mappings: MappingsRepository,
     private readonly numbering: NumberingService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
@@ -67,7 +89,7 @@ export class PostingService {
     orgId: string,
     entryId: string,
     actor: PostingActor,
-    options: { expectedVersion?: number; reversal?: boolean } = {},
+    options: { expectedVersion?: number; reversal?: boolean; system?: boolean } = {},
   ): Promise<JournalRecord> {
     const record = await this.journals.lock(tx, orgId, entryId, actor.branchId);
     if (!record) throw AppError.notFound('Journal entry');
@@ -122,7 +144,7 @@ export class PostingService {
       (await this.accounts.lockForPosting(tx, orgId, accountIds)).map((a) => [a.id, a]),
     );
     const problems = postingProblems(lines, accounts, settings.currencyMinorUnits, {
-      allowControlAccounts: options.reversal === true,
+      allowControlAccounts: options.reversal === true || options.system === true,
       allowInactiveAccounts: options.reversal === true,
     });
     if (problems.length) throw problemToError(problems[0] as PostingProblem, problems);
@@ -192,6 +214,9 @@ export class PostingService {
         `Journal entry ${entry.entryNumber} is already reversed.`,
       );
     }
+    if (entry.kind === 'SYSTEM') {
+      throw AppError.unprocessable('SOURCE_REVERSAL_REQUIRED', 'Correct this posting through its originating document.');
+    }
     if (entry.kind === 'REVERSAL') {
       throw AppError.unprocessable(
         'CANNOT_REVERSE_REVERSAL',
@@ -242,6 +267,74 @@ export class PostingService {
       },
     });
     return posted;
+  }
+
+  /**
+   * Posts a SYSTEM journal for a subledger event (GRN, supplier invoice, stock adjustment...).
+   * Accounts are resolved from mapping keys inside the caller's transaction; control accounts are
+   * permitted because the subledger document is the source of truth. The unique source index
+   * (source_type, source_id, source_event) makes a duplicate posting impossible.
+   */
+  async postSystem(tx: TransactionContext, orgId: string, command: SystemJournalCommand, actor: PostingActor): Promise<JournalRecord> {
+    const settings = await this.tenant.get(tx, orgId);
+    const merged = new Map<string, SystemJournalLine>();
+    for (const line of command.lines) {
+      if (line.amount.isZero()) continue;
+      const key = [line.mappingKey, line.partyId ?? '', line.branchId ?? command.branchId ?? '', line.amount.isPositive() ? 'D' : 'C', line.description ?? ''].join('|');
+      const prev = merged.get(key);
+      merged.set(key, prev ? { ...prev, amount: prev.amount.plus(line.amount) } : line);
+    }
+    const resolved = [];
+    for (const line of merged.values()) {
+      const mapping = await this.mappings.get(tx, orgId, line.mappingKey);
+      if (!mapping) {
+        throw AppError.unprocessable('MAPPING_MISSING', `Account mapping ${line.mappingKey} is not configured for this organization.`);
+      }
+      const abs = line.amount.abs().toFixed(settings.currencyMinorUnits);
+      resolved.push({
+        accountId: mapping.accountId,
+        debit: line.amount.isPositive() ? abs : '0',
+        credit: line.amount.isPositive() ? '0' : abs,
+        description: line.description ?? null,
+        branchId: line.branchId ?? command.branchId,
+        partyId: line.partyId ?? null,
+      });
+    }
+    const draft = await this.journals.insertDraft(
+      tx,
+      {
+        orgId,
+        businessDate: command.businessDate,
+        kind: 'SYSTEM',
+        description: command.description.slice(0, 500),
+        currency: settings.baseCurrency,
+        branchId: command.branchId,
+        sourceType: command.sourceType,
+        sourceId: command.sourceId,
+        sourceEvent: command.sourceEvent,
+        createdBy: actor.userId,
+      },
+      resolved,
+    );
+    return this.postDraft(tx, orgId, draft.id, { ...actor, branchId: null }, { system: true });
+  }
+
+  /**
+   * Period gate for subledger events that may not produce a journal (e.g. a same-account stock
+   * transfer): the business date must fall in an open (or, with permission, soft-closed) period.
+   */
+  async assertPostingDate(tx: TransactionContext, orgId: string, businessDate: string, actor: PostingActor): Promise<void> {
+    const period = await this.fiscal.periodForDate(tx, orgId, businessDate);
+    if (!period) throw AppError.unprocessable('PERIOD_NOT_FOUND', `No fiscal period covers ${businessDate}.`);
+    if (period.status === 'CLOSED') {
+      throw AppError.unprocessable('PERIOD_CLOSED', `The fiscal period containing ${businessDate} is closed.`);
+    }
+    if (period.status === 'SOFT_CLOSED' && !actor.permissions.has('journal.post_soft_closed')) {
+      throw AppError.unprocessable(
+        'PERIOD_CLOSED',
+        `The fiscal period containing ${businessDate} is soft-closed; posting requires journal.post_soft_closed.`,
+      );
+    }
   }
 
   /** Validates line amounts for drafts (precision and one-sided lines). */

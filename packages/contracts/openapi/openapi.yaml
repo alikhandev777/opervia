@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ERP API
-  version: 0.2.0
+  version: 0.4.0
   summary: Canonical public HTTP contract for the ERP (contract-first, see docs/ERP_MASTER_SPEC_V3.md §3).
   description: |
     This document is the single source of truth for the public HTTP API. All paths are relative to
@@ -31,6 +31,16 @@ tags:
     description: Read-only financial and operational reports.
   - name: audit
     description: Audit trail queries.
+  - name: catalog
+    description: Products, variants, barcodes, images, units, categories, brands, prices and price lists.
+  - name: tax
+    description: Tax components, effective-dated rates, groups and quoting.
+  - name: parties
+    description: Customers, vendors and credit terms.
+  - name: inventory
+    description: Stock on hand, the stock ledger, lots, opening stock, adjustments, transfers and counts.
+  - name: purchasing
+    description: Purchase orders, goods receipts, supplier invoices and purchase returns.
 paths:
   /system/status:
     $ref: './features/system/paths.yaml#/systemStatus'
@@ -100,6 +110,144 @@ paths:
     $ref: './features/reports/paths.yaml#/trialBalance'
   /audit-events:
     $ref: './features/audit/paths.yaml#/auditEvents'
+  /categories:
+    $ref: './features/catalog/paths.yaml#/categories'
+  /categories/{id}:
+    $ref: './features/catalog/paths.yaml#/category'
+  /brands:
+    $ref: './features/catalog/paths.yaml#/brands'
+  /brands/{id}:
+    $ref: './features/catalog/paths.yaml#/brand'
+  /units:
+    $ref: './features/catalog/paths.yaml#/units'
+  /units/{id}:
+    $ref: './features/catalog/paths.yaml#/unit'
+  /products:
+    $ref: './features/catalog/paths.yaml#/products'
+  /products/{id}:
+    $ref: './features/catalog/paths.yaml#/product'
+  /products/{id}/unit-conversions:
+    $ref: './features/catalog/paths.yaml#/productUnitConversions'
+  /products/{id}/variants:
+    $ref: './features/catalog/paths.yaml#/productVariants'
+  /products/{id}/images:
+    $ref: './features/catalog/paths.yaml#/productImages'
+  /product-variants/{id}:
+    $ref: './features/catalog/paths.yaml#/productVariant'
+  /product-variants/{id}/barcodes:
+    $ref: './features/catalog/paths.yaml#/variantBarcodes'
+  /product-variants/{id}/prices:
+    $ref: './features/catalog/paths.yaml#/variantPrices'
+  /product-barcodes/{id}:
+    $ref: './features/catalog/paths.yaml#/barcode'
+  /barcodes/lookup:
+    $ref: './features/catalog/paths.yaml#/barcodeLookup'
+  /product-images/{id}:
+    $ref: './features/catalog/paths.yaml#/productImage'
+  /product-images/{id}/content:
+    $ref: './features/catalog/paths.yaml#/productImageContent'
+  /price-lists:
+    $ref: './features/catalog/paths.yaml#/priceLists'
+  /price-lists/{id}/items:
+    $ref: './features/catalog/paths.yaml#/priceListItems'
+  /tax-components:
+    $ref: './features/tax/paths.yaml#/taxComponents'
+  /tax-components/{id}:
+    $ref: './features/tax/paths.yaml#/taxComponent'
+  /tax-components/{id}/rates:
+    $ref: './features/tax/paths.yaml#/taxComponentRates'
+  /tax-groups:
+    $ref: './features/tax/paths.yaml#/taxGroups'
+  /tax-groups/{id}:
+    $ref: './features/tax/paths.yaml#/taxGroup'
+  /tax/quote:
+    $ref: './features/tax/paths.yaml#/taxQuote'
+  /credit-terms:
+    $ref: './features/parties/paths.yaml#/creditTerms'
+  /customers:
+    $ref: './features/parties/paths.yaml#/customers'
+  /customers/{id}:
+    $ref: './features/parties/paths.yaml#/customer'
+  /vendors:
+    $ref: './features/parties/paths.yaml#/vendors'
+  /vendors/{id}:
+    $ref: './features/parties/paths.yaml#/vendor'
+  /open-items:
+    $ref: './features/accounting/paths.yaml#/openItems'
+  /inventory/items:
+    $ref: './features/inventory/paths.yaml#/inventoryItems'
+  /inventory/movements:
+    $ref: './features/inventory/paths.yaml#/stockMovements'
+  /inventory/expiring-lots:
+    $ref: './features/inventory/paths.yaml#/expiringLots'
+  /stock-adjustments:
+    $ref: './features/inventory/paths.yaml#/stockAdjustments'
+  /stock-adjustments/{id}:
+    $ref: './features/inventory/paths.yaml#/stockAdjustment'
+  /stock-adjustments/{id}/post:
+    $ref: './features/inventory/paths.yaml#/stockAdjustmentPost'
+  /stock-adjustments/{id}/cancel:
+    $ref: './features/inventory/paths.yaml#/stockAdjustmentCancel'
+  /stock-transfers:
+    $ref: './features/inventory/paths.yaml#/stockTransfers'
+  /stock-transfers/{id}:
+    $ref: './features/inventory/paths.yaml#/stockTransfer'
+  /stock-transfers/{id}/dispatch:
+    $ref: './features/inventory/paths.yaml#/stockTransferDispatch'
+  /stock-transfers/{id}/receive:
+    $ref: './features/inventory/paths.yaml#/stockTransferReceive'
+  /stock-transfers/{id}/cancel:
+    $ref: './features/inventory/paths.yaml#/stockTransferCancel'
+  /stock-counts:
+    $ref: './features/inventory/paths.yaml#/stockCounts'
+  /stock-counts/{id}:
+    $ref: './features/inventory/paths.yaml#/stockCount'
+  /stock-counts/{id}/counts:
+    $ref: './features/inventory/paths.yaml#/stockCountCounts'
+  /stock-counts/{id}/refresh:
+    $ref: './features/inventory/paths.yaml#/stockCountRefresh'
+  /stock-counts/{id}/submit:
+    $ref: './features/inventory/paths.yaml#/stockCountSubmit'
+  /stock-counts/{id}/post:
+    $ref: './features/inventory/paths.yaml#/stockCountPost'
+  /stock-counts/{id}/cancel:
+    $ref: './features/inventory/paths.yaml#/stockCountCancel'
+  /purchase-orders:
+    $ref: './features/purchasing/paths.yaml#/purchaseOrders'
+  /purchase-orders/{id}:
+    $ref: './features/purchasing/paths.yaml#/purchaseOrder'
+  /purchase-orders/{id}/approve:
+    $ref: './features/purchasing/paths.yaml#/purchaseOrderApprove'
+  /purchase-orders/{id}/close:
+    $ref: './features/purchasing/paths.yaml#/purchaseOrderClose'
+  /purchase-orders/{id}/cancel:
+    $ref: './features/purchasing/paths.yaml#/purchaseOrderCancel'
+  /goods-receipts:
+    $ref: './features/purchasing/paths.yaml#/goodsReceipts'
+  /goods-receipts/{id}:
+    $ref: './features/purchasing/paths.yaml#/goodsReceipt'
+  /goods-receipts/{id}/post:
+    $ref: './features/purchasing/paths.yaml#/goodsReceiptPost'
+  /goods-receipts/{id}/cancel:
+    $ref: './features/purchasing/paths.yaml#/goodsReceiptCancel'
+  /goods-receipt-lines/uninvoiced:
+    $ref: './features/purchasing/paths.yaml#/uninvoicedReceiptLines'
+  /purchase-invoices:
+    $ref: './features/purchasing/paths.yaml#/purchaseInvoices'
+  /purchase-invoices/{id}:
+    $ref: './features/purchasing/paths.yaml#/purchaseInvoice'
+  /purchase-invoices/{id}/post:
+    $ref: './features/purchasing/paths.yaml#/purchaseInvoicePost'
+  /purchase-invoices/{id}/cancel:
+    $ref: './features/purchasing/paths.yaml#/purchaseInvoiceCancel'
+  /purchase-returns:
+    $ref: './features/purchasing/paths.yaml#/purchaseReturns'
+  /purchase-returns/{id}:
+    $ref: './features/purchasing/paths.yaml#/purchaseReturn'
+  /purchase-returns/{id}/post:
+    $ref: './features/purchasing/paths.yaml#/purchaseReturnPost'
+  /purchase-returns/{id}/cancel:
+    $ref: './features/purchasing/paths.yaml#/purchaseReturnCancel'
 components:
   securitySchemes:
     sessionCookie:

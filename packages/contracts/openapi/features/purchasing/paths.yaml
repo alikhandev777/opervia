@@ -1,0 +1,466 @@
+# Generated from a compact table during Phase 3 authoring; edit freely (it is plain OpenAPI).
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  warehouseId: &warehouseId { name: warehouseId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+  vendorId: &vendorId { name: vendorId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+  variantId: &variantId { name: variantId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+  q: &q { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+  fromDate: &fromDate { name: fromDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+  toDate: &toDate { name: toDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+  poStatus: &poStatus { name: status, in: query, required: false, schema: { $ref: './schemas.yaml#/PurchaseOrderStatus' } }
+  docStatus: &docStatus { name: status, in: query, required: false, schema: { $ref: './schemas.yaml#/PurchaseDocumentStatus' } }
+  requiredVendor: &requiredVendor { name: vendorId, in: query, required: true, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+
+purchaseOrders:
+  get:
+    operationId: listPurchaseOrders
+    tags: [purchasing]
+    summary: "Purchase orders"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*page, *pageSize, *poStatus, *vendorId, *q]
+    responses:
+      '200': { description: "Documents, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseDocumentList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createPurchaseOrder
+    tags: [purchasing]
+    summary: "Draft a purchase order"
+    x-erp-permissions: [purchasing.order.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SavePurchaseOrderRequest' } } } }
+    responses:
+      '201': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseOrder' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseOrder:
+  get:
+    operationId: getPurchaseOrder
+    tags: [purchasing]
+    summary: "Purchase order"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: "The document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseOrder' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  put:
+    operationId: updatePurchaseOrder
+    tags: [purchasing]
+    summary: "Replace a draft purchase order (version required)"
+    x-erp-permissions: [purchasing.order.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SavePurchaseOrderRequest' } } } }
+    responses:
+      '200': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseOrder' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseOrderCancel:
+  post:
+    operationId: cancelPurchaseOrder
+    tags: [purchasing]
+    summary: "Cancel a draft purchase order"
+    x-erp-permissions: [purchasing.order.approve]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The cancelled document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseOrder' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseOrderApprove:
+  post:
+    operationId: approvePurchaseOrder
+    tags: [purchasing]
+    summary: "Approve a draft purchase order"
+    x-erp-permissions: [purchasing.order.approve]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The approved order.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseOrder' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseOrderClose:
+  post:
+    operationId: closePurchaseOrder
+    tags: [purchasing]
+    summary: "Short-close an approved or partially received order"
+    x-erp-permissions: [purchasing.order.approve]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The closed order.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseOrder' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+goodsReceipts:
+  get:
+    operationId: listGoodsReceipts
+    tags: [purchasing]
+    summary: "Goods receipts"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*page, *pageSize, *docStatus, *vendorId, *q]
+    responses:
+      '200': { description: "Documents, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseDocumentList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createGoodsReceipt
+    tags: [purchasing]
+    summary: "Draft a goods receipt"
+    x-erp-permissions: [purchasing.receive]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SaveGoodsReceiptRequest' } } } }
+    responses:
+      '201': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/GoodsReceipt' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+goodsReceipt:
+  get:
+    operationId: getGoodsReceipt
+    tags: [purchasing]
+    summary: "Goods receipt"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: "The document.", content: { application/json: { schema: { $ref: './schemas.yaml#/GoodsReceipt' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  put:
+    operationId: updateGoodsReceipt
+    tags: [purchasing]
+    summary: "Replace a draft goods receipt (version required)"
+    x-erp-permissions: [purchasing.receive]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SaveGoodsReceiptRequest' } } } }
+    responses:
+      '200': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/GoodsReceipt' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+goodsReceiptPost:
+  post:
+    operationId: postGoodsReceipt
+    tags: [purchasing]
+    summary: "Post a goods receipt"
+    description: "Adds accepted and bonus stock at the provisional capitalisable cost (net of discount plus non-recoverable purchase taxes) and posts Dr INVENTORY / Cr GRNI. Rejects receipts above the remaining PO quantity without purchasing.receive.over. Idempotent per Idempotency-Key."
+    x-erp-permissions: [purchasing.receive]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The posted document.", content: { application/json: { schema: { $ref: './schemas.yaml#/GoodsReceipt' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+goodsReceiptCancel:
+  post:
+    operationId: cancelGoodsReceipt
+    tags: [purchasing]
+    summary: "Cancel a draft goods receipt"
+    x-erp-permissions: [purchasing.receive]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The cancelled document.", content: { application/json: { schema: { $ref: './schemas.yaml#/GoodsReceipt' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+uninvoicedReceiptLines:
+  get:
+    operationId: listUninvoicedReceiptLines
+    tags: [purchasing]
+    summary: "Posted receipt lines of a vendor still open for invoicing (GRNI)"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*requiredVendor]
+    responses:
+      '200': { description: "Receipt lines, oldest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/UninvoicedReceiptLineList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+purchaseInvoices:
+  get:
+    operationId: listPurchaseInvoices
+    tags: [purchasing]
+    summary: "Supplier invoices"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*page, *pageSize, *docStatus, *vendorId, *q]
+    responses:
+      '200': { description: "Documents, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseDocumentList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createPurchaseInvoice
+    tags: [purchasing]
+    summary: "Draft a supplier invoice"
+    x-erp-permissions: [purchasing.invoice]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SavePurchaseInvoiceRequest' } } } }
+    responses:
+      '201': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseInvoice' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseInvoice:
+  get:
+    operationId: getPurchaseInvoice
+    tags: [purchasing]
+    summary: "Supplier invoice"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: "The document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseInvoice' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  put:
+    operationId: updatePurchaseInvoice
+    tags: [purchasing]
+    summary: "Replace a draft supplier invoice (version required)"
+    x-erp-permissions: [purchasing.invoice]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SavePurchaseInvoiceRequest' } } } }
+    responses:
+      '200': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseInvoice' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseInvoicePost:
+  post:
+    operationId: postPurchaseInvoice
+    tags: [purchasing]
+    summary: "Post a supplier invoice"
+    description: "Matches receipt lines and posts Dr GRNI (provisional value), Dr INPUT_TAX (recoverable), Dr/Cr PURCHASE_PRICE_VARIANCE and Cr ACCOUNTS_PAYABLE with an AP open item. Supplier invoice numbers are unique per vendor (DUPLICATE_SUPPLIER_INVOICE). Idempotent per Idempotency-Key."
+    x-erp-permissions: [purchasing.invoice]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The posted document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseInvoice' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseInvoiceCancel:
+  post:
+    operationId: cancelPurchaseInvoice
+    tags: [purchasing]
+    summary: "Cancel a draft supplier invoice"
+    x-erp-permissions: [purchasing.invoice]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The cancelled document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseInvoice' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseReturns:
+  get:
+    operationId: listPurchaseReturns
+    tags: [purchasing]
+    summary: "Purchase returns"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*page, *pageSize, *docStatus, *vendorId, *q]
+    responses:
+      '200': { description: "Documents, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseDocumentList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createPurchaseReturn
+    tags: [purchasing]
+    summary: "Draft a purchase return"
+    x-erp-permissions: [purchasing.return]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SavePurchaseReturnRequest' } } } }
+    responses:
+      '201': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseReturn' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseReturn:
+  get:
+    operationId: getPurchaseReturn
+    tags: [purchasing]
+    summary: "Purchase return"
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: "The document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseReturn' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  put:
+    operationId: updatePurchaseReturn
+    tags: [purchasing]
+    summary: "Replace a draft purchase return (version required)"
+    x-erp-permissions: [purchasing.return]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SavePurchaseReturnRequest' } } } }
+    responses:
+      '200': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseReturn' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseReturnPost:
+  post:
+    operationId: postPurchaseReturn
+    tags: [purchasing]
+    summary: "Post a purchase return"
+    description: "Issues stock at the current weighted-average cost. Uninvoiced quantity relieves GRNI; invoiced quantity creates a vendor credit at the original invoice net and tax (AP debit open item). Differences go to PURCHASE_PRICE_VARIANCE. Idempotent per Idempotency-Key."
+    x-erp-permissions: [purchasing.return]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The posted document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseReturn' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+purchaseReturnCancel:
+  post:
+    operationId: cancelPurchaseReturn
+    tags: [purchasing]
+    summary: "Cancel a draft purchase return"
+    x-erp-permissions: [purchasing.return]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The cancelled document.", content: { application/json: { schema: { $ref: './schemas.yaml#/PurchaseReturn' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500

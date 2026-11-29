@@ -29,6 +29,34 @@
       "when": 1795889128886,
       "tag": "0003_uuidv7_server_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795955541149,
+      "tag": "0004_phase2_catalog_tax_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795955545948,
+      "tag": "0005_phase2_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795957469895,
+      "tag": "0006_phase3_inventory_purchasing",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795957480627,
+      "tag": "0007_phase3_integrity",
+      "breakpoints": true
     }
   ]
 }

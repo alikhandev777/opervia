@@ -16,9 +16,41 @@ import {
   toast,
 } from '@erp/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { problemMessage } from '../../../shared/forms.ts';
 import { invalidatePaths, useCan } from '../../../shared/session.tsx';
+import { applyTheme, readTheme, type Theme } from '../../../shared/theme.ts';
+
+function AppearanceSettings() {
+  const [theme, setTheme] = useState<Theme>(() => readTheme());
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Appearance</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          Choose light or dark mode. This preference is saved in this browser.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={`Switch to ${nextTheme} mode`}
+          onClick={() => {
+            applyTheme(nextTheme);
+            setTheme(nextTheme);
+          }}
+        >
+          {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          Switch to {nextTheme} mode
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
 
 function SettingsForm({ org }: { org: Organization }) {
   const canManage = useCan('organization.manage');
@@ -162,6 +194,7 @@ export function OrganizationSettingsPage() {
         title="Organization"
         description="Legal entity settings. Tax rules and jurisdiction settings arrive in later phases."
       />
+      <AppearanceSettings />
       <Card>
         <CardHeader>
           <CardTitle>{org.data ? `${org.data.code} · ${org.data.name}` : 'Settings'}</CardTitle>

@@ -505,6 +505,7 @@ export function JournalEntryPage({
             ) : null}
             {entry.status === 'POSTED' &&
             entry.kind !== 'REVERSAL' &&
+            entry.kind !== 'SYSTEM' &&
             !entry.reversedByEntryId &&
             canReverse ? (
               <Button variant="destructive" onClick={() => openDialog('reverse')}>

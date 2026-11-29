@@ -130,6 +130,33 @@ Amend the spec only through an owner-approved entry here (spec "Reading guide an
 - A branch role grants access to journals belonging entirely to its assigned branch and to shared accounting reference data. Organization-wide grants are required for administration, audit and the organization trial balance. A line with no branch inherits the journal header for access checks. An organization-wide user selects all branches to work with cross-branch journals.
 - The development chart, opening balance offsets, monthly fiscal periods and soft-close permissions require owner/accountant review before production. Opening cash and bank balances use a balanced opening journal. Corrections use a linked compensating entry dated in an eligible period.
 
+## Phase 2 decisions (2026-11-29)
+
+- **Media storage adapter.** Product images use `ObjectStorageService` (core/storage). Phase 2 ships a
+  local-disk adapter rooted at `MEDIA_STORAGE_DIR` with tenant-scoped keys
+  (`org/<orgId>/products/<productId>/<uuid>.<ext>`). Bytes are served only through the authorized
+  `getProductImageContent` operation. MinIO/S3 behind the same interface is deferred to the deployment
+  phase. Bytes are written before the metadata row and deleted if the transaction fails. Removed
+  images are soft-deleted (status `REMOVED`) and their bytes are deleted.
+- **Binary request bodies.** A contract operation opts in with `x-erp-binary-body: true`. The
+  operation map then marks the body as binary. Request validation requires a non-empty Buffer, and
+  Fastify parses only `image/png|jpeg|webp` up to 5 MB. The server sniffs the real type from magic
+  bytes and rejects a mismatch with the declared header.
+- **Taxes are configuration, not seed data.** No statutory rates are provisioned. Components carry
+  basis, applicability, inclusive/exclusive behaviour and recoverability as independent settings.
+  Rates are effective-dated and protected by an exclusion constraint. Calculation is the pure
+  `quoteTaxes` in `@erp/domain`, which `TaxService.quoteWith` wraps for later sales/purchasing use.
+- **Prices are effective-dated history.** A new price closes the open record of the same type on the
+  previous day. Back-dating before the current price is rejected (`PRICE_EFFECTIVE_DATE_INVALID`).
+  Reference cost is readable and writable only with `catalog.cost.read`. Vendor bank details require
+  `parties.vendor_bank.read`. Without these permissions the fields are returned as null.
+- **One party, two roles.** Customers and vendors share a `parties` row with role flags and separate
+  profiles. A walk-in customer is provisioned per organization and cannot have credit or become a vendor.
+- **Provisioning defaults.** New organizations get the units PCS, KG, L, BOX and PACK, a GENERAL
+  category, the credit terms CASH, NET15 and NET30, and the WALK-IN customer. These are created in
+  the provisioning transaction. Organizations provisioned before Phase 2 do not receive them
+  retroactively.
+
 ## Deferred infrastructure (by phase)
 
 - MinIO/S3 media storage → Phase 2 (product images). Redis + BullMQ worker → the first phase that

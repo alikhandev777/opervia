@@ -150,6 +150,14 @@ export function validateRequest(op: OperationDefinition, request: FastifyRequest
     }
     if (!hasBody && op.requestBody.required) {
       errors.push({ field: 'body', code: 'required', message: 'Request body is required' });
+    } else if (hasBody && (op.requestBody as { binary?: boolean }).binary) {
+      // Binary uploads arrive as a Buffer from the image content-type parser; content sniffing
+      // (magic bytes) is done by the owning use case.
+      if (!Buffer.isBuffer(request.body) || request.body.length === 0) {
+        errors.push({ field: 'body', code: 'invalid_type', message: 'Expected a non-empty binary body' });
+      } else {
+        body = request.body;
+      }
     } else if (hasBody) {
       body = parseWith(op.schemas.body, 'body', request.body, errors);
     }

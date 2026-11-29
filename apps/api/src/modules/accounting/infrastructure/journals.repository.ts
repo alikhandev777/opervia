@@ -35,6 +35,7 @@ export interface JournalLineValues {
   credit: string;
   description: string | null;
   branchId: string | null;
+  partyId?: string | null;
 }
 
 export interface JournalFilters {

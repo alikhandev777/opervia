@@ -18,6 +18,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { users } from './identity.ts';
 import { branches, organizations } from './organization.ts';
+import { parties } from './parties.ts';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const money = (name: string) => numeric(name, { precision: 20, scale: 6 });
@@ -242,8 +243,15 @@ export const journalLines = pgTable(
     credit: money('credit').notNull().default('0'),
     description: text('description'),
     branchId: uuid('branch_id'),
+    /** Party dimension for AR/AP control-account lines (spec §11). */
+    partyId: uuid('party_id'),
   },
   (t) => [
+    foreignKey({
+      name: 'journal_lines_party_fk',
+      columns: [t.orgId, t.partyId],
+      foreignColumns: [parties.orgId, parties.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'journal_lines_entry_fk',
       columns: [t.orgId, t.journalEntryId],
@@ -269,6 +277,59 @@ export const journalLines = pgTable(
   ],
 );
 
+/**
+ * Subledger obligations (spec §7 open_items): AP and, from Phase 4, AR. The signed original amount
+ * is positive for an obligation in the control account's normal direction (AP: we owe the vendor)
+ * and negative for a credit (vendor credit note). Allocations arrive with treasury (Phase 5); until
+ * then settled_amount stays 0. Financial truth stays in posted journal lines.
+ */
+export const openItems = pgTable(
+  'open_items',
+  {
+    id: id(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull(),
+    partyId: uuid('party_id').notNull(),
+    branchId: uuid('branch_id'),
+    sourceType: text('source_type').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    documentNumber: text('document_number').notNull(),
+    reference: text('reference'),
+    journalEntryId: uuid('journal_entry_id').notNull(),
+    documentDate: date('document_date', { mode: 'string' }).notNull(),
+    dueDate: date('due_date', { mode: 'string' }).notNull(),
+    originalAmount: money('original_amount').notNull(),
+    settledAmount: money('settled_amount').notNull().default('0'),
+    status: text('status').notNull().default('OPEN'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('open_items_org_id_uq').on(t.orgId, t.id),
+    unique('open_items_source_uq').on(t.orgId, t.sourceType, t.sourceId),
+    index('open_items_party_idx').on(t.orgId, t.kind, t.partyId, t.status),
+    index('open_items_due_idx').on(t.orgId, t.kind, t.status, t.dueDate),
+    foreignKey({
+      name: 'open_items_party_fk',
+      columns: [t.orgId, t.partyId],
+      foreignColumns: [parties.orgId, parties.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'open_items_journal_fk',
+      columns: [t.orgId, t.journalEntryId],
+      foreignColumns: [journalEntries.orgId, journalEntries.id],
+    }).onDelete('restrict'),
+    check('open_items_kind_chk', sql`${t.kind} in ('AR', 'AP')`),
+    check('open_items_status_chk', sql`${t.status} in ('OPEN', 'CLOSED')`),
+    check('open_items_amount_chk', sql`${t.originalAmount} <> 0`),
+    check('open_items_settled_chk', sql`abs(${t.settledAmount}) <= abs(${t.originalAmount})`),
+    check('open_items_due_chk', sql`${t.dueDate} >= ${t.documentDate}`),
+  ],
+);
+
+export type OpenItemRow = typeof openItems.$inferSelect;
 export type AccountRow = typeof accounts.$inferSelect;
 export type JournalEntryRow = typeof journalEntries.$inferSelect;
 export type JournalLineRow = typeof journalLines.$inferSelect;

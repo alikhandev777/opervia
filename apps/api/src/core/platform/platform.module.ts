@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { UnitOfWork } from '../db/unit-of-work.ts';
+import { ObjectStorageService } from '../storage/object-storage.service.ts';
 import { TenantSettingsService } from '../tenancy/tenant-settings.service.ts';
 import { AuditService } from './audit.service.ts';
 import { IdempotencyService } from './idempotency.service.ts';
@@ -16,6 +17,7 @@ import { OutboxService } from './outbox.service.ts';
     NumberingService,
     OutboxService,
     TenantSettingsService,
+    ObjectStorageService,
   ],
   exports: [
     UnitOfWork,
@@ -24,6 +26,7 @@ import { OutboxService } from './outbox.service.ts';
     NumberingService,
     OutboxService,
     TenantSettingsService,
+    ObjectStorageService,
   ],
 })
 export class PlatformModule {}

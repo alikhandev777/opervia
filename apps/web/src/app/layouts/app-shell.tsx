@@ -2,24 +2,30 @@ import { PageContainer, PageHeader } from '@erp/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Activity,
+  BadgePercent,
+  Boxes,
   BookOpen,
   Building2,
   CalendarRange,
   FileClock,
   FlaskConical,
   KeyRound,
+  Handshake,
   Landmark,
   ListTree,
   type LucideIcon,
   MapPin,
+  Package,
+  Tags,
+  Timer,
+  Truck,
   Scale,
   Users,
 } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode } from 'react';
 import { ContextSwitcher, UserMenu } from '../../features/auth/index.ts';
 import { BrandLogo } from '../../shared/brand-logo.tsx';
 import { usePermissions, useSession } from '../../shared/session.tsx';
-import { applyTheme, readTheme } from '../../shared/theme.ts';
 
 interface NavItem {
   to: string;
@@ -49,6 +55,30 @@ const NAV: { section: string; items: NavItem[] }[] = [
       },
       { to: '/users', label: 'Users', icon: Users, permission: 'users.read' },
       { to: '/roles', label: 'Roles', icon: KeyRound, permission: 'roles.read' },
+    ],
+  },
+  {
+    section: 'Catalog',
+    items: [
+      { to: '/catalog/products', label: 'Products', icon: Package, permission: 'catalog.read' },
+      { to: '/catalog/price-lists', label: 'Price lists', icon: Tags, permission: 'catalog.read' },
+      { to: '/catalog/setup', label: 'Catalog setup', icon: Boxes, permission: 'catalog.read' },
+      { to: '/tax', label: 'Taxes', icon: BadgePercent, permission: 'tax.read' },
+    ],
+  },
+  {
+    section: 'Parties',
+    items: [
+      { to: '/parties/customers', label: 'Customers', icon: Handshake, permission: 'parties.read' },
+      { to: '/parties/vendors', label: 'Vendors', icon: Truck, permission: 'parties.read' },
+      { to: '/parties/credit-terms', label: 'Credit terms', icon: Timer, permission: 'parties.read' },
+    ],
+  },
+  {
+    section: 'Stock and purchasing',
+    items: [
+      { to: '/inventory', label: 'Inventory', icon: Boxes, permission: 'inventory.read' },
+      { to: '/purchasing', label: 'Purchasing', icon: Truck, permission: 'purchasing.read' },
     ],
   },
   {
@@ -91,9 +121,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
   const permissions = usePermissions();
   const navigate = useNavigate();
-  useEffect(() => {
-    applyTheme(readTheme());
-  }, []);
   const visible = NAV.map((group) => ({
     ...group,
     items: group.items.filter(
@@ -112,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <aside className="flex flex-col border-b bg-card md:h-dvh md:min-h-0 md:w-64 md:shrink-0 md:border-b-0 md:border-r">
         <div className="w-full">
-          <BrandLogo markOnly className="block h-auto w-full" />
+          <BrandLogo className="block w-full" />
         </div>
         <ContextSwitcher />
         <nav

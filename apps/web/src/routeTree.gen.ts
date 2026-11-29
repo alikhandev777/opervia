@@ -13,18 +13,28 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
+import { Route as AppInventoryRouteImport } from './routes/_app/inventory'
+import { Route as AppPurchasingRouteImport } from './routes/_app/purchasing'
 import { Route as AppRolesRouteImport } from './routes/_app/roles'
+import { Route as AppTaxRouteImport } from './routes/_app/tax'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AppAccountingAccountsRouteImport } from './routes/_app/accounting/accounts'
 import { Route as AppAccountingMappingsRouteImport } from './routes/_app/accounting/mappings'
 import { Route as AppAccountingPeriodsRouteImport } from './routes/_app/accounting/periods'
+import { Route as AppCatalogPriceListsRouteImport } from './routes/_app/catalog/price-lists'
+import { Route as AppCatalogSetupRouteImport } from './routes/_app/catalog/setup'
 import { Route as AppOrganizationIndexRouteImport } from './routes/_app/organization/index'
 import { Route as AppOrganizationLocationsRouteImport } from './routes/_app/organization/locations'
+import { Route as AppPartiesCreditTermsRouteImport } from './routes/_app/parties/credit-terms'
+import { Route as AppPartiesCustomersRouteImport } from './routes/_app/parties/customers'
+import { Route as AppPartiesVendorsRouteImport } from './routes/_app/parties/vendors'
 import { Route as AppReportsTrialBalanceRouteImport } from './routes/_app/reports/trial-balance'
 import { Route as AppSystemContractProbeRouteImport } from './routes/_app/system/contract-probe'
 import { Route as AppAccountingJournalsIndexRouteImport } from './routes/_app/accounting/journals/index'
 import { Route as AppAccountingJournalsIdRouteImport } from './routes/_app/accounting/journals/$id'
 import { Route as AppAccountingJournalsNewRouteImport } from './routes/_app/accounting/journals/new'
+import { Route as AppCatalogProductsIndexRouteImport } from './routes/_app/catalog/products/index'
+import { Route as AppCatalogProductsIdRouteImport } from './routes/_app/catalog/products/$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -45,9 +55,24 @@ const AppAuditRoute = AppAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInventoryRoute = AppInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchasingRoute = AppPurchasingRouteImport.update({
+  id: '/purchasing',
+  path: '/purchasing',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRolesRoute = AppRolesRouteImport.update({
   id: '/roles',
   path: '/roles',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTaxRoute = AppTaxRouteImport.update({
+  id: '/tax',
+  path: '/tax',
   getParentRoute: () => AppRoute,
 } as any)
 const AppUsersRoute = AppUsersRouteImport.update({
@@ -70,6 +95,16 @@ const AppAccountingPeriodsRoute = AppAccountingPeriodsRouteImport.update({
   path: '/accounting/periods',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCatalogPriceListsRoute = AppCatalogPriceListsRouteImport.update({
+  id: '/catalog/price-lists',
+  path: '/catalog/price-lists',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCatalogSetupRoute = AppCatalogSetupRouteImport.update({
+  id: '/catalog/setup',
+  path: '/catalog/setup',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOrganizationIndexRoute = AppOrganizationIndexRouteImport.update({
   id: '/organization/',
   path: '/organization/',
@@ -81,6 +116,21 @@ const AppOrganizationLocationsRoute =
     path: '/organization/locations',
     getParentRoute: () => AppRoute,
   } as any)
+const AppPartiesCreditTermsRoute = AppPartiesCreditTermsRouteImport.update({
+  id: '/parties/credit-terms',
+  path: '/parties/credit-terms',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPartiesCustomersRoute = AppPartiesCustomersRouteImport.update({
+  id: '/parties/customers',
+  path: '/parties/customers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPartiesVendorsRoute = AppPartiesVendorsRouteImport.update({
+  id: '/parties/vendors',
+  path: '/parties/vendors',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportsTrialBalanceRoute = AppReportsTrialBalanceRouteImport.update({
   id: '/reports/trial-balance',
   path: '/reports/trial-balance',
@@ -108,59 +158,99 @@ const AppAccountingJournalsNewRoute =
     path: '/accounting/journals/new',
     getParentRoute: () => AppRoute,
   } as any)
+const AppCatalogProductsIndexRoute = AppCatalogProductsIndexRouteImport.update({
+  id: '/catalog/products/',
+  path: '/catalog/products/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCatalogProductsIdRoute = AppCatalogProductsIdRouteImport.update({
+  id: '/catalog/products/$id',
+  path: '/catalog/products/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/audit': typeof AppAuditRoute
+  '/inventory': typeof AppInventoryRoute
+  '/purchasing': typeof AppPurchasingRoute
   '/roles': typeof AppRolesRoute
+  '/tax': typeof AppTaxRoute
   '/users': typeof AppUsersRoute
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
+  '/catalog/price-lists': typeof AppCatalogPriceListsRoute
+  '/catalog/setup': typeof AppCatalogSetupRoute
   '/organization/locations': typeof AppOrganizationLocationsRoute
+  '/parties/credit-terms': typeof AppPartiesCreditTermsRoute
+  '/parties/customers': typeof AppPartiesCustomersRoute
+  '/parties/vendors': typeof AppPartiesVendorsRoute
   '/reports/trial-balance': typeof AppReportsTrialBalanceRoute
   '/system/contract-probe': typeof AppSystemContractProbeRoute
   '/organization/': typeof AppOrganizationIndexRoute
   '/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/accounting/journals/new': typeof AppAccountingJournalsNewRoute
+  '/catalog/products/$id': typeof AppCatalogProductsIdRoute
   '/accounting/journals/': typeof AppAccountingJournalsIndexRoute
+  '/catalog/products/': typeof AppCatalogProductsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/audit': typeof AppAuditRoute
+  '/inventory': typeof AppInventoryRoute
+  '/purchasing': typeof AppPurchasingRoute
   '/roles': typeof AppRolesRoute
+  '/tax': typeof AppTaxRoute
   '/users': typeof AppUsersRoute
   '/': typeof AppIndexRoute
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
+  '/catalog/price-lists': typeof AppCatalogPriceListsRoute
+  '/catalog/setup': typeof AppCatalogSetupRoute
   '/organization/locations': typeof AppOrganizationLocationsRoute
+  '/parties/credit-terms': typeof AppPartiesCreditTermsRoute
+  '/parties/customers': typeof AppPartiesCustomersRoute
+  '/parties/vendors': typeof AppPartiesVendorsRoute
   '/reports/trial-balance': typeof AppReportsTrialBalanceRoute
   '/system/contract-probe': typeof AppSystemContractProbeRoute
   '/organization': typeof AppOrganizationIndexRoute
   '/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/accounting/journals/new': typeof AppAccountingJournalsNewRoute
+  '/catalog/products/$id': typeof AppCatalogProductsIdRoute
   '/accounting/journals': typeof AppAccountingJournalsIndexRoute
+  '/catalog/products': typeof AppCatalogProductsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/_app/audit': typeof AppAuditRoute
+  '/_app/inventory': typeof AppInventoryRoute
+  '/_app/purchasing': typeof AppPurchasingRoute
   '/_app/roles': typeof AppRolesRoute
+  '/_app/tax': typeof AppTaxRoute
   '/_app/users': typeof AppUsersRoute
   '/_app/': typeof AppIndexRoute
   '/_app/accounting/accounts': typeof AppAccountingAccountsRoute
   '/_app/accounting/mappings': typeof AppAccountingMappingsRoute
   '/_app/accounting/periods': typeof AppAccountingPeriodsRoute
+  '/_app/catalog/price-lists': typeof AppCatalogPriceListsRoute
+  '/_app/catalog/setup': typeof AppCatalogSetupRoute
   '/_app/organization/locations': typeof AppOrganizationLocationsRoute
+  '/_app/parties/credit-terms': typeof AppPartiesCreditTermsRoute
+  '/_app/parties/customers': typeof AppPartiesCustomersRoute
+  '/_app/parties/vendors': typeof AppPartiesVendorsRoute
   '/_app/reports/trial-balance': typeof AppReportsTrialBalanceRoute
   '/_app/system/contract-probe': typeof AppSystemContractProbeRoute
   '/_app/organization/': typeof AppOrganizationIndexRoute
   '/_app/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/_app/accounting/journals/new': typeof AppAccountingJournalsNewRoute
+  '/_app/catalog/products/$id': typeof AppCatalogProductsIdRoute
   '/_app/accounting/journals/': typeof AppAccountingJournalsIndexRoute
+  '/_app/catalog/products/': typeof AppCatalogProductsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -168,53 +258,83 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/audit'
+    | '/inventory'
+    | '/purchasing'
     | '/roles'
+    | '/tax'
     | '/users'
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
+    | '/catalog/price-lists'
+    | '/catalog/setup'
     | '/organization/locations'
+    | '/parties/credit-terms'
+    | '/parties/customers'
+    | '/parties/vendors'
     | '/reports/trial-balance'
     | '/system/contract-probe'
     | '/organization/'
     | '/accounting/journals/$id'
     | '/accounting/journals/new'
+    | '/catalog/products/$id'
     | '/accounting/journals/'
+    | '/catalog/products/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
     | '/audit'
+    | '/inventory'
+    | '/purchasing'
     | '/roles'
+    | '/tax'
     | '/users'
     | '/'
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
+    | '/catalog/price-lists'
+    | '/catalog/setup'
     | '/organization/locations'
+    | '/parties/credit-terms'
+    | '/parties/customers'
+    | '/parties/vendors'
     | '/reports/trial-balance'
     | '/system/contract-probe'
     | '/organization'
     | '/accounting/journals/$id'
     | '/accounting/journals/new'
+    | '/catalog/products/$id'
     | '/accounting/journals'
+    | '/catalog/products'
   id:
     | '__root__'
     | '/_app'
     | '/login'
     | '/_app/audit'
+    | '/_app/inventory'
+    | '/_app/purchasing'
     | '/_app/roles'
+    | '/_app/tax'
     | '/_app/users'
     | '/_app/'
     | '/_app/accounting/accounts'
     | '/_app/accounting/mappings'
     | '/_app/accounting/periods'
+    | '/_app/catalog/price-lists'
+    | '/_app/catalog/setup'
     | '/_app/organization/locations'
+    | '/_app/parties/credit-terms'
+    | '/_app/parties/customers'
+    | '/_app/parties/vendors'
     | '/_app/reports/trial-balance'
     | '/_app/system/contract-probe'
     | '/_app/organization/'
     | '/_app/accounting/journals/$id'
     | '/_app/accounting/journals/new'
+    | '/_app/catalog/products/$id'
     | '/_app/accounting/journals/'
+    | '/_app/catalog/products/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -252,11 +372,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/inventory': {
+      id: '/_app/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof AppInventoryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchasing': {
+      id: '/_app/purchasing'
+      path: '/purchasing'
+      fullPath: '/purchasing'
+      preLoaderRoute: typeof AppPurchasingRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/roles': {
       id: '/_app/roles'
       path: '/roles'
       fullPath: '/roles'
       preLoaderRoute: typeof AppRolesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tax': {
+      id: '/_app/tax'
+      path: '/tax'
+      fullPath: '/tax'
+      preLoaderRoute: typeof AppTaxRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/users': {
@@ -287,6 +428,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountingPeriodsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/catalog/price-lists': {
+      id: '/_app/catalog/price-lists'
+      path: '/catalog/price-lists'
+      fullPath: '/catalog/price-lists'
+      preLoaderRoute: typeof AppCatalogPriceListsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/catalog/setup': {
+      id: '/_app/catalog/setup'
+      path: '/catalog/setup'
+      fullPath: '/catalog/setup'
+      preLoaderRoute: typeof AppCatalogSetupRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/organization/': {
       id: '/_app/organization/'
       path: '/organization'
@@ -299,6 +454,27 @@ declare module '@tanstack/react-router' {
       path: '/organization/locations'
       fullPath: '/organization/locations'
       preLoaderRoute: typeof AppOrganizationLocationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/parties/credit-terms': {
+      id: '/_app/parties/credit-terms'
+      path: '/parties/credit-terms'
+      fullPath: '/parties/credit-terms'
+      preLoaderRoute: typeof AppPartiesCreditTermsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/parties/customers': {
+      id: '/_app/parties/customers'
+      path: '/parties/customers'
+      fullPath: '/parties/customers'
+      preLoaderRoute: typeof AppPartiesCustomersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/parties/vendors': {
+      id: '/_app/parties/vendors'
+      path: '/parties/vendors'
+      fullPath: '/parties/vendors'
+      preLoaderRoute: typeof AppPartiesVendorsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/reports/trial-balance': {
@@ -336,41 +512,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountingJournalsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/catalog/products/': {
+      id: '/_app/catalog/products/'
+      path: '/catalog/products'
+      fullPath: '/catalog/products/'
+      preLoaderRoute: typeof AppCatalogProductsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/catalog/products/$id': {
+      id: '/_app/catalog/products/$id'
+      path: '/catalog/products/$id'
+      fullPath: '/catalog/products/$id'
+      preLoaderRoute: typeof AppCatalogProductsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAuditRoute: typeof AppAuditRoute
+  AppInventoryRoute: typeof AppInventoryRoute
+  AppPurchasingRoute: typeof AppPurchasingRoute
   AppRolesRoute: typeof AppRolesRoute
+  AppTaxRoute: typeof AppTaxRoute
   AppUsersRoute: typeof AppUsersRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAccountingAccountsRoute: typeof AppAccountingAccountsRoute
   AppAccountingMappingsRoute: typeof AppAccountingMappingsRoute
   AppAccountingPeriodsRoute: typeof AppAccountingPeriodsRoute
+  AppCatalogPriceListsRoute: typeof AppCatalogPriceListsRoute
+  AppCatalogSetupRoute: typeof AppCatalogSetupRoute
   AppOrganizationLocationsRoute: typeof AppOrganizationLocationsRoute
+  AppPartiesCreditTermsRoute: typeof AppPartiesCreditTermsRoute
+  AppPartiesCustomersRoute: typeof AppPartiesCustomersRoute
+  AppPartiesVendorsRoute: typeof AppPartiesVendorsRoute
   AppReportsTrialBalanceRoute: typeof AppReportsTrialBalanceRoute
   AppSystemContractProbeRoute: typeof AppSystemContractProbeRoute
   AppOrganizationIndexRoute: typeof AppOrganizationIndexRoute
   AppAccountingJournalsIdRoute: typeof AppAccountingJournalsIdRoute
   AppAccountingJournalsNewRoute: typeof AppAccountingJournalsNewRoute
+  AppCatalogProductsIdRoute: typeof AppCatalogProductsIdRoute
   AppAccountingJournalsIndexRoute: typeof AppAccountingJournalsIndexRoute
+  AppCatalogProductsIndexRoute: typeof AppCatalogProductsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAuditRoute: AppAuditRoute,
+  AppInventoryRoute: AppInventoryRoute,
+  AppPurchasingRoute: AppPurchasingRoute,
   AppRolesRoute: AppRolesRoute,
+  AppTaxRoute: AppTaxRoute,
   AppUsersRoute: AppUsersRoute,
   AppIndexRoute: AppIndexRoute,
   AppAccountingAccountsRoute: AppAccountingAccountsRoute,
   AppAccountingMappingsRoute: AppAccountingMappingsRoute,
   AppAccountingPeriodsRoute: AppAccountingPeriodsRoute,
+  AppCatalogPriceListsRoute: AppCatalogPriceListsRoute,
+  AppCatalogSetupRoute: AppCatalogSetupRoute,
   AppOrganizationLocationsRoute: AppOrganizationLocationsRoute,
+  AppPartiesCreditTermsRoute: AppPartiesCreditTermsRoute,
+  AppPartiesCustomersRoute: AppPartiesCustomersRoute,
+  AppPartiesVendorsRoute: AppPartiesVendorsRoute,
   AppReportsTrialBalanceRoute: AppReportsTrialBalanceRoute,
   AppSystemContractProbeRoute: AppSystemContractProbeRoute,
   AppOrganizationIndexRoute: AppOrganizationIndexRoute,
   AppAccountingJournalsIdRoute: AppAccountingJournalsIdRoute,
   AppAccountingJournalsNewRoute: AppAccountingJournalsNewRoute,
+  AppCatalogProductsIdRoute: AppCatalogProductsIdRoute,
   AppAccountingJournalsIndexRoute: AppAccountingJournalsIndexRoute,
+  AppCatalogProductsIndexRoute: AppCatalogProductsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

@@ -1,0 +1,195 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  status: &status { $ref: '../../shared/schemas.yaml#/EntityStatus' }
+  version: &version { $ref: '../../shared/schemas.yaml#/Version' }
+  code: &code { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,31}$' }
+  text120: &text120 { type: [string, 'null'], maxLength: 120 }
+  text200: &text200 { type: [string, 'null'], maxLength: 200 }
+  email: &email { type: [string, 'null'], format: email, maxLength: 254 }
+  country: &country { type: [string, 'null'], pattern: '^[A-Z]{2}$' }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+
+CreditTerm:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, netDays, status]
+  properties:
+    id: *uuid
+    code: *code
+    name: { type: string }
+    netDays: { type: integer, minimum: 0, maximum: 365 }
+    status: *status
+CreditTermList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/CreditTerm' } }
+CreateCreditTermRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, netDays]
+  properties:
+    code: *code
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    netDays: { type: integer, minimum: 0, maximum: 365 }
+CustomerType:
+  type: string
+  enum: [RETAIL, WHOLESALE, CORPORATE]
+Customer:
+  type: object
+  additionalProperties: false
+  required:
+    [id, code, name, legalName, taxRegistrationNo, email, phone, addressLine1, addressLine2, city, country, notes, status, isWalkIn, isVendor, customerType, creditLimit, creditTermId, priceListId, createdAt, version]
+  properties:
+    id: *uuid
+    code: *code
+    name: { type: string }
+    legalName: { type: [string, 'null'] }
+    taxRegistrationNo: { type: [string, 'null'] }
+    email: { type: [string, 'null'] }
+    phone: { type: [string, 'null'] }
+    addressLine1: { type: [string, 'null'] }
+    addressLine2: { type: [string, 'null'] }
+    city: { type: [string, 'null'] }
+    country: { type: [string, 'null'] }
+    notes: { type: [string, 'null'] }
+    status: *status
+    isWalkIn: { type: boolean, description: 'Walk-in profile: paid sales only, never credit.' }
+    isVendor: { type: boolean, description: 'The same party is also a vendor (balances stay separate).' }
+    customerType: { $ref: '#/CustomerType' }
+    creditLimit: { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
+    creditTermId: *nullableUuid
+    priceListId: *nullableUuid
+    createdAt: *ts
+    version: *version
+CustomerList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/Customer' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateCustomerRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    partyId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    code: *code
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    legalName: *text200
+    taxRegistrationNo: { type: [string, 'null'], maxLength: 40 }
+    email: *email
+    phone: { type: [string, 'null'], maxLength: 40 }
+    addressLine1: *text200
+    addressLine2: *text200
+    city: *text120
+    country: *country
+    notes: { type: [string, 'null'], maxLength: 1000 }
+    customerType: { $ref: '#/CustomerType' }
+    creditLimit: { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
+    creditTermId: *nullableUuid
+    priceListId: *nullableUuid
+UpdateCustomerRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    legalName: *text200
+    taxRegistrationNo: { type: [string, 'null'], maxLength: 40 }
+    email: *email
+    phone: { type: [string, 'null'], maxLength: 40 }
+    addressLine1: *text200
+    addressLine2: *text200
+    city: *text120
+    country: *country
+    notes: { type: [string, 'null'], maxLength: 1000 }
+    customerType: { $ref: '#/CustomerType' }
+    creditLimit: { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
+    creditTermId: *nullableUuid
+    priceListId: *nullableUuid
+    status: *status
+    version: *version
+Vendor:
+  type: object
+  additionalProperties: false
+  required:
+    [id, code, name, legalName, taxRegistrationNo, email, phone, addressLine1, addressLine2, city, country, notes, status, isCustomer, creditTermId, bankDetailsVisible, bankName, bankAccountTitle, bankAccountNumber, createdAt, version]
+  properties:
+    id: *uuid
+    code: *code
+    name: { type: string }
+    legalName: { type: [string, 'null'] }
+    taxRegistrationNo: { type: [string, 'null'] }
+    email: { type: [string, 'null'] }
+    phone: { type: [string, 'null'] }
+    addressLine1: { type: [string, 'null'] }
+    addressLine2: { type: [string, 'null'] }
+    city: { type: [string, 'null'] }
+    country: { type: [string, 'null'] }
+    notes: { type: [string, 'null'] }
+    status: *status
+    isCustomer: { type: boolean }
+    creditTermId: *nullableUuid
+    bankDetailsVisible: { type: boolean, description: 'False when the caller lacks parties.vendor_bank.read; bank fields are then null.' }
+    bankName: { type: [string, 'null'] }
+    bankAccountTitle: { type: [string, 'null'] }
+    bankAccountNumber: { type: [string, 'null'] }
+    createdAt: *ts
+    version: *version
+VendorList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/Vendor' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateVendorRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    partyId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    code: *code
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    legalName: *text200
+    taxRegistrationNo: { type: [string, 'null'], maxLength: 40 }
+    email: *email
+    phone: { type: [string, 'null'], maxLength: 40 }
+    addressLine1: *text200
+    addressLine2: *text200
+    city: *text120
+    country: *country
+    notes: { type: [string, 'null'], maxLength: 1000 }
+    creditTermId: *nullableUuid
+    bankName: *text120
+    bankAccountTitle: *text120
+    bankAccountNumber: { type: [string, 'null'], maxLength: 60 }
+UpdateVendorRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    legalName: *text200
+    taxRegistrationNo: { type: [string, 'null'], maxLength: 40 }
+    email: *email
+    phone: { type: [string, 'null'], maxLength: 40 }
+    addressLine1: *text200
+    addressLine2: *text200
+    city: *text120
+    country: *country
+    notes: { type: [string, 'null'], maxLength: 1000 }
+    creditTermId: *nullableUuid
+    bankName: *text120
+    bankAccountTitle: *text120
+    bankAccountNumber: { type: [string, 'null'], maxLength: 60 }
+    status: *status
+    version: *version

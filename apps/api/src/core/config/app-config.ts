@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { z } from 'zod';
 
 const DEV_CSRF_SECRET = 'dev-only-insecure-csrf-secret-change-me-0123456789';
@@ -21,6 +22,7 @@ const envSchema = z.object({
   CONTRACT_PROBE_ENABLED: booleanFromEnv.optional(),
   CONTRACT_RESPONSE_VALIDATION: z.enum(['strict', 'log', 'off']).optional(),
   API_DOCS_ENABLED: booleanFromEnv.optional(),
+  MEDIA_STORAGE_DIR: z.string().min(1).optional(),
   BODY_LIMIT_BYTES: z.coerce
     .number()
     .int()
@@ -45,6 +47,8 @@ export interface AppConfig {
   responseValidation: 'strict' | 'log' | 'off';
   apiDocsEnabled: boolean;
   bodyLimitBytes: number;
+  /** Local object-storage directory (development adapter). */
+  mediaStorageDir: string;
 }
 
 export class ConfigError extends Error {}
@@ -76,6 +80,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     responseValidation: e.CONTRACT_RESPONSE_VALIDATION ?? (production ? 'log' : 'strict'),
     apiDocsEnabled: e.API_DOCS_ENABLED ?? !production,
     bodyLimitBytes: e.BODY_LIMIT_BYTES,
+    mediaStorageDir: e.MEDIA_STORAGE_DIR ?? resolve(import.meta.dirname, '../../../../../.local/media'),
   };
   if (production) {
     if (config.csrfSecret === DEV_CSRF_SECRET)

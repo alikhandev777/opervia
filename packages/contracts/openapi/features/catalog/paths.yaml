@@ -1,0 +1,518 @@
+# Response anchors (YAML aliases) reused below; this key is not referenced by the root document.
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  status: &status { name: status, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/EntityStatus' } }
+  q: &q { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+
+categories:
+  get:
+    operationId: listCategories
+    tags: [catalog]
+    summary: Product categories
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*page, *pageSize, *status]
+    responses:
+      '200': { description: Categories by code., content: { application/json: { schema: { $ref: './schemas.yaml#/CategoryList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createCategory
+    tags: [catalog]
+    summary: Create a category
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateCategoryRequest' } } } }
+    responses:
+      '201': { description: The category., content: { application/json: { schema: { $ref: './schemas.yaml#/Category' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+category:
+  patch:
+    operationId: updateCategory
+    tags: [catalog]
+    summary: Rename, re-parent or (de)activate a category
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateCategoryRequest' } } } }
+    responses:
+      '200': { description: The category., content: { application/json: { schema: { $ref: './schemas.yaml#/Category' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+
+brands:
+  get:
+    operationId: listBrands
+    tags: [catalog]
+    summary: Brands
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*page, *pageSize, *status]
+    responses:
+      '200': { description: Brands by code., content: { application/json: { schema: { $ref: './schemas.yaml#/BrandList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createBrand
+    tags: [catalog]
+    summary: Create a brand
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateMasterRequest' } } } }
+    responses:
+      '201': { description: The brand., content: { application/json: { schema: { $ref: './schemas.yaml#/Brand' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '500': *e500
+brand:
+  patch:
+    operationId: updateBrand
+    tags: [catalog]
+    summary: Rename or (de)activate a brand
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateMasterRequest' } } } }
+    responses:
+      '200': { description: The brand., content: { application/json: { schema: { $ref: './schemas.yaml#/Brand' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '500': *e500
+
+units:
+  get:
+    operationId: listUnits
+    tags: [catalog]
+    summary: Units of measure
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*page, *pageSize, *status]
+    responses:
+      '200': { description: Units by code., content: { application/json: { schema: { $ref: './schemas.yaml#/UnitList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createUnit
+    tags: [catalog]
+    summary: Create a unit of measure
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateUnitRequest' } } } }
+    responses:
+      '201': { description: The unit., content: { application/json: { schema: { $ref: './schemas.yaml#/Unit' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '500': *e500
+unit:
+  patch:
+    operationId: updateUnit
+    tags: [catalog]
+    summary: Rename or (de)activate a unit
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateMasterRequest' } } } }
+    responses:
+      '200': { description: The unit., content: { application/json: { schema: { $ref: './schemas.yaml#/Unit' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '500': *e500
+
+products:
+  get:
+    operationId: listProducts
+    tags: [catalog]
+    summary: Product list with default SKU, retail price and primary image
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters:
+      - *page
+      - *pageSize
+      - *status
+      - *q
+      - { name: categoryId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+      - { name: brandId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+    responses:
+      '200': { description: Products by name., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createProduct
+    tags: [catalog]
+    summary: Create a product with its default variant
+    description: |
+      Creates the product and one default variant (every stock movement references a variant).
+      A missing SKU is generated. Optional initial retail price and MRP are recorded as
+      effective-dated prices (catalog.price.manage required for prices).
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateProductRequest' } } } }
+    responses:
+      '201': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+product:
+  get:
+    operationId: getProduct
+    tags: [catalog]
+    summary: Product with variants, barcodes, current prices, unit conversions and images
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  patch:
+    operationId: updateProduct
+    tags: [catalog]
+    summary: Change product master data
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateProductRequest' } } } }
+    responses:
+      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+productUnitConversions:
+  put:
+    operationId: replaceProductUnitConversions
+    tags: [catalog]
+    summary: Replace packaging unit conversions (1 unit = factor × base unit)
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/ReplaceUnitConversionsRequest' } } } }
+    responses:
+      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '415': *e415
+      '422': *e422
+      '500': *e500
+productVariants:
+  post:
+    operationId: createProductVariant
+    tags: [catalog]
+    summary: Add a variant (size, colour, pack)
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateVariantRequest' } } } }
+    responses:
+      '201': { description: The product with the new variant., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+productVariant:
+  patch:
+    operationId: updateProductVariant
+    tags: [catalog]
+    summary: Change a variant
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateVariantRequest' } } } }
+    responses:
+      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+variantBarcodes:
+  post:
+    operationId: addVariantBarcode
+    tags: [catalog]
+    summary: Add a barcode to a variant (optionally for a packaging unit)
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/AddBarcodeRequest' } } } }
+    responses:
+      '201': { description: The barcode., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductBarcode' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+barcode:
+  delete:
+    operationId: removeBarcode
+    tags: [catalog]
+    summary: Remove a barcode
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    responses:
+      '204': { description: Removed. }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+barcodeLookup:
+  get:
+    operationId: lookupBarcode
+    tags: [catalog]
+    summary: Exact barcode or SKU lookup (scanner path)
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters:
+      - { name: code, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+    responses:
+      '200': { description: The matching variant., content: { application/json: { schema: { $ref: './schemas.yaml#/BarcodeLookup' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+variantPrices:
+  get:
+    operationId: listVariantPrices
+    tags: [catalog]
+    summary: Price history of a variant
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: 'Price records, newest first.', content: { application/json: { schema: { $ref: './schemas.yaml#/PriceHistory' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: setVariantPrice
+    tags: [catalog]
+    summary: Record a new effective-dated price
+    description: Closes the current price of the same type the day before `effectiveFrom`. Backdating before the current price start is rejected (422 PRICE_EFFECTIVE_DATE_INVALID).
+    x-erp-permissions: [catalog.price.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SetPriceRequest' } } } }
+    responses:
+      '201': { description: The new price record., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceRecord' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+priceLists:
+  get:
+    operationId: listPriceLists
+    tags: [catalog]
+    summary: Price lists (wholesale, channel)
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*page, *pageSize, *status]
+    responses:
+      '200': { description: Price lists., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createPriceList
+    tags: [catalog]
+    summary: Create a price list
+    x-erp-permissions: [catalog.price.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateMasterRequest' } } } }
+    responses:
+      '201': { description: The price list., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '500': *e500
+priceListItems:
+  get:
+    operationId: listPriceListItems
+    tags: [catalog]
+    summary: Prices in a list
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*id, *page, *pageSize]
+    responses:
+      '200': { description: Items., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListItemList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: setPriceListItem
+    tags: [catalog]
+    summary: Set a variant price in a list from a date
+    x-erp-permissions: [catalog.price.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SetPriceListItemRequest' } } } }
+    responses:
+      '201': { description: The item., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListItem' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '415': *e415
+      '422': *e422
+      '500': *e500
+productImages:
+  post:
+    operationId: uploadProductImage
+    tags: [catalog]
+    summary: Upload a product image (PNG, JPEG or WebP, max 5 MB)
+    description: The raw image is the request body. The type is verified from the file content, not only the header.
+    x-erp-permissions: [catalog.manage]
+    x-erp-binary-body: true
+    security: *write
+    parameters:
+      - *id
+      - { name: altText, in: query, required: false, schema: { type: string, maxLength: 200 } }
+      - { name: primary, in: query, required: false, schema: { type: boolean } }
+      - { name: variantId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+    requestBody:
+      required: true
+      content:
+        image/png: { schema: { type: string, format: binary } }
+        image/jpeg: { schema: { type: string, format: binary } }
+        image/webp: { schema: { type: string, format: binary } }
+    responses:
+      '201': { description: The image., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductImage' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '415': *e415
+      '422': *e422
+      '500': *e500
+productImage:
+  patch:
+    operationId: updateProductImage
+    tags: [catalog]
+    summary: Change alt text, order or primary flag
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateImageRequest' } } } }
+    responses:
+      '200': { description: The image., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductImage' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '415': *e415
+      '500': *e500
+  delete:
+    operationId: removeProductImage
+    tags: [catalog]
+    summary: Remove an image
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    parameters: [*id]
+    responses:
+      '204': { description: Removed. }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+productImageContent:
+  get:
+    operationId: getProductImageContent
+    tags: [catalog]
+    summary: Image bytes (organization-scoped)
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        description: The image.
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500

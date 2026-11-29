@@ -1,0 +1,434 @@
+# Generated from a compact table during Phase 3 authoring; edit freely (it is plain OpenAPI).
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  warehouseId: &warehouseId { name: warehouseId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+  vendorId: &vendorId { name: vendorId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+  variantId: &variantId { name: variantId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+  q: &q { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+  fromDate: &fromDate { name: fromDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+  toDate: &toDate { name: toDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+  docStatus: &docStatus { name: status, in: query, required: false, schema: { $ref: './schemas.yaml#/DocumentStatus' } }
+  transferStatus: &transferStatus { name: status, in: query, required: false, schema: { $ref: './schemas.yaml#/TransferStatus' } }
+  countStatus: &countStatus { name: status, in: query, required: false, schema: { $ref: './schemas.yaml#/CountStatus' } }
+  adjustmentKind: &adjustmentKind { name: kind, in: query, required: false, schema: { $ref: './schemas.yaml#/AdjustmentKind' } }
+  movementType: &movementType { name: movementType, in: query, required: false, schema: { $ref: './schemas.yaml#/MovementType' } }
+  expiringBefore: &expiringBefore { name: expiringBefore, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+
+inventoryItems:
+  get:
+    operationId: listInventoryItems
+    tags: [inventory]
+    summary: "Stock on hand per warehouse and variant, with lots"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*page, *pageSize, *warehouseId, *q]
+    responses:
+      '200': { description: "Items by product name.", content: { application/json: { schema: { $ref: './schemas.yaml#/InventoryItemList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+stockMovements:
+  get:
+    operationId: listStockMovements
+    tags: [inventory]
+    summary: "Stock ledger (append-only movements), newest first"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*page, *pageSize, *warehouseId, *variantId, *movementType, *fromDate, *toDate]
+    responses:
+      '200': { description: "Movements.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockMovementList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+expiringLots:
+  get:
+    operationId: listExpiringLots
+    tags: [inventory]
+    summary: "Lots on hand expiring on or before a date (default: 30 days ahead)"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*warehouseId, *expiringBefore]
+    responses:
+      '200': { description: "Lots by expiry date.", content: { application/json: { schema: { $ref: './schemas.yaml#/ExpiringLotList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+stockAdjustments:
+  get:
+    operationId: listStockAdjustments
+    tags: [inventory]
+    summary: "Opening stock, adjustments and write-offs"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*page, *pageSize, *docStatus, *adjustmentKind, *warehouseId]
+    responses:
+      '200': { description: "Documents, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockAdjustmentList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createStockAdjustment
+    tags: [inventory]
+    summary: "Draft an opening stock, adjustment or write-off"
+    x-erp-permissions: [inventory.adjust]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SaveStockAdjustmentRequest' } } } }
+    responses:
+      '201': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockAdjustment' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockAdjustment:
+  get:
+    operationId: getStockAdjustment
+    tags: [inventory]
+    summary: "Stock adjustment"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: "The document.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockAdjustment' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  put:
+    operationId: updateStockAdjustment
+    tags: [inventory]
+    summary: "Replace a draft adjustment (version required)"
+    x-erp-permissions: [inventory.adjust]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SaveStockAdjustmentRequest' } } } }
+    responses:
+      '200': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockAdjustment' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockAdjustmentPost:
+  post:
+    operationId: postStockAdjustment
+    tags: [inventory]
+    summary: "Post stock movements and the journal"
+    description: "Opening offsets OPENING_BALANCE_EQUITY; gains, losses and write-offs offset INVENTORY_ADJUSTMENT. Losses leave at the weighted-average cost. Idempotent per Idempotency-Key."
+    x-erp-permissions: [inventory.adjust.post]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The posted document.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockAdjustment' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockAdjustmentCancel:
+  post:
+    operationId: cancelStockAdjustment
+    tags: [inventory]
+    summary: "Cancel a draft adjustment"
+    x-erp-permissions: [inventory.adjust]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The cancelled document.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockAdjustment' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockTransfers:
+  get:
+    operationId: listStockTransfers
+    tags: [inventory]
+    summary: "Warehouse transfers"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*page, *pageSize, *transferStatus, *warehouseId]
+    responses:
+      '200': { description: "Transfers, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockTransferList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createStockTransfer
+    tags: [inventory]
+    summary: "Draft a transfer"
+    x-erp-permissions: [inventory.transfer]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SaveStockTransferRequest' } } } }
+    responses:
+      '201': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockTransfer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockTransfer:
+  get:
+    operationId: getStockTransfer
+    tags: [inventory]
+    summary: "Stock transfer"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: "The transfer.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockTransfer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  put:
+    operationId: updateStockTransfer
+    tags: [inventory]
+    summary: "Replace a draft transfer (version required)"
+    x-erp-permissions: [inventory.transfer]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SaveStockTransferRequest' } } } }
+    responses:
+      '200': { description: "The draft.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockTransfer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockTransferDispatch:
+  post:
+    operationId: dispatchStockTransfer
+    tags: [inventory]
+    summary: "Dispatch: stock leaves the source warehouse (FEFO lots unless a lot is given)"
+    x-erp-permissions: [inventory.transfer]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The dispatched transfer.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockTransfer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockTransferReceive:
+  post:
+    operationId: receiveStockTransfer
+    tags: [inventory]
+    summary: "Receive: stock enters the destination at the carried value"
+    x-erp-permissions: [inventory.transfer]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/ReceiveStockTransferRequest' } } } }
+    responses:
+      '200': { description: "The received transfer.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockTransfer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockTransferCancel:
+  post:
+    operationId: cancelStockTransfer
+    tags: [inventory]
+    summary: "Cancel a draft transfer"
+    x-erp-permissions: [inventory.transfer]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The cancelled transfer.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockTransfer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockCounts:
+  get:
+    operationId: listStockCounts
+    tags: [inventory]
+    summary: "Stock counts"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*page, *pageSize, *countStatus, *warehouseId]
+    responses:
+      '200': { description: "Counts, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCountList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createStockCount
+    tags: [inventory]
+    summary: "Start a count with a snapshot of expected quantities"
+    x-erp-permissions: [inventory.count]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateStockCountRequest' } } } }
+    responses:
+      '201': { description: "The count.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCount' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockCount:
+  get:
+    operationId: getStockCount
+    tags: [inventory]
+    summary: "Stock count"
+    x-erp-permissions: [inventory.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: "The count.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCount' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+stockCountCounts:
+  put:
+    operationId: recordStockCount
+    tags: [inventory]
+    summary: "Record counted quantities (draft only)"
+    x-erp-permissions: [inventory.count]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/RecordStockCountRequest' } } } }
+    responses:
+      '200': { description: "The count.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCount' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockCountRefresh:
+  post:
+    operationId: refreshStockCount
+    tags: [inventory]
+    summary: "Re-snapshot expected quantities (recount after stock moved)"
+    x-erp-permissions: [inventory.count]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The count.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCount' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockCountSubmit:
+  post:
+    operationId: submitStockCount
+    tags: [inventory]
+    summary: "Submit a fully counted count for approval"
+    x-erp-permissions: [inventory.count]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The count.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCount' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockCountPost:
+  post:
+    operationId: postStockCount
+    tags: [inventory]
+    summary: "Approve and post count differences"
+    description: "Rejects with COUNT_STALE when stock moved since the snapshot (refresh and recount). Gains are valued at the current average cost. Idempotent per Idempotency-Key."
+    x-erp-permissions: [inventory.count.post]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The posted count.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCount' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+stockCountCancel:
+  post:
+    operationId: cancelStockCount
+    tags: [inventory]
+    summary: "Cancel an unposted count"
+    x-erp-permissions: [inventory.count]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '../accounting/schemas.yaml#/VersionedCommand' } } } }
+    responses:
+      '200': { description: "The cancelled count.", content: { application/json: { schema: { $ref: './schemas.yaml#/StockCount' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500

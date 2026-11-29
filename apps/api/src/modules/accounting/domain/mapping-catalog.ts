@@ -102,6 +102,18 @@ export const MAPPING_CATALOG: readonly MappingDefinition[] = [
     expectedAccountType: 'EXPENSE',
     defaultAccountCode: '5000',
   },
+  {
+    key: 'PURCHASE_PRICE_VARIANCE',
+    description: 'Purchase price / return variance',
+    expectedAccountType: 'EXPENSE',
+    defaultAccountCode: '5050',
+  },
+  {
+    key: 'INVENTORY_ADJUSTMENT',
+    description: 'Inventory loss, expiry write-off and count gain offset',
+    expectedAccountType: 'EXPENSE',
+    defaultAccountCode: '5100',
+  },
 ];
 
 export const MAPPING_BY_KEY = new Map(MAPPING_CATALOG.map((m) => [m.key, m]));

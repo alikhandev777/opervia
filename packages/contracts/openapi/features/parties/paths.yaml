@@ -1,0 +1,173 @@
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  status: &status { name: status, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/EntityStatus' } }
+  q: &q { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+
+creditTerms:
+  get:
+    operationId: listCreditTerms
+    tags: [parties]
+    summary: Payment / credit terms
+    x-erp-permissions: [parties.read]
+    security: *read
+    responses:
+      '200': { description: Terms., content: { application/json: { schema: { $ref: './schemas.yaml#/CreditTermList' } } } }
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createCreditTerm
+    tags: [parties]
+    summary: Create credit terms
+    x-erp-permissions: [parties.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateCreditTermRequest' } } } }
+    responses:
+      '201': { description: The terms., content: { application/json: { schema: { $ref: './schemas.yaml#/CreditTerm' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '500': *e500
+customers:
+  get:
+    operationId: listCustomers
+    tags: [parties]
+    summary: Customers
+    x-erp-permissions: [parties.read]
+    security: *read
+    parameters: [*page, *pageSize, *status, *q]
+    responses:
+      '200': { description: Customers by name., content: { application/json: { schema: { $ref: './schemas.yaml#/CustomerList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createCustomer
+    tags: [parties]
+    summary: Create a customer, or add the customer role to an existing vendor (partyId)
+    description: Opening balances are posted through accounting (later phase); balances are never stored on the party.
+    x-erp-permissions: [parties.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateCustomerRequest' } } } }
+    responses:
+      '201': { description: The customer., content: { application/json: { schema: { $ref: './schemas.yaml#/Customer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+customer:
+  get:
+    operationId: getCustomer
+    tags: [parties]
+    summary: Get a customer
+    x-erp-permissions: [parties.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: The customer., content: { application/json: { schema: { $ref: './schemas.yaml#/Customer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  patch:
+    operationId: updateCustomer
+    tags: [parties]
+    summary: Change a customer
+    x-erp-permissions: [parties.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateCustomerRequest' } } } }
+    responses:
+      '200': { description: The customer., content: { application/json: { schema: { $ref: './schemas.yaml#/Customer' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+vendors:
+  get:
+    operationId: listVendors
+    tags: [parties]
+    summary: Vendors (suppliers)
+    x-erp-permissions: [parties.read]
+    security: *read
+    parameters: [*page, *pageSize, *status, *q]
+    responses:
+      '200': { description: Vendors by name., content: { application/json: { schema: { $ref: './schemas.yaml#/VendorList' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createVendor
+    tags: [parties]
+    summary: Create a vendor, or add the vendor role to an existing customer (partyId)
+    x-erp-permissions: [parties.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateVendorRequest' } } } }
+    responses:
+      '201': { description: The vendor., content: { application/json: { schema: { $ref: './schemas.yaml#/Vendor' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+vendor:
+  get:
+    operationId: getVendor
+    tags: [parties]
+    summary: Get a vendor (bank details require parties.vendor_bank.read)
+    x-erp-permissions: [parties.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200': { description: The vendor., content: { application/json: { schema: { $ref: './schemas.yaml#/Vendor' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  patch:
+    operationId: updateVendor
+    tags: [parties]
+    summary: Change a vendor
+    x-erp-permissions: [parties.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateVendorRequest' } } } }
+    responses:
+      '200': { description: The vendor., content: { application/json: { schema: { $ref: './schemas.yaml#/Vendor' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500

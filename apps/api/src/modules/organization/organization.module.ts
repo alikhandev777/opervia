@@ -14,6 +14,8 @@ import type { OperationInput } from '../../core/contract/contract-types.ts';
 import { pageRequest } from '../../core/http/pagination.ts';
 import { CurrentAuth, type OrgAuthContext } from '../../core/security/auth-context.ts';
 import { AccountingModule } from '../accounting/public.ts';
+import { CatalogModule } from '../catalog/public.ts';
+import { PartiesModule } from '../parties/public.ts';
 import { RolesModule } from '../roles/public.ts';
 import { UsersModule } from '../users/public.ts';
 import { OrganizationService } from './application/organization.service.ts';
@@ -140,7 +142,7 @@ export class OrganizationController {
 }
 
 @Module({
-  imports: [AccountingModule, RolesModule, UsersModule],
+  imports: [AccountingModule, CatalogModule, PartiesModule, RolesModule, UsersModule],
   controllers: [OrganizationController],
   providers: [OrganizationRepository, OrganizationService, TenantProvisioningService],
   exports: [OrganizationRepository, TenantProvisioningService],

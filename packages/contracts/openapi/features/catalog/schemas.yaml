@@ -1,0 +1,451 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  status: &status { $ref: '../../shared/schemas.yaml#/EntityStatus' }
+  version: &version { $ref: '../../shared/schemas.yaml#/Version' }
+  name: &name { $ref: '../../shared/schemas.yaml#/Name' }
+  money: &money { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
+  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableQty: &nullableQty { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  masterCode: &masterCode { type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,31}$' }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+
+Category:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, parentId, status, version]
+  properties:
+    id: *uuid
+    code: *masterCode
+    name: { type: string }
+    parentId: *nullableUuid
+    status: *status
+    version: *version
+CategoryList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/Category' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateCategoryRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name]
+  properties:
+    code: *masterCode
+    name: *name
+    parentId: *nullableUuid
+UpdateCategoryRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: *name
+    parentId: *nullableUuid
+    status: *status
+    version: *version
+Brand:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, status, version]
+  properties:
+    id: *uuid
+    code: *masterCode
+    name: { type: string }
+    status: *status
+    version: *version
+BrandList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/Brand' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateMasterRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name]
+  properties:
+    code: *masterCode
+    name: *name
+UpdateMasterRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: *name
+    status: *status
+    version: *version
+Unit:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, decimals, status, version]
+  properties:
+    id: *uuid
+    code: *masterCode
+    name: { type: string }
+    decimals: { type: integer, minimum: 0, maximum: 6, description: 'Allowed quantity fraction digits (0 = whole units only).' }
+    status: *status
+    version: *version
+UnitList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/Unit' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateUnitRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, decimals]
+  properties:
+    code: *masterCode
+    name: *name
+    decimals: { type: integer, minimum: 0, maximum: 6 }
+ProductType:
+  type: string
+  enum: [STOCK, SERVICE, NON_STOCK]
+PriceType:
+  type: string
+  enum: [RETAIL, MIN_SALE, MRP, TAX_REFERENCE_RETAIL, REFERENCE_COST]
+  description: |
+    RETAIL = default selling price; MIN_SALE = lowest allowed selling price; MRP = printed maximum
+    retail price (display); TAX_REFERENCE_RETAIL = tax-exclusive reference retail value used by
+    REFERENCE_RETAIL taxes; REFERENCE_COST = reference cost used by REFERENCE_COST taxes.
+Sku:
+  type: string
+  pattern: '^[A-Z0-9][A-Z0-9_./-]{0,47}$'
+Barcode:
+  type: string
+  pattern: '^[A-Za-z0-9-]{4,64}$'
+CurrentPrices:
+  type: object
+  additionalProperties: false
+  required: [retail, minSale, mrp, taxReferenceRetail, referenceCost]
+  description: Prices effective today in the organization timezone (null when none).
+  properties:
+    retail: *nullableMoney
+    minSale: *nullableMoney
+    mrp: *nullableMoney
+    taxReferenceRetail: *nullableMoney
+    referenceCost:
+      type: [string, 'null']
+      pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$'
+      description: Null when the caller lacks catalog.cost.read.
+ProductBarcode:
+  type: object
+  additionalProperties: false
+  required: [id, variantId, barcode, unitId]
+  properties:
+    id: *uuid
+    variantId: *uuid
+    barcode: { $ref: '#/Barcode' }
+    unitId: *nullableUuid
+ProductVariant:
+  type: object
+  additionalProperties: false
+  required:
+    [id, sku, name, attributes, isDefault, status, costsVisible, referenceCost, lastPurchaseCost, barcodes, currentPrices, version]
+  properties:
+    id: *uuid
+    sku: { $ref: '#/Sku' }
+    name: { type: string }
+    attributes:
+      type: object
+      additionalProperties: { type: string }
+      description: Variant attributes such as size or colour.
+    isDefault: { type: boolean }
+    status: *status
+    costsVisible: { type: boolean, description: 'False when the caller lacks catalog.cost.read; cost fields are then null.' }
+    referenceCost: *nullableMoney
+    lastPurchaseCost: *nullableMoney
+    barcodes: { type: array, items: { $ref: '#/ProductBarcode' } }
+    currentPrices: { $ref: '#/CurrentPrices' }
+    version: *version
+UnitConversion:
+  type: object
+  additionalProperties: false
+  required: [unitId, unitCode, factor]
+  properties:
+    unitId: *uuid
+    unitCode: { type: string }
+    factor: { $ref: '../../shared/schemas.yaml#/Quantity' }
+ProductImage:
+  type: object
+  additionalProperties: false
+  required: [id, variantId, contentType, byteSize, altText, isPrimary, sortOrder, url]
+  properties:
+    id: *uuid
+    variantId: *nullableUuid
+    contentType: { type: string, enum: [image/png, image/jpeg, image/webp] }
+    byteSize: { type: integer, minimum: 1 }
+    altText: { type: [string, 'null'] }
+    isPrimary: { type: boolean }
+    sortOrder: { type: integer }
+    url: { type: string, description: 'Same-origin URL of the image bytes (requires the session).' }
+Product:
+  type: object
+  additionalProperties: false
+  required:
+    [id, name, alternateName, description, productType, categoryId, brandId, baseUnitId, purchaseUnitId, saleUnitId, saleTaxGroupId, purchaseTaxGroupId, trackLots, trackExpiry, shelfLifeDays, reorderLevel, reorderQuantity, minStock, commissionEligible, status, variants, unitConversions, images, createdAt, version]
+  properties:
+    id: *uuid
+    name: { type: string }
+    alternateName: { type: [string, 'null'] }
+    description: { type: [string, 'null'] }
+    productType: { $ref: '#/ProductType' }
+    categoryId: *nullableUuid
+    brandId: *nullableUuid
+    baseUnitId: *uuid
+    purchaseUnitId: *nullableUuid
+    saleUnitId: *nullableUuid
+    saleTaxGroupId: *nullableUuid
+    purchaseTaxGroupId: *nullableUuid
+    trackLots: { type: boolean }
+    trackExpiry: { type: boolean }
+    shelfLifeDays: { type: [integer, 'null'], minimum: 1 }
+    reorderLevel: *nullableQty
+    reorderQuantity: *nullableQty
+    minStock: *nullableQty
+    commissionEligible: { type: boolean }
+    status: *status
+    variants: { type: array, items: { $ref: '#/ProductVariant' } }
+    unitConversions: { type: array, items: { $ref: '#/UnitConversion' } }
+    images: { type: array, items: { $ref: '#/ProductImage' } }
+    createdAt: *ts
+    version: *version
+ProductSummary:
+  type: object
+  additionalProperties: false
+  required: [id, name, productType, categoryId, brandId, status, defaultSku, variantCount, retailPrice, primaryImageUrl]
+  properties:
+    id: *uuid
+    name: { type: string }
+    productType: { $ref: '#/ProductType' }
+    categoryId: *nullableUuid
+    brandId: *nullableUuid
+    status: *status
+    defaultSku: { type: [string, 'null'] }
+    variantCount: { type: integer, minimum: 0 }
+    retailPrice: *nullableMoney
+    primaryImageUrl: { type: [string, 'null'] }
+ProductList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/ProductSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+DefaultVariantInput:
+  type: object
+  additionalProperties: false
+  properties:
+    sku: { $ref: '#/Sku' }
+    name: *name
+    barcode: { $ref: '#/Barcode' }
+    referenceCost: *money
+    retailPrice: *money
+    mrp: *money
+    priceEffectiveFrom: *date
+CreateProductRequest:
+  type: object
+  additionalProperties: false
+  required: [name, productType, baseUnitId]
+  properties:
+    name: *name
+    alternateName: { type: [string, 'null'], maxLength: 200 }
+    description: { type: [string, 'null'], maxLength: 2000 }
+    productType: { $ref: '#/ProductType' }
+    categoryId: *nullableUuid
+    brandId: *nullableUuid
+    baseUnitId: *uuid
+    purchaseUnitId: *nullableUuid
+    saleUnitId: *nullableUuid
+    saleTaxGroupId: *nullableUuid
+    purchaseTaxGroupId: *nullableUuid
+    trackLots: { type: boolean, default: false }
+    trackExpiry: { type: boolean, default: false }
+    shelfLifeDays: { type: [integer, 'null'], minimum: 1, maximum: 36500 }
+    reorderLevel: *nullableQty
+    reorderQuantity: *nullableQty
+    minStock: *nullableQty
+    commissionEligible: { type: boolean, default: true }
+    defaultVariant: { $ref: '#/DefaultVariantInput' }
+UpdateProductRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: *name
+    alternateName: { type: [string, 'null'], maxLength: 200 }
+    description: { type: [string, 'null'], maxLength: 2000 }
+    categoryId: *nullableUuid
+    brandId: *nullableUuid
+    purchaseUnitId: *nullableUuid
+    saleUnitId: *nullableUuid
+    saleTaxGroupId: *nullableUuid
+    purchaseTaxGroupId: *nullableUuid
+    trackLots: { type: boolean }
+    trackExpiry: { type: boolean }
+    shelfLifeDays: { type: [integer, 'null'], minimum: 1, maximum: 36500 }
+    reorderLevel: *nullableQty
+    reorderQuantity: *nullableQty
+    minStock: *nullableQty
+    commissionEligible: { type: boolean }
+    status: *status
+    version: *version
+ReplaceUnitConversionsRequest:
+  type: object
+  additionalProperties: false
+  required: [conversions]
+  properties:
+    conversions:
+      type: array
+      maxItems: 20
+      items:
+        type: object
+        additionalProperties: false
+        required: [unitId, factor]
+        properties:
+          unitId: *uuid
+          factor: { $ref: '../../shared/schemas.yaml#/Quantity' }
+CreateVariantRequest:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    sku: { $ref: '#/Sku' }
+    name: *name
+    attributes: { type: object, additionalProperties: { type: string, maxLength: 60 }, maxProperties: 10 }
+    referenceCost: *money
+    barcode: { $ref: '#/Barcode' }
+UpdateVariantRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: *name
+    attributes: { type: object, additionalProperties: { type: string, maxLength: 60 }, maxProperties: 10 }
+    referenceCost: *nullableMoney
+    status: *status
+    version: *version
+AddBarcodeRequest:
+  type: object
+  additionalProperties: false
+  required: [barcode]
+  properties:
+    barcode: { $ref: '#/Barcode' }
+    unitId: *nullableUuid
+BarcodeLookup:
+  type: object
+  additionalProperties: false
+  required: [code, matchedBy, productId, productName, productType, trackLots, trackExpiry, variantId, sku, variantName, unitId, unitFactor, retailPrice, saleTaxGroupId]
+  properties:
+    code: { type: string }
+    matchedBy: { type: string, enum: [BARCODE, SKU] }
+    productId: *uuid
+    productName: { type: string }
+    productType: { $ref: '#/ProductType' }
+    trackLots: { type: boolean }
+    trackExpiry: { type: boolean }
+    variantId: *uuid
+    sku: { type: string }
+    variantName: { type: string }
+    unitId: *nullableUuid
+    unitFactor: { $ref: '../../shared/schemas.yaml#/Quantity' }
+    retailPrice: *nullableMoney
+    saleTaxGroupId: *nullableUuid
+PriceRecord:
+  type: object
+  additionalProperties: false
+  required: [id, priceType, amount, effectiveFrom, effectiveTo, reason, createdAt]
+  properties:
+    id: *uuid
+    priceType: { $ref: '#/PriceType' }
+    amount: *money
+    effectiveFrom: *date
+    effectiveTo: { type: [string, 'null'], format: date }
+    reason: { type: [string, 'null'] }
+    createdAt: *ts
+PriceHistory:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/PriceRecord' } }
+SetPriceRequest:
+  type: object
+  additionalProperties: false
+  required: [priceType, amount, effectiveFrom]
+  properties:
+    priceType: { $ref: '#/PriceType' }
+    amount: *money
+    effectiveFrom: *date
+    reason: { type: [string, 'null'], maxLength: 300 }
+PriceList:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, status, version]
+  properties:
+    id: *uuid
+    code: *masterCode
+    name: { type: string }
+    status: *status
+    version: *version
+PriceListList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/PriceList' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+PriceListItem:
+  type: object
+  additionalProperties: false
+  required: [id, variantId, sku, variantName, price, effectiveFrom, effectiveTo]
+  properties:
+    id: *uuid
+    variantId: *uuid
+    sku: { type: string }
+    variantName: { type: string }
+    price: *money
+    effectiveFrom: *date
+    effectiveTo: { type: [string, 'null'], format: date }
+PriceListItemList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/PriceListItem' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+SetPriceListItemRequest:
+  type: object
+  additionalProperties: false
+  required: [variantId, price, effectiveFrom]
+  properties:
+    variantId: *uuid
+    price: *money
+    effectiveFrom: *date
+UpdateImageRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    altText: { type: [string, 'null'], maxLength: 200 }
+    isPrimary: { type: boolean }
+    sortOrder: { type: integer, minimum: 0, maximum: 1000 }

@@ -20,6 +20,7 @@ const outPath = join(contractsDir, 'src', 'generated', 'operation-map.ts');
 
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch'] as const;
 const SUPPORTED_REQUEST_MEDIA = new Set(['application/json']);
+const BINARY_REQUEST_MEDIA = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const SUPPORTED_PARAM_TYPES = new Set(['string', 'integer', 'number', 'boolean']);
 
 type Json = Record<string, unknown>;
@@ -118,16 +119,21 @@ for (const [path, pathItemRaw] of Object.entries(paths)) {
       params[location].push({ name: String(p.name), required: p.required === true, type });
     }
 
-    let body: { required: boolean; mediaTypes: string[] } | null = null;
+    let body: { required: boolean; mediaTypes: string[]; binary: boolean } | null = null;
+    // Binary uploads are explicit opt-in (x-erp-binary-body) and restricted to known image types.
+    const binary = op['x-erp-binary-body'] === true;
     if (op.requestBody) {
       const rb = deref(op.requestBody);
       const mediaTypes = Object.keys((rb.content ?? {}) as Json).sort();
       for (const mt of mediaTypes) {
-        if (!SUPPORTED_REQUEST_MEDIA.has(mt)) {
+        const allowed = binary ? BINARY_REQUEST_MEDIA.has(mt) : SUPPORTED_REQUEST_MEDIA.has(mt);
+        if (!allowed) {
           errors.push(`${id}: request media type ${mt} needs explicit contract-aware handling`);
         }
       }
-      body = { required: rb.required === true, mediaTypes };
+      body = { required: rb.required === true, mediaTypes, binary };
+    } else if (binary) {
+      errors.push(`${id}: x-erp-binary-body requires a request body`);
     }
 
     const responses = (op.responses ?? {}) as Record<string, unknown>;
@@ -198,14 +204,14 @@ for (const [path, pathItemRaw] of Object.entries(paths)) {
       params: params.path.length ? zodExport(`${P}Params`) : null,
       query: params.query.length ? zodExport(`${P}QueryParams`) : null,
       header: params.header.length ? zodExport(`${P}Header`) : null,
-      body: body ? zodExport(`${P}Body`) : null,
+      body: body && !body.binary ? zodExport(`${P}Body`) : null,
       response: successMediaTypes.includes('application/json') ? zodExport(`${P}Response`) : null,
     };
     if (params.path.length && !zod.params) errors.push(`${id}: missing generated Zod ${P}Params`);
     if (params.query.length && !zod.query)
       errors.push(`${id}: missing generated Zod ${P}QueryParams`);
     if (params.header.length && !zod.header) errors.push(`${id}: missing generated Zod ${P}Header`);
-    if (body && !zod.body) errors.push(`${id}: missing generated Zod ${P}Body`);
+    if (body && !body.binary && !zod.body) errors.push(`${id}: missing generated Zod ${P}Body`);
     if (successMediaTypes.includes('application/json') && !zod.response) {
       errors.push(`${id}: missing generated Zod ${P}Response`);
     }

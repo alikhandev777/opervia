@@ -495,3 +495,59 @@ ReverseJournalEntryRequest:
       $ref: '../../shared/schemas.yaml#/BusinessDate'
     reason:
       $ref: '../../shared/schemas.yaml#/Reason'
+OpenItem:
+  type: object
+  additionalProperties: false
+  description: Subledger obligation. AP positive = owed to the vendor; negative = vendor credit.
+  required: [id, kind, partyId, partyCode, partyName, sourceType, sourceId, documentNumber, reference, documentDate, dueDate, originalAmount, settledAmount, outstandingAmount, status]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    kind:
+      type: string
+      enum: [AR, AP]
+    partyId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    partyCode:
+      type: string
+    partyName:
+      type: string
+    sourceType:
+      type: string
+    sourceId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    documentNumber:
+      type: string
+    reference:
+      type: [string, 'null']
+    documentDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    dueDate:
+      $ref: '../../shared/schemas.yaml#/BusinessDate'
+    originalAmount:
+      $ref: '../../shared/schemas.yaml#/Money'
+    settledAmount:
+      $ref: '../../shared/schemas.yaml#/Money'
+    outstandingAmount:
+      $ref: '../../shared/schemas.yaml#/Money'
+    status:
+      type: string
+      enum: [OPEN, CLOSED]
+OpenItemList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/OpenItem'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+    total:
+      type: integer
+      minimum: 0

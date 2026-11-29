@@ -1,0 +1,369 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  qty: &qty { $ref: '../../shared/schemas.yaml#/Quantity' }
+  posQty: &posQty { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Non-negative quantity.' }
+  money: &money { $ref: '../../shared/schemas.yaml#/Money' }
+  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableCost: &nullableCost { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  nullableDate: &nullableDate { type: [string, 'null'], format: date }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  nullableTs: &nullableTs { type: [string, 'null'], format: date-time }
+  version: &version { $ref: '../../shared/schemas.yaml#/Version' }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+  lotNumber: &lotNumber { type: [string, 'null'], minLength: 1, maxLength: 64 }
+  notes: &notes { type: [string, 'null'], maxLength: 1000 }
+
+MovementType:
+  type: string
+  enum: [OPENING, GOODS_RECEIPT, PURCHASE_RETURN, TRANSFER_OUT, TRANSFER_IN, ADJUSTMENT_GAIN, ADJUSTMENT_LOSS, EXPIRY_WRITE_OFF, SALE_ISSUE, CUSTOMER_RETURN, REVALUATION]
+LotStatus:
+  type: string
+  enum: [ACTIVE, QUARANTINE, BLOCKED]
+
+ItemLot:
+  type: object
+  additionalProperties: false
+  required: [lotId, lotNumber, expiryDate, status, quantity]
+  properties:
+    lotId: *uuid
+    lotNumber: { type: string }
+    expiryDate: *nullableDate
+    status: { $ref: '#/LotStatus' }
+    quantity: *qty
+InventoryItem:
+  type: object
+  additionalProperties: false
+  description: Stock of one variant in one warehouse. `value` and `averageCost` are null without inventory.cost.read.
+  required: [warehouseId, warehouseCode, variantId, sku, productName, variantName, trackLots, quantity, value, averageCost, reorderLevel, lots]
+  properties:
+    warehouseId: *uuid
+    warehouseCode: { type: string }
+    variantId: *uuid
+    sku: { type: string }
+    productName: { type: string }
+    variantName: { type: string }
+    trackLots: { type: boolean }
+    quantity: *qty
+    value: *nullableMoney
+    averageCost: *nullableCost
+    reorderLevel: { type: [string, 'null'] }
+    lots: { type: array, items: { $ref: '#/ItemLot' } }
+InventoryItemList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/InventoryItem' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+
+StockMovement:
+  type: object
+  additionalProperties: false
+  required: [id, businessDate, movementType, warehouseId, warehouseCode, variantId, sku, productName, lotNumber, quantity, value, unitCost, documentNumber, sourceType, sourceId, createdAt]
+  properties:
+    id: *uuid
+    businessDate: *date
+    movementType: { $ref: '#/MovementType' }
+    warehouseId: *uuid
+    warehouseCode: { type: string }
+    variantId: *uuid
+    sku: { type: string }
+    productName: { type: string }
+    lotNumber: { type: [string, 'null'] }
+    quantity: *qty
+    value: *nullableMoney
+    unitCost: *nullableCost
+    documentNumber: { type: string }
+    sourceType: { type: string }
+    sourceId: *uuid
+    createdAt: *ts
+StockMovementList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/StockMovement' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+
+ExpiringLot:
+  type: object
+  additionalProperties: false
+  required: [lotId, lotNumber, expiryDate, status, warehouseId, warehouseCode, variantId, sku, productName, quantity]
+  properties:
+    lotId: *uuid
+    lotNumber: { type: string }
+    expiryDate: *date
+    status: { $ref: '#/LotStatus' }
+    warehouseId: *uuid
+    warehouseCode: { type: string }
+    variantId: *uuid
+    sku: { type: string }
+    productName: { type: string }
+    quantity: *qty
+ExpiringLotList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/ExpiringLot' } }
+
+# --- Adjustments (opening stock, gains/losses, write-offs) ---------------------------------------
+AdjustmentKind:
+  type: string
+  enum: [OPENING, ADJUSTMENT, WRITE_OFF]
+DocumentStatus:
+  type: string
+  enum: [DRAFT, POSTED, CANCELLED]
+StockAdjustmentLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, variantId, sku, productName, quantity, unitCost, lotNumber, expiryDate, postedValue]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    variantId: *uuid
+    sku: { type: string }
+    productName: { type: string }
+    quantity: *qty
+    unitCost: *nullableCost
+    lotNumber: { type: [string, 'null'] }
+    expiryDate: *nullableDate
+    postedValue: *nullableMoney
+StockAdjustment:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, kind, warehouseId, businessDate, status, reason, notes, lines, journalEntryId, createdAt, version]
+  properties:
+    id: *uuid
+    documentNumber: { type: [string, 'null'] }
+    kind: { $ref: '#/AdjustmentKind' }
+    warehouseId: *uuid
+    businessDate: *date
+    status: { $ref: '#/DocumentStatus' }
+    reason: { type: string }
+    notes: { type: [string, 'null'] }
+    lines: { type: array, items: { $ref: '#/StockAdjustmentLine' } }
+    journalEntryId: *nullableUuid
+    createdAt: *ts
+    version: *version
+StockAdjustmentLineInput:
+  type: object
+  additionalProperties: false
+  required: [variantId, quantity]
+  description: |
+    Base-unit quantity: positive for opening stock and gains, negative for losses and write-offs.
+    Opening lines need `unitCost`; gains without a cost use the current average cost. Lot-tracked
+    products need `lotNumber` (and `expiryDate` when expiry-tracked) for receipts, and may name the
+    lot to remove for losses (otherwise FEFO).
+  properties:
+    variantId: *uuid
+    quantity: *qty
+    unitCost: *nullableCost
+    lotNumber: *lotNumber
+    expiryDate: *nullableDate
+SaveStockAdjustmentRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, warehouseId, businessDate, reason, lines]
+  properties:
+    kind: { $ref: '#/AdjustmentKind' }
+    warehouseId: *uuid
+    businessDate: *date
+    reason: { type: string, minLength: 1, maxLength: 300 }
+    notes: *notes
+    lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/StockAdjustmentLineInput' } }
+    version: *version
+StockAdjustmentSummary:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, kind, warehouseId, businessDate, status, reason, lineCount]
+  properties:
+    id: *uuid
+    documentNumber: { type: [string, 'null'] }
+    kind: { $ref: '#/AdjustmentKind' }
+    warehouseId: *uuid
+    businessDate: *date
+    status: { $ref: '#/DocumentStatus' }
+    reason: { type: string }
+    lineCount: { type: integer, minimum: 0 }
+StockAdjustmentList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/StockAdjustmentSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+
+# --- Transfers ------------------------------------------------------------------------------------
+TransferStatus:
+  type: string
+  enum: [DRAFT, DISPATCHED, RECEIVED, CANCELLED]
+StockTransferLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, variantId, sku, productName, quantity, lotId, lotNumber]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    variantId: *uuid
+    sku: { type: string }
+    productName: { type: string }
+    quantity: *qty
+    lotId: *nullableUuid
+    lotNumber: { type: [string, 'null'] }
+StockTransfer:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, fromWarehouseId, toWarehouseId, businessDate, status, notes, lines, dispatchedAt, receivedDate, createdAt, version]
+  properties:
+    id: *uuid
+    documentNumber: { type: [string, 'null'] }
+    fromWarehouseId: *uuid
+    toWarehouseId: *uuid
+    businessDate: *date
+    status: { $ref: '#/TransferStatus' }
+    notes: { type: [string, 'null'] }
+    lines: { type: array, items: { $ref: '#/StockTransferLine' } }
+    dispatchedAt: *nullableTs
+    receivedDate: *nullableDate
+    createdAt: *ts
+    version: *version
+SaveStockTransferRequest:
+  type: object
+  additionalProperties: false
+  required: [fromWarehouseId, toWarehouseId, businessDate, lines]
+  properties:
+    fromWarehouseId: *uuid
+    toWarehouseId: *uuid
+    businessDate: *date
+    notes: *notes
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 500
+      items:
+        type: object
+        additionalProperties: false
+        required: [variantId, quantity]
+        properties:
+          variantId: *uuid
+          quantity: *posQty
+          lotId: *nullableUuid
+    version: *version
+ReceiveStockTransferRequest:
+  type: object
+  additionalProperties: false
+  required: [version, receivedDate]
+  properties:
+    version: *version
+    receivedDate: *date
+StockTransferSummary:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, fromWarehouseId, toWarehouseId, businessDate, status, lineCount]
+  properties:
+    id: *uuid
+    documentNumber: { type: [string, 'null'] }
+    fromWarehouseId: *uuid
+    toWarehouseId: *uuid
+    businessDate: *date
+    status: { $ref: '#/TransferStatus' }
+    lineCount: { type: integer, minimum: 0 }
+StockTransferList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/StockTransferSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+
+# --- Counts ---------------------------------------------------------------------------------------
+CountStatus:
+  type: string
+  enum: [DRAFT, SUBMITTED, POSTED, CANCELLED]
+StockCountLine:
+  type: object
+  additionalProperties: false
+  required: [id, variantId, sku, productName, lotId, lotNumber, expectedQuantity, countedQuantity]
+  properties:
+    id: *uuid
+    variantId: *uuid
+    sku: { type: string }
+    productName: { type: string }
+    lotId: *nullableUuid
+    lotNumber: { type: [string, 'null'] }
+    expectedQuantity: *qty
+    countedQuantity: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+StockCount:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, warehouseId, businessDate, status, snapshotAt, notes, lines, createdAt, version]
+  properties:
+    id: *uuid
+    documentNumber: { type: [string, 'null'] }
+    warehouseId: *uuid
+    businessDate: *date
+    status: { $ref: '#/CountStatus' }
+    snapshotAt: *ts
+    notes: { type: [string, 'null'] }
+    lines: { type: array, items: { $ref: '#/StockCountLine' } }
+    createdAt: *ts
+    version: *version
+CreateStockCountRequest:
+  type: object
+  additionalProperties: false
+  required: [warehouseId, businessDate]
+  properties:
+    warehouseId: *uuid
+    businessDate: *date
+    notes: *notes
+    variantIds: { type: array, maxItems: 1000, uniqueItems: true, items: *uuid, description: 'Optional scope; default is every variant with stock in the warehouse.' }
+RecordStockCountRequest:
+  type: object
+  additionalProperties: false
+  required: [version, counts]
+  properties:
+    version: *version
+    counts:
+      type: array
+      maxItems: 2000
+      items:
+        type: object
+        additionalProperties: false
+        required: [lineId, countedQuantity]
+        properties:
+          lineId: *uuid
+          countedQuantity: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+    addVariants: { type: array, maxItems: 200, uniqueItems: true, items: *uuid, description: 'Variants found during the count that were not in the snapshot (expected 0).' }
+StockCountSummary:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, warehouseId, businessDate, status, lineCount, countedLines]
+  properties:
+    id: *uuid
+    documentNumber: { type: [string, 'null'] }
+    warehouseId: *uuid
+    businessDate: *date
+    status: { $ref: '#/CountStatus' }
+    lineCount: { type: integer, minimum: 0 }
+    countedLines: { type: integer, minimum: 0 }
+StockCountList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/StockCountSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt

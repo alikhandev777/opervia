@@ -3,6 +3,8 @@ import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
 import { AppError } from '../../../core/errors/app-error.ts';
 import { AuditService } from '../../../core/platform/audit.service.ts';
 import { AccountingProvisioningService } from '../../accounting/public.ts';
+import { CatalogMastersService } from '../../catalog/public.ts';
+import { PartiesService } from '../../parties/public.ts';
 import { RolesService } from '../../roles/public.ts';
 import { UsersService } from '../../users/public.ts';
 import { OrganizationRepository } from '../infrastructure/organization.repository.ts';
@@ -59,6 +61,8 @@ export class TenantProvisioningService {
     private readonly roles: RolesService,
     private readonly users: UsersService,
     private readonly accounting: AccountingProvisioningService,
+    private readonly catalog: CatalogMastersService,
+    private readonly parties: PartiesService,
     private readonly audit: AuditService,
   ) {}
 
@@ -108,6 +112,8 @@ export class TenantProvisioningService {
         fiscalYearCode: fiscalYear.code,
         fiscalYearStart: fiscalYear.startDate,
       });
+      await this.catalog.provisionDefaults(tx, org.id);
+      await this.parties.provisionDefaults(tx, org.id);
       await this.audit.record(tx, {
         orgId: org.id,
         actorUserId: null,

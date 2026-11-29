@@ -35,7 +35,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
       <div className="grid w-full max-w-4xl gap-5 md:grid-cols-2 md:items-stretch">
         <Card className="flex flex-col bg-muted/40">
           <CardContent className="flex h-full flex-col justify-between gap-10 p-8">
-            <BrandLogo className="h-10 w-auto self-start text-foreground" />
+            <BrandLogo className="block w-44 self-start" />
             <div className="space-y-3">
               <p className="text-sm font-medium text-primary">Retail management, made clearer.</p>
               <h1 className="text-3xl font-semibold tracking-tight">
@@ -49,7 +49,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         </Card>
         <Card className="w-full">
           <CardHeader>
-            <CardTitle>Sign in to ERP</CardTitle>
+            <CardTitle>Sign in to Opervia</CardTitle>
           </CardHeader>
           <CardContent>
             <form

@@ -22,13 +22,19 @@ import { SecurityModule } from './core/security/security.module.ts';
 import { AccountingModule } from './modules/accounting/public.ts';
 import { AuditModule } from './modules/audit/public.ts';
 import { AuthModule } from './modules/auth/public.ts';
+import { CatalogModule } from './modules/catalog/public.ts';
+import { InventoryModule } from './modules/inventory/public.ts';
+import { PurchasingModule } from './modules/purchasing/public.ts';
 import { OrganizationModule } from './modules/organization/public.ts';
+import { PartiesModule } from './modules/parties/public.ts';
 import { ReportsModule } from './modules/reports/public.ts';
 import { RolesModule } from './modules/roles/public.ts';
 import { SystemModule } from './modules/system/public.ts';
+import { TaxModule } from './modules/tax/public.ts';
 import { UsersModule } from './modules/users/public.ts';
 
 export const API_PREFIX = 'api/v1';
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
 
 @Module({})
@@ -47,6 +53,11 @@ export class AppModule {
         RolesModule,
         UsersModule,
         OrganizationModule,
+        CatalogModule,
+        InventoryModule,
+        PurchasingModule,
+        TaxModule,
+        PartiesModule,
         AccountingModule,
         ReportsModule,
         AuditModule,
@@ -94,6 +105,15 @@ export function buildAdapter(
 export async function configureApp(app: NestFastifyApplication, config: AppConfig): Promise<void> {
   app.setGlobalPrefix(API_PREFIX, { exclude: ['health/live', 'health/ready'] });
   await app.register(fastifyCookie);
+  // Raw image uploads (operations flagged x-erp-binary-body); everything else stays JSON-only.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser(
+      ['image/png', 'image/jpeg', 'image/webp'],
+      { parseAs: 'buffer', bodyLimit: MAX_IMAGE_BYTES },
+      (_request, payload, done) => done(null, payload),
+    );
   await app.register(fastifyHelmet, {
     contentSecurityPolicy: {
       directives: {

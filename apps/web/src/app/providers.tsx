@@ -3,10 +3,12 @@ import { RouterProvider } from '@tanstack/react-router';
 import { useState } from 'react';
 import { setupApiClient } from '../shared/api-client.ts';
 import { createQueryClient } from '../shared/query-client.ts';
+import { applyTheme, readTheme } from '../shared/theme.ts';
 import { createAppRouter } from './router.tsx';
 
 export function App() {
   const [{ queryClient, router }] = useState(() => {
+    applyTheme(readTheme());
     const client = createQueryClient();
     const appRouter = createAppRouter(client);
     setupApiClient(client, () => {

@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.2.0
+ * OpenAPI spec version: 0.4.0
  */
 import type {
   Account,
@@ -34,8 +34,10 @@ import type {
   ListAccountsParams,
   ListFiscalYearsParams,
   ListJournalEntriesParams,
+  ListOpenItemsParams,
   MappingKey,
   NotFoundResponse,
+  OpenItemList,
   PostJournalEntryHeaders,
   ReopenFiscalPeriodRequest,
   ReverseJournalEntryHeaders,
@@ -1584,3 +1586,110 @@ export const useReverseJournalEntry = <TError = ErrorType<BadRequestResponse | U
       > => {
       return useMutation(getReverseJournalEntryMutationOptions(options), queryClient);
     }
+    export const getListOpenItemsUrl = (params?: ListOpenItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/open-items?${stringifiedParams}` : `/open-items`
+}
+
+/**
+ * @summary Receivable and payable open items (subledger), by due date
+ */
+export const listOpenItems = async (params?: ListOpenItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<OpenItemList> => {
+
+  return apiFetch<OpenItemList>(getListOpenItemsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpenItemsQueryKey = (params?: ListOpenItemsParams,) => {
+    return [
+    `/open-items`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOpenItemsQueryOptions = <TData = Awaited<ReturnType<typeof listOpenItems>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(params?: ListOpenItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpenItemsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpenItems>>> = ({ signal }) => listOpenItems(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpenItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOpenItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listOpenItems>>>
+export type ListOpenItemsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+/** @summary Receivable and payable open items (subledger), by due date */
+export function useListOpenItems<TData = Awaited<ReturnType<typeof listOpenItems>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params: undefined |  ListOpenItemsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpenItems>>,
+          TError,
+          Awaited<ReturnType<typeof listOpenItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Receivable and payable open items (subledger), by due date */
+export function useListOpenItems<TData = Awaited<ReturnType<typeof listOpenItems>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListOpenItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpenItems>>,
+          TError,
+          Awaited<ReturnType<typeof listOpenItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Receivable and payable open items (subledger), by due date */
+export function useListOpenItems<TData = Awaited<ReturnType<typeof listOpenItems>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListOpenItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Receivable and payable open items (subledger), by due date */
+export function useListOpenItems<TData = Awaited<ReturnType<typeof listOpenItems>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListOpenItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpenItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOpenItemsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

@@ -1,0 +1,192 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  status: &status { $ref: '../../shared/schemas.yaml#/EntityStatus' }
+  version: &version { $ref: '../../shared/schemas.yaml#/Version' }
+  money: &money { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
+  rate: &rate { type: string, pattern: '^(0|[1-9])(\.[0-9]{1,6})?$', description: 'Fraction, e.g. "0.170000" for 17% (0 to 9.999999).' }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  code: &code { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,31}$' }
+
+TaxBasis:
+  type: string
+  enum: [SALE_NET, PURCHASE_NET, REFERENCE_RETAIL, REFERENCE_COST]
+TaxBehavior:
+  type: string
+  enum: [INCLUSIVE, EXCLUSIVE]
+TransactionType:
+  type: string
+  enum: [SALE, PURCHASE]
+TaxRateVersion:
+  type: object
+  additionalProperties: false
+  required: [id, rate, effectiveFrom, effectiveTo]
+  properties:
+    id: *uuid
+    rate: *rate
+    effectiveFrom: *date
+    effectiveTo: { type: [string, 'null'], format: date }
+TaxComponent:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, appliesTo, basis, behavior, recoverable, status, rates, version]
+  properties:
+    id: *uuid
+    code: *code
+    name: { type: string }
+    appliesTo: { $ref: '#/TransactionType' }
+    basis: { $ref: '#/TaxBasis' }
+    behavior: { $ref: '#/TaxBehavior' }
+    recoverable: { type: boolean, description: 'Purchase taxes only: recoverable input tax (asset) versus capitalised into cost.' }
+    status: *status
+    rates: { type: array, items: { $ref: '#/TaxRateVersion' } }
+    version: *version
+TaxComponentList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/TaxComponent' } }
+CreateTaxComponentRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, appliesTo, basis, behavior, rate, effectiveFrom]
+  properties:
+    code: *code
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    appliesTo: { $ref: '#/TransactionType' }
+    basis: { $ref: '#/TaxBasis' }
+    behavior: { $ref: '#/TaxBehavior' }
+    recoverable: { type: boolean, default: false }
+    rate: *rate
+    effectiveFrom: *date
+UpdateTaxComponentRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    status: *status
+    version: *version
+AddTaxRateRequest:
+  type: object
+  additionalProperties: false
+  required: [rate, effectiveFrom]
+  properties:
+    rate: *rate
+    effectiveFrom: *date
+TaxGroupComponent:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, appliesTo]
+  properties:
+    id: *uuid
+    code: { type: string }
+    name: { type: string }
+    appliesTo: { $ref: '#/TransactionType' }
+TaxGroup:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, status, components, version]
+  properties:
+    id: *uuid
+    code: *code
+    name: { type: string }
+    status: *status
+    components: { type: array, items: { $ref: '#/TaxGroupComponent' } }
+    version: *version
+TaxGroupList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/TaxGroup' } }
+CreateTaxGroupRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, componentIds]
+  properties:
+    code: *code
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    componentIds: { type: array, maxItems: 10, uniqueItems: true, items: *uuid }
+UpdateTaxGroupRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name: { $ref: '../../shared/schemas.yaml#/Name' }
+    status: *status
+    componentIds: { type: array, maxItems: 10, uniqueItems: true, items: *uuid }
+    version: *version
+TaxQuoteLineInput:
+  type: object
+  additionalProperties: false
+  required: [quantity, unitPrice]
+  description: Provide `variantId` (tax group and reference prices from the catalog) or `taxGroupId`.
+  properties:
+    variantId: *nullableUuid
+    taxGroupId: *nullableUuid
+    quantity: { $ref: '../../shared/schemas.yaml#/Quantity' }
+    unitPrice: { $ref: '../../shared/schemas.yaml#/UnitPrice' }
+    discount: *money
+    referenceRetailUnitPrice: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+    referenceCostUnitPrice: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+TaxQuoteRequest:
+  type: object
+  additionalProperties: false
+  required: [transactionType, businessDate, lines]
+  properties:
+    transactionType: { $ref: '#/TransactionType' }
+    businessDate: *date
+    orderDiscount: *money
+    lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/TaxQuoteLineInput' } }
+TaxLineComponent:
+  type: object
+  additionalProperties: false
+  required: [componentId, code, name, rate, basis, behavior, recoverable, taxableBase, amount]
+  properties:
+    componentId: *uuid
+    code: { type: string }
+    name: { type: string }
+    rate: *rate
+    basis: { $ref: '#/TaxBasis' }
+    behavior: { $ref: '#/TaxBehavior' }
+    recoverable: { type: boolean }
+    taxableBase: *money
+    amount: *money
+TaxQuoteLine:
+  type: object
+  additionalProperties: false
+  required: [lineNo, lineAmount, discount, orderDiscountShare, net, taxTotal, gross, capitalizableCost, taxes]
+  properties:
+    lineNo: { type: integer, minimum: 1 }
+    lineAmount: *money
+    discount: *money
+    orderDiscountShare: *money
+    net: *money
+    taxTotal: *money
+    gross: *money
+    capitalizableCost:
+      type: string
+      pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$'
+      description: Purchases only - net plus non-recoverable purchase taxes (equals net for sales).
+    taxes: { type: array, items: { $ref: '#/TaxLineComponent' } }
+TaxQuote:
+  type: object
+  additionalProperties: false
+  required: [transactionType, businessDate, currency, lines, totals]
+  properties:
+    transactionType: { $ref: '#/TransactionType' }
+    businessDate: *date
+    currency: { $ref: '../../shared/schemas.yaml#/CurrencyCode' }
+    lines: { type: array, items: { $ref: '#/TaxQuoteLine' } }
+    totals:
+      type: object
+      additionalProperties: false
+      required: [lineAmount, discount, net, tax, gross]
+      properties:
+        lineAmount: *money
+        discount: *money
+        net: *money
+        tax: *money
+        gross: *money

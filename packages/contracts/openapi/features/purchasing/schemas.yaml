@@ -1,0 +1,365 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  qty: &qty { $ref: '../../shared/schemas.yaml#/Quantity' }
+  posQty: &posQty { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Non-negative quantity.' }
+  price: &price { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Non-negative unit price.' }
+  money: &money { $ref: '../../shared/schemas.yaml#/Money' }
+  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  nullableDate: &nullableDate { type: [string, 'null'], format: date }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  nullableTs: &nullableTs { type: [string, 'null'], format: date-time }
+  version: &version { $ref: '../../shared/schemas.yaml#/Version' }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+  text: &text { type: [string, 'null'] }
+  notes: &notes { type: [string, 'null'], maxLength: 1000 }
+  reference: &reference { type: [string, 'null'], maxLength: 100 }
+
+PurchaseOrderStatus:
+  type: string
+  enum: [DRAFT, APPROVED, PARTIALLY_RECEIVED, RECEIVED, CLOSED, CANCELLED]
+PurchaseDocumentStatus:
+  type: string
+  enum: [DRAFT, POSTED, CANCELLED]
+
+PurchaseDocumentSummary:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, vendorId, vendorName, businessDate, status, reference, total]
+  properties:
+    id: *uuid
+    documentNumber: *text
+    vendorId: *uuid
+    vendorName: { type: string }
+    businessDate: *date
+    status: { type: string }
+    reference: *text
+    total: *nullableMoney
+PurchaseDocumentList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/PurchaseDocumentSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+
+# --- Purchase orders ------------------------------------------------------------------------------
+PurchaseOrderLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, variantId, sku, description, unitId, unitCode, unitFactor, orderedQuantity, receivedQuantity, unitPrice, discount, taxGroupId, lineNet]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    variantId: *uuid
+    sku: { type: string }
+    description: { type: string }
+    unitId: *uuid
+    unitCode: { type: string }
+    unitFactor: *qty
+    orderedQuantity: *qty
+    receivedQuantity: *qty
+    unitPrice: *price
+    discount: { type: string, description: 'Discount per unit.' }
+    taxGroupId: *nullableUuid
+    lineNet: *money
+PurchaseOrder:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, vendorId, vendorName, branchId, warehouseId, businessDate, expectedDate, status, reference, notes, lines, netTotal, approvedAt, createdAt, version]
+  properties:
+    id: *uuid
+    documentNumber: *text
+    vendorId: *uuid
+    vendorName: { type: string }
+    branchId: *uuid
+    warehouseId: *uuid
+    businessDate: *date
+    expectedDate: *nullableDate
+    status: { $ref: '#/PurchaseOrderStatus' }
+    reference: *text
+    notes: *text
+    lines: { type: array, items: { $ref: '#/PurchaseOrderLine' } }
+    netTotal: *money
+    approvedAt: *nullableTs
+    createdAt: *ts
+    version: *version
+PurchaseLineInput:
+  type: object
+  additionalProperties: false
+  required: [variantId, quantity, unitPrice]
+  properties:
+    variantId: *uuid
+    unitId: { type: [string, 'null'], format: uuid, description: 'Default: the product purchase unit, else the base unit.' }
+    quantity: *posQty
+    unitPrice: *price
+    discount: { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Discount per unit.' }
+    taxGroupId: { type: [string, 'null'], format: uuid, description: 'Default: the product purchase tax group.' }
+    description: { type: [string, 'null'], maxLength: 300 }
+SavePurchaseOrderRequest:
+  type: object
+  additionalProperties: false
+  required: [vendorId, warehouseId, businessDate, lines]
+  properties:
+    vendorId: *uuid
+    warehouseId: *uuid
+    businessDate: *date
+    expectedDate: *nullableDate
+    reference: *reference
+    notes: *notes
+    lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/PurchaseLineInput' } }
+    version: *version
+
+# --- Goods receipts -------------------------------------------------------------------------------
+GoodsReceiptLine:
+  type: object
+  additionalProperties: false
+  required:
+    [id, lineNo, purchaseOrderLineId, variantId, sku, description, unitId, unitCode, unitFactor, receivedQuantity, acceptedQuantity, rejectedQuantity, bonusQuantity, unitPrice, discount, taxGroupId, lotNumber, expiryDate, manufactureDate, receiptValue, invoicedQuantity, returnedQuantity, invoiceableQuantity]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    purchaseOrderLineId: *nullableUuid
+    variantId: *uuid
+    sku: { type: string }
+    description: { type: string }
+    unitId: *uuid
+    unitCode: { type: string }
+    unitFactor: *qty
+    receivedQuantity: *qty
+    acceptedQuantity: *qty
+    rejectedQuantity: *qty
+    bonusQuantity: *qty
+    unitPrice: *price
+    discount: { type: string }
+    taxGroupId: *nullableUuid
+    lotNumber: *text
+    expiryDate: *nullableDate
+    manufactureDate: *nullableDate
+    receiptValue: *nullableMoney
+    invoicedQuantity: *qty
+    returnedQuantity: *qty
+    invoiceableQuantity: *qty
+GoodsReceipt:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, vendorId, vendorName, branchId, warehouseId, purchaseOrderId, purchaseOrderNumber, businessDate, status, reference, notes, lines, totalValue, journalEntryId, createdAt, version]
+  properties:
+    id: *uuid
+    documentNumber: *text
+    vendorId: *uuid
+    vendorName: { type: string }
+    branchId: *uuid
+    warehouseId: *uuid
+    purchaseOrderId: *nullableUuid
+    purchaseOrderNumber: *text
+    businessDate: *date
+    status: { $ref: '#/PurchaseDocumentStatus' }
+    reference: *text
+    notes: *text
+    lines: { type: array, items: { $ref: '#/GoodsReceiptLine' } }
+    totalValue: *nullableMoney
+    journalEntryId: *nullableUuid
+    createdAt: *ts
+    version: *version
+GoodsReceiptLineInput:
+  type: object
+  additionalProperties: false
+  required: [variantId, receivedQuantity, unitPrice]
+  description: |
+    Quantities are in the receipt unit. Accepted = received - rejected. Bonus (free) units add stock
+    without supplier liability; the line value is spread over accepted + bonus units.
+    Lot-tracked products need `lotNumber`; expiry-tracked products need `expiryDate`.
+  properties:
+    purchaseOrderLineId: *nullableUuid
+    variantId: *uuid
+    unitId: *nullableUuid
+    receivedQuantity: *posQty
+    rejectedQuantity: *posQty
+    bonusQuantity: *posQty
+    unitPrice: *price
+    discount: *posQty
+    taxGroupId: *nullableUuid
+    lotNumber: { type: [string, 'null'], minLength: 1, maxLength: 64 }
+    expiryDate: *nullableDate
+    manufactureDate: *nullableDate
+    description: { type: [string, 'null'], maxLength: 300 }
+SaveGoodsReceiptRequest:
+  type: object
+  additionalProperties: false
+  required: [vendorId, warehouseId, businessDate, lines]
+  properties:
+    vendorId: *uuid
+    warehouseId: *uuid
+    purchaseOrderId: *nullableUuid
+    businessDate: *date
+    reference: *reference
+    notes: *notes
+    lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/GoodsReceiptLineInput' } }
+    version: *version
+
+UninvoicedReceiptLine:
+  type: object
+  additionalProperties: false
+  required: [goodsReceiptId, goodsReceiptNumber, businessDate, goodsReceiptLineId, variantId, sku, description, unitCode, invoiceableQuantity, unitPrice, discount, taxGroupId, provisionalValue]
+  properties:
+    goodsReceiptId: *uuid
+    goodsReceiptNumber: { type: string }
+    businessDate: *date
+    goodsReceiptLineId: *uuid
+    variantId: *uuid
+    sku: { type: string }
+    description: { type: string }
+    unitCode: { type: string }
+    invoiceableQuantity: *qty
+    unitPrice: *price
+    discount: { type: string }
+    taxGroupId: *nullableUuid
+    provisionalValue: { type: [string, 'null'], description: 'Remaining GRNI value for the invoiceable quantity (null without inventory.cost.read).' }
+UninvoicedReceiptLineList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/UninvoicedReceiptLine' } }
+
+# --- Supplier invoices ----------------------------------------------------------------------------
+PurchaseInvoiceLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, goodsReceiptLineId, goodsReceiptNumber, variantId, sku, description, quantity, unitPrice, discount, taxGroupId, netAmount, recoverableTax, nonRecoverableTax, grossAmount, grniRelief, priceVariance]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    goodsReceiptLineId: *uuid
+    goodsReceiptNumber: { type: string }
+    variantId: *uuid
+    sku: { type: string }
+    description: { type: string }
+    quantity: *qty
+    unitPrice: *price
+    discount: { type: string }
+    taxGroupId: *nullableUuid
+    netAmount: *nullableMoney
+    recoverableTax: *nullableMoney
+    nonRecoverableTax: *nullableMoney
+    grossAmount: *nullableMoney
+    grniRelief: *nullableMoney
+    priceVariance: *nullableMoney
+PurchaseInvoice:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, vendorId, vendorName, branchId, supplierInvoiceNumber, businessDate, dueDate, status, reference, notes, currency, lines, netTotal, taxTotal, grossTotal, journalEntryId, createdAt, version]
+  properties:
+    id: *uuid
+    documentNumber: *text
+    vendorId: *uuid
+    vendorName: { type: string }
+    branchId: *uuid
+    supplierInvoiceNumber: { type: string }
+    businessDate: *date
+    dueDate: *date
+    status: { $ref: '#/PurchaseDocumentStatus' }
+    reference: *text
+    notes: *text
+    currency: { $ref: '../../shared/schemas.yaml#/CurrencyCode' }
+    lines: { type: array, items: { $ref: '#/PurchaseInvoiceLine' } }
+    netTotal: *nullableMoney
+    taxTotal: *nullableMoney
+    grossTotal: *nullableMoney
+    journalEntryId: *nullableUuid
+    createdAt: *ts
+    version: *version
+SavePurchaseInvoiceRequest:
+  type: object
+  additionalProperties: false
+  required: [vendorId, supplierInvoiceNumber, businessDate, lines]
+  properties:
+    vendorId: *uuid
+    supplierInvoiceNumber: { type: string, minLength: 1, maxLength: 60 }
+    businessDate: *date
+    dueDate: { type: [string, 'null'], format: date, description: 'Default: business date + vendor credit term days.' }
+    reference: *reference
+    notes: *notes
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 500
+      items:
+        type: object
+        additionalProperties: false
+        required: [goodsReceiptLineId, quantity, unitPrice]
+        properties:
+          goodsReceiptLineId: *uuid
+          quantity: *posQty
+          unitPrice: *price
+          discount: *posQty
+          taxGroupId: *nullableUuid
+    version: *version
+
+# --- Purchase returns -----------------------------------------------------------------------------
+PurchaseReturnLine:
+  type: object
+  additionalProperties: false
+  required: [id, lineNo, goodsReceiptLineId, variantId, sku, description, quantity, unbilledQuantity, billedQuantity, carryingValue, grniRelief, creditNet, creditTax, priceVariance]
+  properties:
+    id: *uuid
+    lineNo: { type: integer, minimum: 1 }
+    goodsReceiptLineId: *uuid
+    variantId: *uuid
+    sku: { type: string }
+    description: { type: string }
+    quantity: *qty
+    unbilledQuantity: { type: [string, 'null'] }
+    billedQuantity: { type: [string, 'null'] }
+    carryingValue: *nullableMoney
+    grniRelief: *nullableMoney
+    creditNet: *nullableMoney
+    creditTax: *nullableMoney
+    priceVariance: *nullableMoney
+PurchaseReturn:
+  type: object
+  additionalProperties: false
+  required: [id, documentNumber, vendorId, vendorName, branchId, goodsReceiptId, goodsReceiptNumber, businessDate, status, reason, notes, lines, creditTotal, journalEntryId, createdAt, version]
+  properties:
+    id: *uuid
+    documentNumber: *text
+    vendorId: *uuid
+    vendorName: { type: string }
+    branchId: *uuid
+    goodsReceiptId: *uuid
+    goodsReceiptNumber: { type: string }
+    businessDate: *date
+    status: { $ref: '#/PurchaseDocumentStatus' }
+    reason: { type: string }
+    notes: *text
+    lines: { type: array, items: { $ref: '#/PurchaseReturnLine' } }
+    creditTotal: *nullableMoney
+    journalEntryId: *nullableUuid
+    createdAt: *ts
+    version: *version
+SavePurchaseReturnRequest:
+  type: object
+  additionalProperties: false
+  required: [goodsReceiptId, businessDate, reason, lines]
+  properties:
+    goodsReceiptId: *uuid
+    businessDate: *date
+    reason: { type: string, minLength: 1, maxLength: 300 }
+    notes: *notes
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 500
+      items:
+        type: object
+        additionalProperties: false
+        required: [goodsReceiptLineId, quantity]
+        properties:
+          goodsReceiptLineId: *uuid
+          quantity: *posQty
+    version: *version

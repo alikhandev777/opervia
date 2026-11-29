@@ -1,5 +1,6 @@
 import { Controller } from '@nestjs/common';
 import type {
+  OpenItemList,
   Account,
   AccountList,
   AccountMapping,
@@ -18,6 +19,7 @@ import { CurrentAuth, type OrgAuthContext } from '../../../core/security/auth-co
 import { AccountsService } from '../application/accounts.service.ts';
 import { FiscalCalendarService } from '../application/fiscal-calendar.service.ts';
 import { JournalsService } from '../application/journals.service.ts';
+import { OpenItemsService } from '../application/open-items.service.ts';
 
 @Controller()
 export class AccountingController {
@@ -25,7 +27,21 @@ export class AccountingController {
     private readonly fiscal: FiscalCalendarService,
     private readonly accounts: AccountsService,
     private readonly journals: JournalsService,
+    private readonly openItems: OpenItemsService,
   ) {}
+
+  @ContractRoute('listOpenItems')
+  listOpenItems(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'listOpenItems'>,
+  ): Promise<OpenItemList> {
+    const { kind, partyId, status } = input.query;
+    return this.openItems.list(
+      auth,
+      { ...(kind ? { kind } : {}), ...(partyId ? { partyId } : {}), ...(status ? { status } : {}) },
+      pageRequest(input.query),
+    );
+  }
 
   // --- Fiscal calendar ---------------------------------------------------------------------
   @ContractRoute('listFiscalYears')

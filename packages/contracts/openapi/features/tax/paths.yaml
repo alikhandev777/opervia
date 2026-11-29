@@ -1,0 +1,151 @@
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+
+taxComponents:
+  get:
+    operationId: listTaxComponents
+    tags: [tax]
+    summary: Tax components with their rate versions
+    x-erp-permissions: [tax.read]
+    security: *read
+    responses:
+      '200': { description: Components by code., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponentList' } } } }
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createTaxComponent
+    tags: [tax]
+    summary: Create a tax component with its first rate
+    description: |
+      Basis, applicability and inclusive/exclusive behaviour are independent (spec §8.2). Inclusive
+      taxes are allowed only on the transaction net basis (SALE_NET / PURCHASE_NET); inclusive
+      reference-basis taxes are rejected. Rates are fractions ("0.170000" = 17%). No statutory rates
+      are provided; configure them with your accountant.
+    x-erp-permissions: [tax.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateTaxComponentRequest' } } } }
+    responses:
+      '201': { description: The component., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+taxComponent:
+  patch:
+    operationId: updateTaxComponent
+    tags: [tax]
+    summary: Rename or (de)activate a component
+    x-erp-permissions: [tax.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateTaxComponentRequest' } } } }
+    responses:
+      '200': { description: The component., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '500': *e500
+taxComponentRates:
+  post:
+    operationId: addTaxComponentRate
+    tags: [tax]
+    summary: Add a new rate version from a date (closes the current one the day before)
+    x-erp-permissions: [tax.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/AddTaxRateRequest' } } } }
+    responses:
+      '201': { description: The component with the new rate., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+taxGroups:
+  get:
+    operationId: listTaxGroups
+    tags: [tax]
+    summary: Tax groups assigned to products
+    x-erp-permissions: [tax.read]
+    security: *read
+    responses:
+      '200': { description: Groups by code., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroupList' } } } }
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createTaxGroup
+    tags: [tax]
+    summary: Create a tax group of components
+    x-erp-permissions: [tax.manage]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateTaxGroupRequest' } } } }
+    responses:
+      '201': { description: The group., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroup' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+taxGroup:
+  patch:
+    operationId: updateTaxGroup
+    tags: [tax]
+    summary: Change a tax group
+    x-erp-permissions: [tax.manage]
+    security: *write
+    parameters: [*id]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateTaxGroupRequest' } } } }
+    responses:
+      '200': { description: The group., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroup' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+taxQuote:
+  post:
+    operationId: quoteTax
+    tags: [tax]
+    summary: Authoritative tax quote for sale or purchase lines (stateless)
+    description: |
+      Sequence (spec §8.2): quantity × unit price -> line discount -> order discount allocated
+      by line value (largest remainder) -> per-component taxable base -> tax -> rounding to the
+      currency minor units. Inclusive components are extracted from the discounted amount; exclusive
+      components are added. Rates are resolved for `businessDate`. Nothing is persisted.
+    x-erp-permissions: [tax.read]
+    security: *write
+    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/TaxQuoteRequest' } } } }
+    responses:
+      '200': { description: The quote., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxQuote' } } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '415': *e415
+      '422': *e422
+      '500': *e500

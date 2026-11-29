@@ -297,6 +297,6 @@ describe('fiscal calendar and platform tables', () => {
 
   it('seeds the permission catalog', async () => {
     const { rows } = await q(`select count(*)::int as n from permissions`);
-    expect(rows[0]?.n).toBe(21);
+    expect(rows[0]?.n).toBe(45);
   });
 });

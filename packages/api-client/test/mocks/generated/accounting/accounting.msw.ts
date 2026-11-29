@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.2.0
+ * OpenAPI spec version: 0.4.0
  */
 import {
   AccountType,
@@ -35,6 +35,7 @@ import type {
   FiscalYearList,
   JournalEntry,
   JournalEntryList,
+  OpenItemList,
   ReopenFiscalPeriodRequest,
   ReverseJournalEntryRequest,
   SetAccountMappingRequest,
@@ -91,6 +92,8 @@ export const getCancelJournalEntryResponseMock = (overrideResponse: Partial<Extr
 export const getPostJournalEntryResponseMock = (overrideResponse: Partial<Extract<JournalEntry, object>> = {}): JournalEntry => ({id: faker.string.uuid(), entryNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), status: faker.helpers.arrayElement(Object.values(JournalStatus)), kind: faker.helpers.arrayElement(Object.values(JournalKind)), businessDate: faker.date.past().toISOString().slice(0, 10), description: faker.string.alpha({length: {min: 10, max: 20}}), currency: faker.helpers.fromRegExp("^[A-Z]{3}$"), branchId: faker.helpers.arrayElement([faker.string.uuid(), null]), fiscalPeriodId: faker.helpers.arrayElement([faker.string.uuid(), null]), totalDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), totalCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), isBalanced: faker.datatype.boolean(), reversalOfEntryId: faker.helpers.arrayElement([faker.string.uuid(), null]), reversedByEntryId: faker.helpers.arrayElement([faker.string.uuid(), null]), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), lineNo: faker.number.int({min: 1}), accountId: faker.string.uuid(), accountCode: faker.string.alpha({length: {min: 10, max: 20}}), accountName: faker.string.alpha({length: {min: 10, max: 20}}), debit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), branchId: faker.helpers.arrayElement([faker.string.uuid(), null])})), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', createdBy: faker.string.uuid(), postedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), postedBy: faker.helpers.arrayElement([faker.string.uuid(), null]), version: faker.number.int({min: 1}), ...overrideResponse})
 
 export const getReverseJournalEntryResponseMock = (overrideResponse: Partial<Extract<JournalEntry, object>> = {}): JournalEntry => ({id: faker.string.uuid(), entryNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), status: faker.helpers.arrayElement(Object.values(JournalStatus)), kind: faker.helpers.arrayElement(Object.values(JournalKind)), businessDate: faker.date.past().toISOString().slice(0, 10), description: faker.string.alpha({length: {min: 10, max: 20}}), currency: faker.helpers.fromRegExp("^[A-Z]{3}$"), branchId: faker.helpers.arrayElement([faker.string.uuid(), null]), fiscalPeriodId: faker.helpers.arrayElement([faker.string.uuid(), null]), totalDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), totalCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), isBalanced: faker.datatype.boolean(), reversalOfEntryId: faker.helpers.arrayElement([faker.string.uuid(), null]), reversedByEntryId: faker.helpers.arrayElement([faker.string.uuid(), null]), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), lineNo: faker.number.int({min: 1}), accountId: faker.string.uuid(), accountCode: faker.string.alpha({length: {min: 10, max: 20}}), accountName: faker.string.alpha({length: {min: 10, max: 20}}), debit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), branchId: faker.helpers.arrayElement([faker.string.uuid(), null])})), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', createdBy: faker.string.uuid(), postedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), postedBy: faker.helpers.arrayElement([faker.string.uuid(), null]), version: faker.number.int({min: 1}), ...overrideResponse})
+
+export const getListOpenItemsResponseMock = (overrideResponse: Partial<Extract<OpenItemList, object>> = {}): OpenItemList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), kind: faker.helpers.arrayElement(['AR','AP'] as const), partyId: faker.string.uuid(), partyCode: faker.string.alpha({length: {min: 10, max: 20}}), partyName: faker.string.alpha({length: {min: 10, max: 20}}), sourceType: faker.string.alpha({length: {min: 10, max: 20}}), sourceId: faker.string.uuid(), documentNumber: faker.string.alpha({length: {min: 10, max: 20}}), reference: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), documentDate: faker.date.past().toISOString().slice(0, 10), dueDate: faker.date.past().toISOString().slice(0, 10), originalAmount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), settledAmount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), outstandingAmount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), status: faker.helpers.arrayElement(['OPEN','CLOSED'] as const)})), page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
 
 
 export const getListFiscalYearsMockHandler = (overrideResponse?: FiscalYearList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<FiscalYearList> | FiscalYearList), options?: RequestHandlerOptions) => {
@@ -296,6 +299,18 @@ export const getReverseJournalEntryMockHandler = (overrideResponse?: JournalEntr
       })
   }, options)
 }
+
+export const getListOpenItemsMockHandler = (overrideResponse?: OpenItemList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<OpenItemList> | OpenItemList), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/open-items', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListOpenItemsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getAccountingMock = () => [
   getListFiscalYearsMockHandler(),
   getCreateFiscalYearMockHandler(),
@@ -313,5 +328,6 @@ export const getAccountingMock = () => [
   getUpdateJournalEntryMockHandler(),
   getCancelJournalEntryMockHandler(),
   getPostJournalEntryMockHandler(),
-  getReverseJournalEntryMockHandler()
+  getReverseJournalEntryMockHandler(),
+  getListOpenItemsMockHandler()
 ]

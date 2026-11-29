@@ -658,3 +658,32 @@ journalEntryReverse:
         $ref: '../../shared/responses.yaml#/UnprocessableEntity'
       '500':
         $ref: '../../shared/responses.yaml#/InternalError'
+openItems:
+  get:
+    operationId: listOpenItems
+    tags: [accounting]
+    summary: Receivable and payable open items (subledger), by due date
+    x-erp-permissions: [accounting.open_item.read]
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - { name: kind, in: query, required: false, schema: { type: string, enum: [AR, AP] } }
+      - { name: partyId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+      - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, CLOSED] } }
+    responses:
+      '200':
+        description: Open items.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/OpenItemList'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

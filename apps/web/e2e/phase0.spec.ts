@@ -13,7 +13,7 @@ test.describe('Phase 0 vertical slice (real API + PostgreSQL)', () => {
     const migrations = page
       .locator('dt', { hasText: 'Applied migrations' })
       .locator('xpath=following-sibling::dd[1]');
-    await expect(migrations).toHaveText('4');
+    await expect(migrations).toHaveText('8');
   });
 
   test('contract probe: CSRF cookie flow and exact server-side decimals', async ({

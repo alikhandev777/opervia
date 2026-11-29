@@ -1,12 +1,35 @@
 # Implementation status
 
-**Current phase:** Phase 1 — Identity and accounting kernel. The §18 exit criteria passed locally on 2026-11-29. The next milestone is Phase 2, catalog and parties.
+**Current phase:** Phase 2 — Catalog and parties (code complete, **not yet verified**). Phase 1 passed its §18 exit criteria locally on 2026-11-29.
+
+## Phase 2 implementation (2026-11-29, unverified)
+
+> At the owner's request this phase was written without running `pnpm install`, typecheck, lint,
+> unit, integration or E2E tests. Contract generation and the router route-tree generation ran, and
+> nothing else did. Run the full gate before relying on it.
+
+- **Database:** migration `0004_phase2_catalog_tax_parties` holds the generated tables. Migration `0005_phase2_integrity` adds gist exclusion constraints for price, price-list and tax-rate periods, plus the 9 new permissions granted to the system owner role.
+- **Contract:** catalog, tax and parties features add 31 paths, bringing the total to 97 operations. Contract version 0.3.0.
+- **API modules:**
+  - `catalog`: categories, brands and units; products with default variant and auto SKU; variants; barcode and SKU lookup; unit conversions; effective-dated prices; price lists; product images.
+  - `tax`: components, rate versions, groups and `POST /tax/quote`.
+  - `parties`: credit terms, and customers and vendors on a shared party record.
+- **Provisioning:** new organizations get default units, a category, credit terms and a walk-in customer.
+- **Web:**
+  - Products list and product editor (details, variants, barcodes, price history, unit conversions, image upload).
+  - Catalog setup (categories, brands, units) and price lists.
+  - Taxes (components, rates, groups, calculation tester).
+  - Customers, vendors and credit terms.
+  - Navigation entries for each.
+- **Domain:** `packages/domain/src/tax.ts` with spec §8.2 fixture tests in `tax.test.ts` (not run).
+- **Missing coverage:** no Phase 2 integration or E2E tests were written. There is also no product import, inventory, or sales and purchasing use of taxes; those come in later phases.
 
 ## Phase 1 implementation
 
 - Identity and organization management use revocable cookie sessions, session-bound CSRF, scoped permission codes, an audit trail, and organization-qualified references. The web app supports sign-in, organization and branch selection, users, roles and locations.
 - Accounting includes fiscal periods, account mappings, manual and opening journals, posting, compensating reversals and a trial balance from posted lines. Posting writes the journal number, audit and outbox event in the same transaction.
 - This continuation adds in-place provisioning of an existing Phase 0 organization, concurrent seed coverage, branch checks on journal reads and commands, scoped client caching, and an authenticated browser workflow covering posting and reversal. The development contract-probe route again renders the Phase 0 form.
+- Component tests now cover the sign-in page (credential errors, required fields, success) and the journal editor (postable-account filtering, exact-decimal totals preview, balance indicator, draft payload). The generated MSW test handlers are exported for every feature.
 - Migrations in the repository are `0000_init_organizations`, `0001_phase1_identity_organization_accounting`, `0002_accounting_integrity` and `0003_uuidv7_server_defaults`. The provisioning change runs through the existing development seed. It requires no additional migration.
 
 ### Local verification on 2026-11-29
@@ -16,7 +39,7 @@
 | `pnpm contracts:check`                    | 50 operations generated, 163 artifacts matched the canonical contract                                                                                                                    |
 | `pnpm typecheck` and `pnpm build`         | 13 typecheck/build dependencies and 8 build tasks passed                                                                                                                                 |
 | `pnpm lint` and `pnpm format:check`       | ESLint, the architecture check across 9 workspaces, and Prettier passed                                                                                                                  |
-| `pnpm test`                               | 119 unit and component tests passed                                                                                                                                                      |
+| `pnpm test`                               | 123 unit and component tests passed                                                                                                                                                      |
 | `pnpm test:integration`                   | 94 tests passed on real PostgreSQL (75 API and 19 database), including tenant and branch isolation, concurrent provisioning, period close versus posting, idempotent replay and reversal |
 | `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e` | 5 browser tests passed on the migrated and seeded E2E database, including sign-in, branch switching, manual journal posting, reversal, trial balance and sign-out                        |
 
