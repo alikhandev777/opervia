@@ -1,0 +1,552 @@
+# Generated from a compact operation table during Phase 5 authoring; edit freely (plain OpenAPI).
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  fromDate:
+    &fromDate {
+      name: fromDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  toDate:
+    &toDate {
+      name: toDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  reqFromDate:
+    &reqFromDate {
+      name: fromDate,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  reqToDate:
+    &reqToDate {
+      name: toDate,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  partyId:
+    &partyId {
+      name: partyId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  financialAccountId:
+    &financialAccountId {
+      name: financialAccountId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  direction:
+    &direction {
+      name: direction,
+      in: query,
+      required: false,
+      schema: { $ref: './schemas.yaml#/PaymentDirection' },
+    }
+  lineStatus:
+    &lineStatus {
+      name: status,
+      in: query,
+      required: false,
+      schema: { type: string, enum: [UNMATCHED, MATCHED, ALL], default: ALL },
+    }
+  statementDate:
+    &statementDate {
+      name: statementDate,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  statementBalance:
+    &statementBalance {
+      name: statementBalance,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Money' },
+    }
+
+financialAccounts:
+  get:
+    operationId: listFinancialAccounts
+    tags: [treasury]
+    summary: 'Financial accounts with their current GL balance'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/FinancialAccountList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createFinancialAccount
+    tags: [treasury]
+    summary: 'Create a cash, bank, wallet or clearing account linked to one GL posting account'
+    x-erp-permissions: [treasury.manage]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json: { schema: { $ref: './schemas.yaml#/CreateFinancialAccountRequest' } },
+          },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/FinancialAccount' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+financialAccount:
+  get:
+    operationId: getFinancialAccount
+    tags: [treasury]
+    summary: 'Financial account'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/FinancialAccount' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  patch:
+    operationId: updateFinancialAccount
+    tags: [treasury]
+    summary: 'Rename, deactivate or change the overdraft policy of a financial account'
+    x-erp-permissions: [treasury.manage]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json: { schema: { $ref: './schemas.yaml#/UpdateFinancialAccountRequest' } },
+          },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/FinancialAccount' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+financialAccountStatement:
+  get:
+    operationId: getFinancialAccountStatement
+    tags: [treasury]
+    summary: 'Account statement from posted GL lines with running balance and cleared status'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*id, *reqFromDate, *reqToDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/AccountStatement' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+payments:
+  get:
+    operationId: listPayments
+    tags: [treasury]
+    summary: 'Customer receipts/refunds and vendor payments/refunds, newest first'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*page, *pageSize, *direction, *partyId, *financialAccountId, *fromDate, *toDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PaymentList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createPayment
+    tags: [treasury]
+    summary: 'Post a receipt, payment or refund with open-item allocations'
+    description: 'Receipts credit AR, vendor payments debit AP, through the chosen financial account. Allocations settle the party open items; an unallocated receipt or payment remains as an advance (credit) open item. Refunds must be fully allocated to credit items. Idempotent per Idempotency-Key.'
+    x-erp-permissions: [treasury.payment]
+    security: *write
+    parameters: [*idem]
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CreatePaymentRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Payment' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+payment:
+  get:
+    operationId: getPayment
+    tags: [treasury]
+    summary: 'Payment with allocations'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Payment' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+creditAllocations:
+  post:
+    operationId: createCreditAllocation
+    tags: [treasury]
+    summary: 'Apply a party credit item against an outstanding item (no GL movement)'
+    x-erp-permissions: [treasury.payment]
+    security: *write
+    parameters: [*idem]
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json: { schema: { $ref: './schemas.yaml#/CreateCreditAllocationRequest' } },
+          },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CreditAllocation' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+fundTransfers:
+  get:
+    operationId: listFundTransfers
+    tags: [treasury]
+    summary: 'Fund transfers, deposits and merchant settlements, newest first'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*page, *pageSize, *financialAccountId, *fromDate, *toDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/FundTransferList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createFundTransfer
+    tags: [treasury]
+    summary: 'Move funds between financial accounts or settle card/wallet clearing to bank'
+    description: 'Dr destination (amount minus fee), Dr BANK_CHARGES fee, Cr source amount. Never revenue. Idempotent per Idempotency-Key.'
+    x-erp-permissions: [treasury.transfer]
+    security: *write
+    parameters: [*idem]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateFundTransferRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/FundTransfer' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+statementLines:
+  get:
+    operationId: listBankStatementLines
+    tags: [treasury]
+    summary: 'Imported bank statement lines of an account'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*id, *lineStatus, *page, *pageSize]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/BankStatementLineList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: importBankStatementLines
+    tags: [treasury]
+    summary: 'Import bank statement lines (deduplicated by fingerprint)'
+    x-erp-permissions: [treasury.reconcile]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/ImportBankStatementRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/ImportBankStatementResult' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+statementLineMatch:
+  post:
+    operationId: matchBankStatementLine
+    tags: [treasury]
+    summary: 'Match a statement line to one posted GL line of the same account and amount'
+    x-erp-permissions: [treasury.reconcile]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json: { schema: { $ref: './schemas.yaml#/MatchBankStatementLineRequest' } },
+          },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BankStatementLine' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+statementLineUnmatch:
+  post:
+    operationId: unmatchBankStatementLine
+    tags: [treasury]
+    summary: 'Remove the match of an unreconciled statement line'
+    x-erp-permissions: [treasury.reconcile]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json:
+              { schema: { $ref: './schemas.yaml#/UnmatchBankStatementLineRequest' } },
+          },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BankStatementLine' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+statementLineAdjust:
+  post:
+    operationId: adjustBankStatementLine
+    tags: [treasury]
+    summary: 'Post a bank fee/interest journal for an unmatched statement line and match it'
+    x-erp-permissions: [treasury.reconcile, journal.post]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json:
+              { schema: { $ref: './schemas.yaml#/AdjustBankStatementLineRequest' } },
+          },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BankStatementLine' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+reconciliationPreview:
+  get:
+    operationId: previewBankReconciliation
+    tags: [treasury]
+    summary: 'GL balance, uncleared items and difference for a statement date and balance'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*id, *statementDate, *statementBalance]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/BankReconciliationPreview' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+bankReconciliations:
+  get:
+    operationId: listBankReconciliations
+    tags: [treasury]
+    summary: 'Closed bank reconciliations, newest first'
+    x-erp-permissions: [treasury.read]
+    security: *read
+    parameters: [*page, *pageSize, *financialAccountId]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/BankReconciliationList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: closeBankReconciliation
+    tags: [treasury]
+    summary: 'Close a reconciliation when all statement lines are matched and the difference is zero'
+    x-erp-permissions: [treasury.reconcile]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json:
+              { schema: { $ref: './schemas.yaml#/CloseBankReconciliationRequest' } },
+          },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BankReconciliation' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500

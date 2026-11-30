@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { BusinessDate } from './businessDate.ts';
 import type { SaleLineInput } from './saleLineInput.ts';
@@ -23,11 +23,18 @@ import type { Uuid } from './uuid.ts';
  */
 export interface CreateSalesInvoiceRequest {
   warehouseId: Uuid;
+  /** Must equal Idempotency-Key. */
+  clientCommandId: string;
   businessDate: BusinessDate;
   /** @nullable */
   customerId?: string | null;
   /** @nullable */
   salespersonUserId?: string | null;
+  /**
+     * Link this sale as the replacement side of an exchange (same customer and branch).
+     * @nullable
+     */
+  exchangeReturnId?: string | null;
   /**
      * Non-negative decimal.
      * @pattern ^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
@@ -38,6 +45,12 @@ export interface CreateSalesInvoiceRequest {
      * @nullable
      */
   notes?: string | null;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     * @nullable
+     */
+  overrideReason?: string | null;
   /**
      * @minItems 1
      * @maxItems 300

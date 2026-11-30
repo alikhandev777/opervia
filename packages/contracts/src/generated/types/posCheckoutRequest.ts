@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { SaleLineInput } from './saleLineInput.ts';
 import type { TenderInput } from './tenderInput.ts';
@@ -29,6 +29,11 @@ export interface PosCheckoutRequest {
   /** @nullable */
   salespersonUserId?: string | null;
   /**
+     * Link this sale as the replacement side of an exchange (same customer and branch).
+     * @nullable
+     */
+  exchangeReturnId?: string | null;
+  /**
      * Non-negative decimal.
      * @pattern ^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
      */
@@ -38,6 +43,16 @@ export interface PosCheckoutRequest {
      * @nullable
      */
   notes?: string | null;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     * @nullable
+     */
+  overrideReason?: string | null;
+  /** Permanent client command identity; must equal Idempotency-Key. */
+  clientCommandId: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  quoteVersion: string;
   /** @nullable */
   heldCartId?: string | null;
   /**

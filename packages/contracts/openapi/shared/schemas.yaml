@@ -131,3 +131,30 @@ JsonObject:
   type: object
   additionalProperties: true
   description: Free-form JSON object (redacted audit snapshot).
+ImportResult:
+  type: object
+  additionalProperties: false
+  description: Row-by-row outcome. Rows whose key already exists are skipped, so re-running an import never duplicates.
+  required: [dryRun, created, skipped, failed, rows]
+  properties:
+    dryRun: { type: boolean }
+    created: { type: integer, minimum: 0 }
+    skipped: { type: integer, minimum: 0 }
+    failed: { type: integer, minimum: 0 }
+    documentId:
+      {
+        type: [string, 'null'],
+        format: uuid,
+        description: 'Draft document created by the import (opening stock adjustment).',
+      }
+    rows:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [row, status, message, id]
+        properties:
+          row: { type: integer, minimum: 1 }
+          status: { type: string, enum: [VALID, CREATED, EXISTS, INVALID] }
+          message: { type: [string, 'null'] }
+          id: { type: [string, 'null'], format: uuid }

@@ -16,7 +16,11 @@ type Status = 'ACTIVE' | 'INACTIVE';
 @Injectable()
 export class PartiesRepository {
   listCreditTerms(db: Db, orgId: string) {
-    return db.select().from(creditTerms).where(eq(creditTerms.orgId, orgId)).orderBy(asc(creditTerms.netDays), asc(creditTerms.code));
+    return db
+      .select()
+      .from(creditTerms)
+      .where(eq(creditTerms.orgId, orgId))
+      .orderBy(asc(creditTerms.netDays), asc(creditTerms.code));
   }
 
   async insertCreditTerm(tx: TransactionContext, values: typeof creditTerms.$inferInsert) {
@@ -25,7 +29,10 @@ export class PartiesRepository {
   }
 
   async getParty(db: Db, orgId: string, id: string, lock = false) {
-    const q = db.select().from(parties).where(and(eq(parties.orgId, orgId), eq(parties.id, id)));
+    const q = db
+      .select()
+      .from(parties)
+      .where(and(eq(parties.orgId, orgId), eq(parties.id, id)));
     const [row] = await (lock ? q.for('update') : q);
     return row ?? null;
   }
@@ -35,7 +42,13 @@ export class PartiesRepository {
     return row!;
   }
 
-  async updateParty(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof parties.$inferInsert>) {
+  async updateParty(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof parties.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(parties)
       .set({ ...patch, updatedAt: new Date(), version: sql`${parties.version} + 1` })
@@ -45,13 +58,22 @@ export class PartiesRepository {
   }
 
   // --- Customers -------------------------------------------------------------------------------
-  async listCustomers(db: Db, orgId: string, filters: { status?: Status; q?: string }, page: PageRequest) {
+  async listCustomers(
+    db: Db,
+    orgId: string,
+    filters: { status?: Status; q?: string },
+    page: PageRequest,
+  ) {
     const where = and(
       eq(parties.orgId, orgId),
       eq(parties.isCustomer, true),
       filters.status ? eq(parties.status, filters.status) : undefined,
       filters.q
-        ? or(ilike(parties.name, likePattern(filters.q, 'contains')), ilike(parties.code, likePattern(filters.q, 'prefix')), ilike(parties.phone, likePattern(filters.q, 'contains')))
+        ? or(
+            ilike(parties.name, likePattern(filters.q, 'contains')),
+            ilike(parties.code, likePattern(filters.q, 'prefix')),
+            ilike(parties.phone, likePattern(filters.q, 'contains')),
+          )
         : undefined,
     );
     const rows = await db
@@ -75,22 +97,37 @@ export class PartiesRepository {
     return row ?? null;
   }
 
-  async upsertCustomerProfile(tx: TransactionContext, values: typeof customerProfiles.$inferInsert) {
+  async upsertCustomerProfile(
+    tx: TransactionContext,
+    values: typeof customerProfiles.$inferInsert,
+  ) {
     const { orgId: _o, partyId: _p, ...set } = values;
     await tx
       .insert(customerProfiles)
       .values(values)
-      .onConflictDoUpdate({ target: customerProfiles.partyId, set: { ...set, updatedAt: new Date() } });
+      .onConflictDoUpdate({
+        target: customerProfiles.partyId,
+        set: { ...set, updatedAt: new Date() },
+      });
   }
 
   // --- Vendors ---------------------------------------------------------------------------------
-  async listVendors(db: Db, orgId: string, filters: { status?: Status; q?: string }, page: PageRequest) {
+  async listVendors(
+    db: Db,
+    orgId: string,
+    filters: { status?: Status; q?: string },
+    page: PageRequest,
+  ) {
     const where = and(
       eq(parties.orgId, orgId),
       eq(parties.isVendor, true),
       filters.status ? eq(parties.status, filters.status) : undefined,
       filters.q
-        ? or(ilike(parties.name, likePattern(filters.q, 'contains')), ilike(parties.code, likePattern(filters.q, 'prefix')), ilike(parties.phone, likePattern(filters.q, 'contains')))
+        ? or(
+            ilike(parties.name, likePattern(filters.q, 'contains')),
+            ilike(parties.code, likePattern(filters.q, 'prefix')),
+            ilike(parties.phone, likePattern(filters.q, 'contains')),
+          )
         : undefined,
     );
     const rows = await db
@@ -119,7 +156,10 @@ export class PartiesRepository {
     await tx
       .insert(vendorProfiles)
       .values(values)
-      .onConflictDoUpdate({ target: vendorProfiles.partyId, set: { ...set, updatedAt: new Date() } });
+      .onConflictDoUpdate({
+        target: vendorProfiles.partyId,
+        set: { ...set, updatedAt: new Date() },
+      });
   }
 
   // --- Sales integration -------------------------------------------------------------------------
@@ -132,15 +172,43 @@ export class PartiesRepository {
         name: parties.name,
         status: parties.status,
         isWalkIn: parties.isWalkIn,
+        legalName: parties.legalName,
+        taxRegistrationNo: parties.taxRegistrationNo,
+        address: sql<
+          string | null
+        >`nullif(concat_ws(', ', "parties"."address_line1", "parties"."address_line2", "parties"."city", "parties"."country"), '')`,
         creditLimit: customerProfiles.creditLimit,
         priceListId: customerProfiles.priceListId,
         netDays: creditTerms.netDays,
       })
       .from(parties)
       .innerJoin(customerProfiles, eq(customerProfiles.partyId, parties.id))
-      .leftJoin(creditTerms, and(eq(creditTerms.orgId, customerProfiles.orgId), eq(creditTerms.id, customerProfiles.creditTermId)))
+      .leftJoin(
+        creditTerms,
+        and(
+          eq(creditTerms.orgId, customerProfiles.orgId),
+          eq(creditTerms.id, customerProfiles.creditTermId),
+        ),
+      )
       .where(and(eq(parties.orgId, orgId), eq(parties.id, partyId), eq(parties.isCustomer, true)));
     const [row] = await (lock ? q.for('update', { of: customerProfiles }) : q);
+    return row ?? null;
+  }
+
+  /** Role and status of a party for ledger operations (payments, opening balances). */
+  async ledgerParty(tx: TransactionContext, orgId: string, partyId: string) {
+    const [row] = await tx
+      .select({
+        id: parties.id,
+        code: parties.code,
+        name: parties.name,
+        status: parties.status,
+        isCustomer: parties.isCustomer,
+        isVendor: parties.isVendor,
+        isWalkIn: parties.isWalkIn,
+      })
+      .from(parties)
+      .where(and(eq(parties.orgId, orgId), eq(parties.id, partyId)));
     return row ?? null;
   }
 
@@ -148,7 +216,9 @@ export class PartiesRepository {
     const [row] = await db
       .select({ id: parties.id })
       .from(parties)
-      .where(and(eq(parties.orgId, orgId), eq(parties.isWalkIn, true), eq(parties.status, 'ACTIVE')))
+      .where(
+        and(eq(parties.orgId, orgId), eq(parties.isWalkIn, true), eq(parties.status, 'ACTIVE')),
+      )
       .orderBy(asc(parties.code))
       .limit(1);
     return row?.id ?? null;

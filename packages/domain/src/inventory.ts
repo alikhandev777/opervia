@@ -5,7 +5,10 @@
 import { ExactDecimal, type RoundingMode } from './decimal.ts';
 
 type D = InstanceType<typeof ExactDecimal>;
-const ROUND = { HALF_UP: ExactDecimal.ROUND_HALF_UP, HALF_EVEN: ExactDecimal.ROUND_HALF_EVEN } as const;
+const ROUND = {
+  HALF_UP: ExactDecimal.ROUND_HALF_UP,
+  HALF_EVEN: ExactDecimal.ROUND_HALF_EVEN,
+} as const;
 
 export interface Valuation {
   quantity: D;
@@ -24,7 +27,8 @@ export class InventoryError extends Error {
 
 /** Receipt: newValue = oldValue + capitalisable cost, newQty = oldQty + qty. */
 export function applyReceipt(current: Valuation, quantity: D, value: D): Valuation {
-  if (quantity.lte(0)) throw new InventoryError('INVALID_QUANTITY', 'Receipt quantity must be positive.');
+  if (quantity.lte(0))
+    throw new InventoryError('INVALID_QUANTITY', 'Receipt quantity must be positive.');
   if (value.lt(0)) throw new InventoryError('NEGATIVE_VALUE', 'Receipt value cannot be negative.');
   return { quantity: current.quantity.plus(quantity), value: current.value.plus(value) };
 }
@@ -33,18 +37,29 @@ export function applyReceipt(current: Valuation, quantity: D, value: D): Valuati
  * Issue at the pre-issue weighted average, rounded to currency precision. When the issue empties
  * the balance the remaining value goes with it, so zero quantity never keeps value (spec §9.1).
  */
-export function issueCost(current: Valuation, quantity: D, minorUnits: number, rounding: RoundingMode = 'HALF_UP'): D {
-  if (quantity.lte(0)) throw new InventoryError('INVALID_QUANTITY', 'Issue quantity must be positive.');
+export function issueCost(
+  current: Valuation,
+  quantity: D,
+  minorUnits: number,
+  rounding: RoundingMode = 'HALF_UP',
+): D {
+  if (quantity.lte(0))
+    throw new InventoryError('INVALID_QUANTITY', 'Issue quantity must be positive.');
   if (quantity.gt(current.quantity)) {
     throw new InventoryError('INSUFFICIENT_STOCK', `Only ${current.quantity.toFixed()} available.`);
   }
   if (quantity.eq(current.quantity)) return current.value;
-  const cost = current.value.times(quantity).dividedBy(current.quantity).toDecimalPlaces(minorUnits, ROUND[rounding]);
+  const cost = current.value
+    .times(quantity)
+    .dividedBy(current.quantity)
+    .toDecimalPlaces(minorUnits, ROUND[rounding]);
   return ExactDecimal.min(cost, current.value);
 }
 
 export function averageCost(v: Valuation): D {
-  return v.quantity.gt(0) ? v.value.dividedBy(v.quantity).toDecimalPlaces(6, ExactDecimal.ROUND_HALF_UP) : new ExactDecimal(0);
+  return v.quantity.gt(0)
+    ? v.value.dividedBy(v.quantity).toDecimalPlaces(6, ExactDecimal.ROUND_HALF_UP)
+    : new ExactDecimal(0);
 }
 
 export interface LotStock {
@@ -64,11 +79,19 @@ export interface LotAllocation {
  * FEFO by expiry, then receipt date, then stable id; non-expiring lots FIFO by receipt date
  * (spec §9.1). Expired or non-ACTIVE lots are skipped when `sellableOn` is given.
  */
-export function allocateFefo(stock: readonly LotStock[], quantity: D, sellableOn?: string): LotAllocation[] {
+export function allocateFefo(
+  stock: readonly LotStock[],
+  quantity: D,
+  sellableOn?: string,
+): LotAllocation[] {
   if (quantity.lte(0)) throw new InventoryError('INVALID_QUANTITY', 'Quantity must be positive.');
   const eligible = stock
     .filter((s) => s.quantity.gt(0))
-    .filter((s) => !sellableOn || ((s.status ?? 'ACTIVE') === 'ACTIVE' && (!s.expiryDate || s.expiryDate >= sellableOn)))
+    .filter(
+      (s) =>
+        !sellableOn ||
+        ((s.status ?? 'ACTIVE') === 'ACTIVE' && (!s.expiryDate || s.expiryDate >= sellableOn)),
+    )
     .sort((a, b) => {
       const ea = a.expiryDate ?? '9999-12-31';
       const eb = b.expiryDate ?? '9999-12-31';
@@ -117,7 +140,12 @@ export function proportionalRelief(
   rounding: RoundingMode = 'HALF_UP',
 ): D {
   const after = alreadyRelievedQuantity.plus(quantity);
-  if (after.gt(lineQuantity)) throw new InventoryError('INVALID_QUANTITY', 'Quantity exceeds the receipt line.');
+  if (after.gt(lineQuantity))
+    throw new InventoryError('INVALID_QUANTITY', 'Quantity exceeds the receipt line.');
   if (after.eq(lineQuantity)) return lineValue.minus(alreadyRelievedValue);
-  return lineValue.times(after).dividedBy(lineQuantity).toDecimalPlaces(minorUnits, ROUND[rounding]).minus(alreadyRelievedValue);
+  return lineValue
+    .times(after)
+    .dividedBy(lineQuantity)
+    .toDecimalPlaces(minorUnits, ROUND[rounding])
+    .minus(alreadyRelievedValue);
 }

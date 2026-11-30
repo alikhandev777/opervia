@@ -43,9 +43,14 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const vendors = useListVendors({ status: 'ACTIVE', pageSize: 50, ...(vendorSearch.trim() ? { q: vendorSearch.trim() } : {}) });
+  const vendors = useListVendors({
+    status: 'ACTIVE',
+    pageSize: 50,
+    ...(vendorSearch.trim() ? { q: vendorSearch.trim() } : {}),
+  });
   const warehouses = useListWarehouses({ status: 'ACTIVE', pageSize: 100 });
-  const change = (key: string, patch: Partial<Line>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const change = (key: string, patch: Partial<Line>) =>
+    setLines(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   const submit = async () => {
     setPending(true);
@@ -86,11 +91,18 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Find vendor">
-          {(c) => <Input {...c} value={vendorSearch} onChange={(e) => setVendorSearch(e.target.value)} />}
+          {(c) => (
+            <Input {...c} value={vendorSearch} onChange={(e) => setVendorSearch(e.target.value)} />
+          )}
         </FormField>
         <FormField label="Vendor">
           {(c) => (
-            <NativeSelect {...c} required value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+            <NativeSelect
+              {...c}
+              required
+              value={vendorId}
+              onChange={(e) => setVendorId(e.target.value)}
+            >
               <option value="">Select vendor</option>
               {vendors.data?.items.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -102,7 +114,12 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
         </FormField>
         <FormField label="Warehouse">
           {(c) => (
-            <NativeSelect {...c} required value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+            <NativeSelect
+              {...c}
+              required
+              value={warehouseId}
+              onChange={(e) => setWarehouseId(e.target.value)}
+            >
               <option value="">Select warehouse</option>
               {warehouses.data?.items.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -113,7 +130,15 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
           )}
         </FormField>
         <FormField label="Receipt date">
-          {(c) => <Input {...c} type="date" required value={businessDate} onChange={(e) => setBusinessDate(e.target.value)} />}
+          {(c) => (
+            <Input
+              {...c}
+              type="date"
+              required
+              value={businessDate}
+              onChange={(e) => setBusinessDate(e.target.value)}
+            />
+          )}
         </FormField>
         <FormField label="Delivery note / reference" className="sm:col-span-2">
           {(c) => <Input {...c} value={reference} onChange={(e) => setReference(e.target.value)} />}
@@ -122,7 +147,10 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
       {lines.map((l, i) => (
         <fieldset key={l.key} className="flex flex-col gap-2 rounded-md border p-3">
           <legend className="px-1 text-sm font-medium">Line {i + 1}</legend>
-          <StockVariantPicker value={l.variantId} onChange={(variantId) => change(l.key, { variantId })} />
+          <StockVariantPicker
+            value={l.variantId}
+            onChange={(variantId) => change(l.key, { variantId })}
+          />
           <div className="grid gap-2 sm:grid-cols-4">
             {(
               [
@@ -134,24 +162,56 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
               ] as const
             ).map(([k, label]) => (
               <FormField key={k} label={label}>
-                {(c) => <Input {...c} inputMode="decimal" required={k === 'receivedQuantity' || k === 'unitPrice'} value={l[k]} onChange={(e) => change(l.key, { [k]: e.target.value })} />}
+                {(c) => (
+                  <Input
+                    {...c}
+                    inputMode="decimal"
+                    required={k === 'receivedQuantity' || k === 'unitPrice'}
+                    value={l[k]}
+                    onChange={(e) => change(l.key, { [k]: e.target.value })}
+                  />
+                )}
               </FormField>
             ))}
             <FormField label="Lot number">
-              {(c) => <Input {...c} value={l.lotNumber} onChange={(e) => change(l.key, { lotNumber: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={l.lotNumber}
+                  onChange={(e) => change(l.key, { lotNumber: e.target.value })}
+                />
+              )}
             </FormField>
             <FormField label="Expiry date">
-              {(c) => <Input {...c} type="date" value={l.expiryDate} onChange={(e) => change(l.key, { expiryDate: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  type="date"
+                  value={l.expiryDate}
+                  onChange={(e) => change(l.key, { expiryDate: e.target.value })}
+                />
+              )}
             </FormField>
           </div>
           {lines.length > 1 ? (
-            <Button type="button" size="sm" variant="ghost" className="self-end" onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="self-end"
+              onClick={() => setLines(lines.filter((x) => x.key !== l.key))}
+            >
               <Trash2 aria-hidden="true" /> Remove line
             </Button>
           ) : null}
         </fieldset>
       ))}
-      <Button type="button" variant="outline" className="self-start" onClick={() => setLines([...lines, blank()])}>
+      <Button
+        type="button"
+        variant="outline"
+        className="self-start"
+        onClick={() => setLines([...lines, blank()])}
+      >
         <Plus aria-hidden="true" /> Add line
       </Button>
       {error ? (
@@ -159,7 +219,13 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
           {error}
         </p>
       ) : null}
-      <Button disabled={pending || !vendorId || !warehouseId || lines.some((l) => !l.variantId || !l.unitPrice)}>Save draft receipt</Button>
+      <Button
+        disabled={
+          pending || !vendorId || !warehouseId || lines.some((l) => !l.variantId || !l.unitPrice)
+        }
+      >
+        Save draft receipt
+      </Button>
     </form>
   );
 }

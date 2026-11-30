@@ -1,0 +1,320 @@
+# Generated from a compact operation table during Phase 5 authoring; edit freely (plain OpenAPI).
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  employeeId:
+    &employeeId {
+      name: employeeId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  q:
+    &q {
+      name: q,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 100 },
+    }
+  status:
+    &status {
+      name: status,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 20 },
+    }
+  fromDate:
+    &fromDate {
+      name: fromDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  toDate:
+    &toDate {
+      name: toDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  runEmployeeId:
+    &runEmployeeId {
+      name: employeeId,
+      in: path,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+
+payrollRuns:
+  get:
+    operationId: listPayrollRuns
+    tags: [payroll]
+    summary: 'Payroll runs, newest first'
+    x-erp-permissions: [payroll.read]
+    security: *read
+    parameters: [*page, *pageSize, *status]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRunList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createPayrollRun
+    tags: [payroll]
+    summary: 'Calculate a draft payroll run'
+    x-erp-permissions: [payroll.prepare]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreatePayrollRunRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRun' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+payrollRun:
+  get:
+    operationId: getPayrollRun
+    tags: [payroll]
+    summary: 'Payroll run with employee lines'
+    x-erp-permissions: [payroll.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRun' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+payrollRunAdjustments:
+  post:
+    operationId: addPayrollAdjustment
+    tags: [payroll]
+    summary: 'Add a bonus, overtime, allowance or deduction to a draft run'
+    x-erp-permissions: [payroll.prepare]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/PayrollAdjustmentRequest' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRun' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+payrollRunApprove:
+  post:
+    operationId: approvePayrollRun
+    tags: [payroll]
+    summary: 'Approve and post a draft run'
+    description: 'Dr salary expense (earnings), Dr commission payable (settled commission, never re-expensed), Dr salary expense (employer contributions) / Cr salary payable (net), Cr deductions payable, Cr employee advances. Commission events and advance installments are consumed once.'
+    x-erp-permissions: [payroll.approve]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRunCommand' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRun' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+payrollRunCancel:
+  post:
+    operationId: cancelPayrollRun
+    tags: [payroll]
+    summary: 'Cancel a draft run (frees the period for a new regular run)'
+    x-erp-permissions: [payroll.prepare]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRunCommand' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollRun' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+payrollRunPayments:
+  post:
+    operationId: payPayrollRun
+    tags: [payroll]
+    summary: 'Pay approved net salaries in full or in part'
+    x-erp-permissions: [payroll.pay]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PayPayrollRunRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PayrollPayment' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+payslip:
+  get:
+    operationId: getPayslip
+    tags: [payroll]
+    summary: 'Payslip of one employee in a run'
+    x-erp-permissions: [payroll.read]
+    security: *read
+    parameters: [*id, *runEmployeeId]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Payslip' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+bankSheet:
+  get:
+    operationId: getPayrollBankSheet
+    tags: [payroll]
+    summary: 'Bank payout sheet of unpaid net pay (audited export)'
+    x-erp-permissions: [payroll.export, hr.bank.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BankSheet' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+employeeAdvances:
+  get:
+    operationId: listEmployeeAdvances
+    tags: [payroll]
+    summary: 'Employee advances and recovery'
+    x-erp-permissions: [payroll.read]
+    security: *read
+    parameters: [*page, *pageSize, *employeeId]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/EmployeeAdvanceList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createEmployeeAdvance
+    tags: [payroll]
+    summary: 'Pay an employee advance recovered through payroll installments'
+    x-erp-permissions: [payroll.prepare, treasury.payment]
+    security: *write
+    parameters: [*idem]
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json: { schema: { $ref: './schemas.yaml#/CreateEmployeeAdvanceRequest' } },
+          },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/EmployeeAdvance' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500

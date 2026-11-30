@@ -20,6 +20,7 @@ import { AccountsService } from '../application/accounts.service.ts';
 import { FiscalCalendarService } from '../application/fiscal-calendar.service.ts';
 import { JournalsService } from '../application/journals.service.ts';
 import { OpenItemsService } from '../application/open-items.service.ts';
+import { PeriodEndService } from '../application/period-end.service.ts';
 
 @Controller()
 export class AccountingController {
@@ -28,7 +29,24 @@ export class AccountingController {
     private readonly accounts: AccountsService,
     private readonly journals: JournalsService,
     private readonly openItems: OpenItemsService,
+    private readonly periodEnd: PeriodEndService,
   ) {}
+
+  @ContractRoute('createPartyOpeningBalance')
+  createPartyOpeningBalance(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'createPartyOpeningBalance'>,
+  ) {
+    return this.periodEnd.partyOpeningBalance(auth, input.body, input.headers['Idempotency-Key']);
+  }
+
+  @ContractRoute('closeFiscalYear')
+  closeFiscalYear(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'closeFiscalYear'>,
+  ) {
+    return this.periodEnd.closeYear(auth, input.params.id, input.body.reason);
+  }
 
   @ContractRoute('listOpenItems')
   listOpenItems(

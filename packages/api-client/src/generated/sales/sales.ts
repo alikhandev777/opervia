@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type {
   BadRequestResponse,
@@ -29,9 +29,12 @@ import type {
   SalesInvoiceList,
   SalesReturn,
   SalesReturnList,
+  SalespersonList,
   UnauthorizedResponse,
   UnprocessableEntityResponse,
-  UnsupportedMediaTypeResponse
+  UnsupportedMediaTypeResponse,
+  VoidSalesInvoiceHeaders,
+  VoidSalesInvoiceRequest
 } from '@erp/contracts';
 
 import {
@@ -112,7 +115,8 @@ export const getListSalesInvoicesUrl = (params?: ListSalesInvoicesParams,) => {
 }
 
 /**
- * @summary Sales history (receipt number, customer, shift, dates), newest first
+ * Filter by receipt number or SKU/product text (q), customer, shift, salesperson, channel, product variant, tender method (CREDIT = has a credit remainder) and business dates.
+ * @summary Sales history, newest first
  */
 export const listSalesInvoices = async (params?: ListSalesInvoicesParams, options?: Parameters<typeof apiFetch>[1]): Promise<SalesInvoiceList> => {
 
@@ -158,7 +162,10 @@ export type ListSalesInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type ListSalesInvoicesQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
 
 
-/** @summary Sales history (receipt number, customer, shift, dates), newest first */
+/**
+ * Filter by receipt number or SKU/product text (q), customer, shift, salesperson, channel, product variant, tender method (CREDIT = has a credit remainder) and business dates.
+ * @summary Sales history, newest first
+ */
 export function useListSalesInvoices<TData = Awaited<ReturnType<typeof listSalesInvoices>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params: undefined |  ListSalesInvoicesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesInvoices>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -169,7 +176,10 @@ export function useListSalesInvoices<TData = Awaited<ReturnType<typeof listSales
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Sales history (receipt number, customer, shift, dates), newest first */
+/**
+ * Filter by receipt number or SKU/product text (q), customer, shift, salesperson, channel, product variant, tender method (CREDIT = has a credit remainder) and business dates.
+ * @summary Sales history, newest first
+ */
 export function useListSalesInvoices<TData = Awaited<ReturnType<typeof listSalesInvoices>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params?: ListSalesInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesInvoices>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -180,12 +190,18 @@ export function useListSalesInvoices<TData = Awaited<ReturnType<typeof listSales
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Sales history (receipt number, customer, shift, dates), newest first */
+/**
+ * Filter by receipt number or SKU/product text (q), customer, shift, salesperson, channel, product variant, tender method (CREDIT = has a credit remainder) and business dates.
+ * @summary Sales history, newest first
+ */
 export function useListSalesInvoices<TData = Awaited<ReturnType<typeof listSalesInvoices>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params?: ListSalesInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Sales history (receipt number, customer, shift, dates), newest first */
+/**
+ * Filter by receipt number or SKU/product text (q), customer, shift, salesperson, channel, product variant, tender method (CREDIT = has a credit remainder) and business dates.
+ * @summary Sales history, newest first
+ */
 export function useListSalesInvoices<TData = Awaited<ReturnType<typeof listSalesInvoices>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params?: ListSalesInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -233,7 +249,7 @@ export const createSalesInvoice = async (createSalesInvoiceRequest: CreateSalesI
 
 export const getCreateSalesInvoiceMutationKey = () => ['createSalesInvoice'] as const;
 
-export const getCreateSalesInvoiceMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const getCreateSalesInvoiceMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesInvoice>>, TError,CreateSalesInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createSalesInvoice>>, TError,CreateSalesInvoiceMutationVariables, TContext> => {
 
@@ -262,14 +278,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateSalesInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesInvoice>>>
     export type CreateSalesInvoiceMutationBody = CreateSalesInvoiceRequest
-    export type CreateSalesInvoiceMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type CreateSalesInvoiceMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type CreateSalesInvoiceMutationVariables = {data: CreateSalesInvoiceRequest;headers: CreateSalesInvoiceHeaders}
 
     /**
  * Prices, tax, stock (FEFO, expired lots excluded) and COGS are computed server-side; posts Dr AR / Cr sales, output tax; Dr COGS / Cr inventory and settles non-cash tenders. Idempotent per Idempotency-Key.
  * @summary Post a back-office sales invoice
  */
-export const useCreateSalesInvoice = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const useCreateSalesInvoice = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesInvoice>>, TError,CreateSalesInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createSalesInvoice>>,
@@ -368,6 +384,183 @@ export function useGetSalesInvoice<TData = Awaited<ReturnType<typeof getSalesInv
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSalesInvoiceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getVoidSalesInvoiceUrl = (id: string,) => {
+
+
+
+
+  return `/sales-invoices/${id}/void`
+}
+
+/**
+ * Posts a VOID return for every remaining line: restocks original lots at original cost, reverses revenue and tax, reduces open AR first and refunds the rest with refunds (or leaves customer credit). The original invoice is never altered. Idempotent per Idempotency-Key.
+ * @summary Void a posted sale by full linked reversal
+ */
+export const voidSalesInvoice = async (id: string,
+    voidSalesInvoiceRequest: VoidSalesInvoiceRequest,
+    headers: VoidSalesInvoiceHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<SalesReturn> => {
+
+  return apiFetch<SalesReturn>(getVoidSalesInvoiceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(voidSalesInvoiceRequest)
+  }
+);}
+
+
+
+
+
+export const getVoidSalesInvoiceMutationKey = () => ['voidSalesInvoice'] as const;
+
+export const getVoidSalesInvoiceMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidSalesInvoice>>, TError,VoidSalesInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof voidSalesInvoice>>, TError,VoidSalesInvoiceMutationVariables, TContext> => {
+
+const mutationKey = getVoidSalesInvoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof voidSalesInvoice>>, VoidSalesInvoiceMutationVariables> = (props) => {
+          const {id,data,headers} = props ?? {};
+
+          return  voidSalesInvoice(id,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VoidSalesInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof voidSalesInvoice>>>
+    export type VoidSalesInvoiceMutationBody = VoidSalesInvoiceRequest
+    export type VoidSalesInvoiceMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type VoidSalesInvoiceMutationVariables = {id: string;data: VoidSalesInvoiceRequest;headers: VoidSalesInvoiceHeaders}
+
+    /**
+ * Posts a VOID return for every remaining line: restocks original lots at original cost, reverses revenue and tax, reduces open AR first and refunds the rest with refunds (or leaves customer credit). The original invoice is never altered. Idempotent per Idempotency-Key.
+ * @summary Void a posted sale by full linked reversal
+ */
+export const useVoidSalesInvoice = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidSalesInvoice>>, TError,VoidSalesInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof voidSalesInvoice>>,
+        TError,
+        VoidSalesInvoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVoidSalesInvoiceMutationOptions(options), queryClient);
+    }
+    export const getListSalespeopleUrl = () => {
+
+
+
+
+  return `/sales-salespeople`
+}
+
+/**
+ * @summary Active organization members who can be attributed as salesperson
+ */
+export const listSalespeople = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SalespersonList> => {
+
+  return apiFetch<SalespersonList>(getListSalespeopleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalespeopleQueryKey = () => {
+    return [
+    `/sales-salespeople`
+    ] as const;
+    }
+
+
+export const getListSalespeopleQueryOptions = <TData = Awaited<ReturnType<typeof listSalespeople>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalespeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalespeopleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalespeople>>> = ({ signal }) => listSalespeople({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalespeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSalespeopleQueryResult = NonNullable<Awaited<ReturnType<typeof listSalespeople>>>
+export type ListSalespeopleQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+/** @summary Active organization members who can be attributed as salesperson */
+export function useListSalespeople<TData = Awaited<ReturnType<typeof listSalespeople>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalespeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalespeople>>,
+          TError,
+          Awaited<ReturnType<typeof listSalespeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Active organization members who can be attributed as salesperson */
+export function useListSalespeople<TData = Awaited<ReturnType<typeof listSalespeople>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalespeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalespeople>>,
+          TError,
+          Awaited<ReturnType<typeof listSalespeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Active organization members who can be attributed as salesperson */
+export function useListSalespeople<TData = Awaited<ReturnType<typeof listSalespeople>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalespeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Active organization members who can be attributed as salesperson */
+export function useListSalespeople<TData = Awaited<ReturnType<typeof listSalespeople>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalespeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSalespeopleQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -516,7 +709,7 @@ export const createSalesReturn = async (createSalesReturnRequest: CreateSalesRet
 
 export const getCreateSalesReturnMutationKey = () => ['createSalesReturn'] as const;
 
-export const getCreateSalesReturnMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const getCreateSalesReturnMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesReturn>>, TError,CreateSalesReturnMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createSalesReturn>>, TError,CreateSalesReturnMutationVariables, TContext> => {
 
@@ -545,14 +738,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateSalesReturnMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesReturn>>>
     export type CreateSalesReturnMutationBody = CreateSalesReturnRequest
-    export type CreateSalesReturnMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type CreateSalesReturnMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type CreateSalesReturnMutationVariables = {data: CreateSalesReturnRequest;headers: CreateSalesReturnHeaders}
 
     /**
  * Original price, tax and COGS snapshots are prorated (final residual on the last unit); returned quantity never exceeds the sold quantity. Idempotent per Idempotency-Key.
  * @summary Post a customer return / credit note with optional refund
  */
-export const useCreateSalesReturn = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const useCreateSalesReturn = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesReturn>>, TError,CreateSalesReturnMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createSalesReturn>>,

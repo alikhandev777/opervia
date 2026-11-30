@@ -40,13 +40,18 @@ export class StockTransfersService {
     private readonly audit: AuditService,
   ) {}
 
-  private async scoped(db: Db, auth: OrgAuthContext, doc: { fromWarehouseId: string; toWarehouseId: string }) {
+  private async scoped(
+    db: Db,
+    auth: OrgAuthContext,
+    doc: { fromWarehouseId: string; toWarehouseId: string },
+  ) {
     const [from, to] = await Promise.all([
       this.inventory.warehouse(db, auth.organizationId, doc.fromWarehouseId),
       this.inventory.warehouse(db, auth.organizationId, doc.toWarehouseId),
     ]);
     if (!from || !to) throw AppError.notFound('Stock transfer');
-    if (auth.branchId && from.branchId !== auth.branchId && to.branchId !== auth.branchId) throw AppError.notFound('Stock transfer');
+    if (auth.branchId && from.branchId !== auth.branchId && to.branchId !== auth.branchId)
+      throw AppError.notFound('Stock transfer');
     return { from, to };
   }
 
@@ -54,7 +59,12 @@ export class StockTransfersService {
     const found = await this.documents.getTransfer(db, auth.organizationId, id);
     if (!found) throw AppError.notFound('Stock transfer');
     await this.scoped(db, auth, found.doc);
-    const labels = await this.context.labels(db, auth.organizationId, found.lines.map((l) => l.variantId), found.lines.map((l) => l.lotId));
+    const labels = await this.context.labels(
+      db,
+      auth.organizationId,
+      found.lines.map((l) => l.variantId),
+      found.lines.map((l) => l.lotId),
+    );
     const { doc } = found;
     return {
       id: doc.id,
@@ -81,8 +91,17 @@ export class StockTransfersService {
     };
   }
 
-  async list(auth: OrgAuthContext, filters: { status?: string; warehouseId?: string }, page: PageRequest): Promise<StockTransferList> {
-    const { rows, total } = await this.documents.listTransfers(this.uow.db, auth.organizationId, { ...filters, branchId: auth.branchId }, page);
+  async list(
+    auth: OrgAuthContext,
+    filters: { status?: string; warehouseId?: string },
+    page: PageRequest,
+  ): Promise<StockTransferList> {
+    const { rows, total } = await this.documents.listTransfers(
+      this.uow.db,
+      auth.organizationId,
+      { ...filters, branchId: auth.branchId },
+      page,
+    );
     return {
       items: rows.map(({ doc, lineCount }) => ({
         id: doc.id,
@@ -102,24 +121,59 @@ export class StockTransfersService {
     return this.present(this.uow.db, auth, id);
   }
 
-  private async validate(tx: TransactionContext, auth: OrgAuthContext, input: SaveStockTransferRequest) {
+  private async validate(
+    tx: TransactionContext,
+    auth: OrgAuthContext,
+    input: SaveStockTransferRequest,
+  ) {
     if (input.fromWarehouseId === input.toWarehouseId) {
-      throw AppError.unprocessable('SAME_WAREHOUSE', 'Choose different source and destination warehouses.');
+      throw AppError.unprocessable(
+        'SAME_WAREHOUSE',
+        'Choose different source and destination warehouses.',
+      );
     }
     await this.context.warehouse(tx, auth, input.fromWarehouseId);
     const to = await this.inventory.warehouse(tx, auth.organizationId, input.toWarehouseId);
-    if (!to || to.status !== 'ACTIVE') throw AppError.unprocessable('WAREHOUSE_NOT_FOUND', 'The destination warehouse is not active.');
-    const items = await this.context.stockItems(tx, auth.organizationId, input.lines.map((l) => l.variantId));
-    const lots = await this.inventory.lotsByIds(tx, auth.organizationId, input.lines.map((l) => l.lotId).filter((l): l is string => Boolean(l)));
+    if (!to || to.status !== 'ACTIVE')
+      throw AppError.unprocessable(
+        'WAREHOUSE_NOT_FOUND',
+        'The destination warehouse is not active.',
+      );
+    const items = await this.context.stockItems(
+      tx,
+      auth.organizationId,
+      input.lines.map((l) => l.variantId),
+    );
+    const lots = await this.inventory.lotsByIds(
+      tx,
+      auth.organizationId,
+      input.lines.map((l) => l.lotId).filter((l): l is string => Boolean(l)),
+    );
     return input.lines.map((line, i) => {
       const item = items.get(line.variantId)!;
-      if (D(line.quantity).lte(0)) throw AppError.unprocessable('INVALID_QUANTITY', `Line ${i + 1}: quantity must be positive.`);
+      if (D(line.quantity).lte(0))
+        throw AppError.unprocessable(
+          'INVALID_QUANTITY',
+          `Line ${i + 1}: quantity must be positive.`,
+        );
       if (line.lotId) {
         const lot = lots.get(line.lotId);
-        if (!lot || lot.variantId !== line.variantId) throw AppError.unprocessable('LOT_NOT_FOUND', `Line ${i + 1}: the lot does not belong to ${item.sku}.`);
+        if (!lot || lot.variantId !== line.variantId)
+          throw AppError.unprocessable(
+            'LOT_NOT_FOUND',
+            `Line ${i + 1}: the lot does not belong to ${item.sku}.`,
+          );
       }
-      if (!item.trackLots && line.lotId) throw AppError.unprocessable('LOT_NOT_TRACKED', `Line ${i + 1}: ${item.sku} is not lot-tracked.`);
-      return { variantId: line.variantId, quantity: D(line.quantity).toFixed(6), lotId: line.lotId ?? null };
+      if (!item.trackLots && line.lotId)
+        throw AppError.unprocessable(
+          'LOT_NOT_TRACKED',
+          `Line ${i + 1}: ${item.sku} is not lot-tracked.`,
+        );
+      return {
+        variantId: line.variantId,
+        quantity: D(line.quantity).toFixed(6),
+        lotId: line.lotId ?? null,
+      };
     });
   }
 
@@ -151,20 +205,36 @@ export class StockTransfersService {
     });
   }
 
-  update(auth: OrgAuthContext, id: string, input: SaveStockTransferRequest): Promise<StockTransfer> {
-    if (!input.version) return Promise.reject(AppError.validation([{ field: 'body.version', code: 'required', message: 'Version is required' }]));
+  update(
+    auth: OrgAuthContext,
+    id: string,
+    input: SaveStockTransferRequest,
+  ): Promise<StockTransfer> {
+    if (!input.version)
+      return Promise.reject(
+        AppError.validation([
+          { field: 'body.version', code: 'required', message: 'Version is required' },
+        ]),
+      );
     return this.uow.run(async (tx) => {
       const found = await this.documents.getTransfer(tx, auth.organizationId, id, true);
       if (!found) throw AppError.notFound('Stock transfer');
       await this.context.warehouse(tx, auth, found.doc.fromWarehouseId);
-      if (found.doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', 'Only draft transfers can be changed.');
+      if (found.doc.status !== 'DRAFT')
+        throw AppError.conflict('INVALID_STATE', 'Only draft transfers can be changed.');
       const lines = await this.validate(tx, auth, input);
-      const row = await this.documents.updateTransfer(tx, auth.organizationId, id, input.version as number, {
-        fromWarehouseId: input.fromWarehouseId,
-        toWarehouseId: input.toWarehouseId,
-        businessDate: input.businessDate,
-        notes: input.notes?.trim() || null,
-      });
+      const row = await this.documents.updateTransfer(
+        tx,
+        auth.organizationId,
+        id,
+        input.version as number,
+        {
+          fromWarehouseId: input.fromWarehouseId,
+          toWarehouseId: input.toWarehouseId,
+          businessDate: input.businessDate,
+          notes: input.notes?.trim() || null,
+        },
+      );
       if (!row) throw AppError.staleVersion();
       await this.documents.replaceTransferLines(tx, auth.organizationId, id, lines);
       return this.present(tx, auth, id);
@@ -176,29 +246,59 @@ export class StockTransfersService {
       const found = await this.documents.getTransfer(tx, auth.organizationId, id, true);
       if (!found) throw AppError.notFound('Stock transfer');
       await this.context.warehouse(tx, auth, found.doc.fromWarehouseId, false);
-      if (found.doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', 'Only draft transfers can be cancelled.');
-      if (!(await this.documents.updateTransfer(tx, auth.organizationId, id, version, { status: 'CANCELLED' }))) throw AppError.staleVersion();
+      if (found.doc.status !== 'DRAFT')
+        throw AppError.conflict('INVALID_STATE', 'Only draft transfers can be cancelled.');
+      if (
+        !(await this.documents.updateTransfer(tx, auth.organizationId, id, version, {
+          status: 'CANCELLED',
+        }))
+      )
+        throw AppError.staleVersion();
       return this.present(tx, auth, id);
     });
   }
 
-  dispatch(auth: OrgAuthContext, id: string, version: number, idempotencyKey: string): Promise<StockTransfer> {
+  dispatch(
+    auth: OrgAuthContext,
+    id: string,
+    version: number,
+    idempotencyKey: string,
+  ): Promise<StockTransfer> {
     return this.idempotency.execute(
-      { orgId: auth.organizationId, operationId: 'dispatchStockTransfer', key: idempotencyKey, actorUserId: auth.userId, request: { id, version } },
+      {
+        orgId: auth.organizationId,
+        operationId: 'dispatchStockTransfer',
+        key: idempotencyKey,
+        actorUserId: auth.userId,
+        request: { id, version },
+      },
       async (tx) => {
         const orgId = auth.organizationId;
         const found = await this.documents.getTransfer(tx, orgId, id, true);
         if (!found) throw AppError.notFound('Stock transfer');
         const { doc } = found;
         await this.context.warehouse(tx, auth, doc.fromWarehouseId);
-        if (doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', `The transfer is ${doc.status}.`);
+        if (doc.status !== 'DRAFT')
+          throw AppError.conflict('INVALID_STATE', `The transfer is ${doc.status}.`);
         if (doc.version !== version) throw AppError.staleVersion();
         await this.posting.assertPostingDate(tx, orgId, doc.businessDate, auth);
         const settings = await this.tenant.get(tx, orgId, true);
-        const items = await this.context.stockItems(tx, orgId, found.lines.map((l) => l.variantId));
-        const documentNumber = await this.numbering.next(tx, { orgId, documentType: 'STOCK_TRANSFER', prefix: 'TRF', periodKey: yearKey(doc.businessDate) });
-        const ordered = [...found.lines].sort((a, b) => (a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : a.lineNo - b.lineNo));
-        const allocations: Parameters<StockDocumentsRepository['insertTransferAllocations']>[1] = [];
+        const items = await this.context.stockItems(
+          tx,
+          orgId,
+          found.lines.map((l) => l.variantId),
+        );
+        const documentNumber = await this.numbering.next(tx, {
+          orgId,
+          documentType: 'STOCK_TRANSFER',
+          prefix: 'TRF',
+          periodKey: yearKey(doc.businessDate),
+        });
+        const ordered = [...found.lines].sort((a, b) =>
+          a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : a.lineNo - b.lineNo,
+        );
+        const allocations: Parameters<StockDocumentsRepository['insertTransferAllocations']>[1] =
+          [];
         for (const line of ordered) {
           const item = items.get(line.variantId)!;
           const result = await this.engine.issue(tx, orgId, {
@@ -252,9 +352,20 @@ export class StockTransfersService {
     );
   }
 
-  receive(auth: OrgAuthContext, id: string, input: { version: number; receivedDate: string }, idempotencyKey: string): Promise<StockTransfer> {
+  receive(
+    auth: OrgAuthContext,
+    id: string,
+    input: { version: number; receivedDate: string },
+    idempotencyKey: string,
+  ): Promise<StockTransfer> {
     return this.idempotency.execute(
-      { orgId: auth.organizationId, operationId: 'receiveStockTransfer', key: idempotencyKey, actorUserId: auth.userId, request: { id, ...input } },
+      {
+        orgId: auth.organizationId,
+        operationId: 'receiveStockTransfer',
+        key: idempotencyKey,
+        actorUserId: auth.userId,
+        request: { id, ...input },
+      },
       async (tx) => {
         const orgId = auth.organizationId;
         const found = await this.documents.getTransfer(tx, orgId, id, true);
@@ -262,10 +373,14 @@ export class StockTransfersService {
         const { doc } = found;
         const to = await this.context.warehouse(tx, auth, doc.toWarehouseId);
         const from = await this.inventory.warehouse(tx, orgId, doc.fromWarehouseId);
-        if (doc.status !== 'DISPATCHED') throw AppError.conflict('INVALID_STATE', `The transfer is ${doc.status}.`);
+        if (doc.status !== 'DISPATCHED')
+          throw AppError.conflict('INVALID_STATE', `The transfer is ${doc.status}.`);
         if (doc.version !== input.version) throw AppError.staleVersion();
         if (input.receivedDate < doc.businessDate) {
-          throw AppError.unprocessable('INVALID_DATE', 'The receipt date cannot precede the dispatch date.');
+          throw AppError.unprocessable(
+            'INVALID_DATE',
+            'The receipt date cannot precede the dispatch date.',
+          );
         }
         await this.posting.assertPostingDate(tx, orgId, input.receivedDate, auth);
         const lineVariant = new Map(found.lines.map((l) => [l.id, l.variantId]));

@@ -19,7 +19,11 @@ taxComponents:
     x-erp-permissions: [tax.read]
     security: *read
     responses:
-      '200': { description: Components by code., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponentList' } } } }
+      '200':
+        {
+          description: Components by code.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponentList' } } },
+        }
       '401': *e401
       '403': *e403
       '500': *e500
@@ -34,9 +38,18 @@ taxComponents:
       are provided; configure them with your accountant.
     x-erp-permissions: [tax.manage]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateTaxComponentRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateTaxComponentRequest' } } },
+      }
     responses:
-      '201': { description: The component., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } } }
+      '201':
+        {
+          description: The component.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -52,9 +65,18 @@ taxComponent:
     x-erp-permissions: [tax.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateTaxComponentRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/UpdateTaxComponentRequest' } } },
+      }
     responses:
-      '200': { description: The component., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } } }
+      '200':
+        {
+          description: The component.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -70,9 +92,17 @@ taxComponentRates:
     x-erp-permissions: [tax.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/AddTaxRateRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/AddTaxRateRequest' } } },
+      }
     responses:
-      '201': { description: The component with the new rate., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } } }
+      '201':
+        {
+          description: The component with the new rate.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxComponent' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -89,7 +119,11 @@ taxGroups:
     x-erp-permissions: [tax.read]
     security: *read
     responses:
-      '200': { description: Groups by code., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroupList' } } } }
+      '200':
+        {
+          description: Groups by code.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroupList' } } },
+        }
       '401': *e401
       '403': *e403
       '500': *e500
@@ -99,9 +133,18 @@ taxGroups:
     summary: Create a tax group of components
     x-erp-permissions: [tax.manage]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateTaxGroupRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateTaxGroupRequest' } } },
+      }
     responses:
-      '201': { description: The group., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroup' } } } }
+      '201':
+        {
+          description: The group.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroup' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -117,9 +160,18 @@ taxGroup:
     x-erp-permissions: [tax.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateTaxGroupRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/UpdateTaxGroupRequest' } } },
+      }
     responses:
-      '200': { description: The group., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroup' } } } }
+      '200':
+        {
+          description: The group.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxGroup' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -140,9 +192,17 @@ taxQuote:
       components are added. Rates are resolved for `businessDate`. Nothing is persisted.
     x-erp-permissions: [tax.read]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/TaxQuoteRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TaxQuoteRequest' } } },
+      }
     responses:
-      '200': { description: The quote., content: { application/json: { schema: { $ref: './schemas.yaml#/TaxQuote' } } } }
+      '200':
+        {
+          description: The quote.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxQuote' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403

@@ -1,0 +1,171 @@
+# Generated from a compact operation table during Phase 5 authoring; edit freely (plain OpenAPI).
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  employeeId:
+    &employeeId {
+      name: employeeId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  q:
+    &q {
+      name: q,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 100 },
+    }
+  status:
+    &status {
+      name: status,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 20 },
+    }
+  fromDate:
+    &fromDate {
+      name: fromDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  toDate:
+    &toDate {
+      name: toDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  runEmployeeId:
+    &runEmployeeId {
+      name: employeeId,
+      in: path,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+
+commissionRules:
+  get:
+    operationId: listCommissionRules
+    tags: [commissions]
+    summary: 'Commission rule versions'
+    x-erp-permissions: [commissions.read]
+    security: *read
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CommissionRuleList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createCommissionRule
+    tags: [commissions]
+    summary: 'Create an effective-dated commission rule version'
+    x-erp-permissions: [commissions.manage]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateCommissionRuleRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CommissionRule' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+commissionRuleRetire:
+  post:
+    operationId: retireCommissionRule
+    tags: [commissions]
+    summary: 'Retire a rule version (history and earned events are kept)'
+    x-erp-permissions: [commissions.manage]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/RetireCommissionRuleRequest' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CommissionRule' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+commissionEvents:
+  get:
+    operationId: listCommissionEvents
+    tags: [commissions]
+    summary: 'Commission events (earned and reversed), newest first'
+    x-erp-permissions: [commissions.read]
+    security: *read
+    parameters: [*page, *pageSize, *employeeId, *fromDate, *toDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/CommissionEventList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+commissionBalances:
+  get:
+    operationId: getCommissionBalances
+    tags: [commissions]
+    summary: 'Commission statement by employee: earned, reversed, settled and outstanding'
+    x-erp-permissions: [commissions.read]
+    security: *read
+    parameters: [*fromDate, *toDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/CommissionBalanceList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500

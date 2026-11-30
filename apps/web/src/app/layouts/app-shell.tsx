@@ -39,6 +39,12 @@ const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Overview',
     items: [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        icon: Scale,
+        permission: 'reports.operational.read',
+      },
       { to: '/', label: 'System status', icon: Activity },
       { to: '/system/contract-probe', label: 'Contract probe', icon: FlaskConical, devOnly: true },
     ],
@@ -55,6 +61,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       },
       { to: '/users', label: 'Users', icon: Users, permission: 'users.read' },
       { to: '/roles', label: 'Roles', icon: KeyRound, permission: 'roles.read' },
+      { to: '/imports', label: 'Data import', icon: Boxes },
     ],
   },
   {
@@ -71,7 +78,20 @@ const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { to: '/parties/customers', label: 'Customers', icon: Handshake, permission: 'parties.read' },
       { to: '/parties/vendors', label: 'Vendors', icon: Truck, permission: 'parties.read' },
-      { to: '/parties/credit-terms', label: 'Credit terms', icon: Timer, permission: 'parties.read' },
+      {
+        to: '/parties/credit-terms',
+        label: 'Credit terms',
+        icon: Timer,
+        permission: 'parties.read',
+      },
+    ],
+  },
+  {
+    section: 'Point of sale',
+    items: [
+      { to: '/pos-terminal', label: 'POS terminal', icon: Package, permission: 'pos.sell' },
+      { to: '/pos-shifts', label: 'Register shifts', icon: Timer, permission: 'pos.shift' },
+      { to: '/sales', label: 'Sales history', icon: FileClock, permission: 'sales.read' },
     ],
   },
   {
@@ -108,6 +128,63 @@ const NAV: { section: string; items: NavItem[] }[] = [
         label: 'Trial balance',
         icon: Scale,
         permission: 'reports.financial.read',
+      },
+      {
+        to: '/reports/operational',
+        label: 'Operational reports',
+        icon: FileClock,
+        permission: 'reports.operational.read',
+      },
+      {
+        to: '/reports/financial',
+        label: 'Financial reports',
+        icon: FileClock,
+        permission: 'reports.financial.read',
+      },
+    ],
+  },
+  {
+    section: 'People and payroll',
+    items: [
+      { to: '/hr/employees', label: 'Employees', icon: Users, permission: 'hr.read' },
+      { to: '/hr/leave', label: 'Leave', icon: CalendarRange, permission: 'hr.read' },
+      { to: '/hr/setup', label: 'HR setup', icon: ListTree, permission: 'hr.read' },
+      {
+        to: '/commissions',
+        label: 'Commission',
+        icon: BadgePercent,
+        permission: 'commissions.read',
+      },
+      { to: '/payroll/runs', label: 'Payroll', icon: BookOpen, permission: 'payroll.read' },
+      { to: '/payroll/advances', label: 'Advances', icon: Timer, permission: 'payroll.read' },
+    ],
+  },
+  {
+    section: 'Treasury',
+    items: [
+      {
+        to: '/treasury/accounts',
+        label: 'Cash and bank',
+        icon: Landmark,
+        permission: 'treasury.read',
+      },
+      {
+        to: '/treasury/payments',
+        label: 'Receipts and payments',
+        icon: Handshake,
+        permission: 'treasury.read',
+      },
+      {
+        to: '/treasury/transfers',
+        label: 'Transfers',
+        icon: Truck,
+        permission: 'treasury.read',
+      },
+      {
+        to: '/treasury/reconciliation',
+        label: 'Bank reconciliation',
+        icon: Scale,
+        permission: 'treasury.read',
       },
     ],
   },

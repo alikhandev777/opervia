@@ -13,8 +13,20 @@ x-anchors:
   page: &page { $ref: '../../shared/parameters.yaml#/Page' }
   pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
   id: &id { $ref: '../../shared/parameters.yaml#/Id' }
-  status: &status { name: status, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/EntityStatus' } }
-  q: &q { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+  status:
+    &status {
+      name: status,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/EntityStatus' },
+    }
+  q:
+    &q {
+      name: q,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 100 },
+    }
 
 categories:
   get:
@@ -25,7 +37,11 @@ categories:
     security: *read
     parameters: [*page, *pageSize, *status]
     responses:
-      '200': { description: Categories by code., content: { application/json: { schema: { $ref: './schemas.yaml#/CategoryList' } } } }
+      '200':
+        {
+          description: Categories by code.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CategoryList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -36,9 +52,18 @@ categories:
     summary: Create a category
     x-erp-permissions: [catalog.manage]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateCategoryRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateCategoryRequest' } } },
+      }
     responses:
-      '201': { description: The category., content: { application/json: { schema: { $ref: './schemas.yaml#/Category' } } } }
+      '201':
+        {
+          description: The category.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Category' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -54,9 +79,18 @@ category:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateCategoryRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/UpdateCategoryRequest' } } },
+      }
     responses:
-      '200': { description: The category., content: { application/json: { schema: { $ref: './schemas.yaml#/Category' } } } }
+      '200':
+        {
+          description: The category.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Category' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -75,7 +109,11 @@ brands:
     security: *read
     parameters: [*page, *pageSize, *status]
     responses:
-      '200': { description: Brands by code., content: { application/json: { schema: { $ref: './schemas.yaml#/BrandList' } } } }
+      '200':
+        {
+          description: Brands by code.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BrandList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -86,9 +124,17 @@ brands:
     summary: Create a brand
     x-erp-permissions: [catalog.manage]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateMasterRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CreateMasterRequest' } } },
+      }
     responses:
-      '201': { description: The brand., content: { application/json: { schema: { $ref: './schemas.yaml#/Brand' } } } }
+      '201':
+        {
+          description: The brand.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Brand' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -103,9 +149,17 @@ brand:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateMasterRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateMasterRequest' } } },
+      }
     responses:
-      '200': { description: The brand., content: { application/json: { schema: { $ref: './schemas.yaml#/Brand' } } } }
+      '200':
+        {
+          description: The brand.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Brand' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -123,7 +177,11 @@ units:
     security: *read
     parameters: [*page, *pageSize, *status]
     responses:
-      '200': { description: Units by code., content: { application/json: { schema: { $ref: './schemas.yaml#/UnitList' } } } }
+      '200':
+        {
+          description: Units by code.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/UnitList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -134,9 +192,17 @@ units:
     summary: Create a unit of measure
     x-erp-permissions: [catalog.manage]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateUnitRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CreateUnitRequest' } } },
+      }
     responses:
-      '201': { description: The unit., content: { application/json: { schema: { $ref: './schemas.yaml#/Unit' } } } }
+      '201':
+        {
+          description: The unit.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Unit' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -151,9 +217,17 @@ unit:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateMasterRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateMasterRequest' } } },
+      }
     responses:
-      '200': { description: The unit., content: { application/json: { schema: { $ref: './schemas.yaml#/Unit' } } } }
+      '200':
+        {
+          description: The unit.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Unit' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -174,10 +248,24 @@ products:
       - *pageSize
       - *status
       - *q
-      - { name: categoryId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-      - { name: brandId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+      - {
+          name: categoryId,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+        }
+      - {
+          name: brandId,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+        }
     responses:
-      '200': { description: Products by name., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductList' } } } }
+      '200':
+        {
+          description: Products by name.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/ProductList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -192,9 +280,17 @@ products:
       effective-dated prices (catalog.price.manage required for prices).
     x-erp-permissions: [catalog.manage]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateProductRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CreateProductRequest' } } },
+      }
     responses:
-      '201': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '201':
+        {
+          description: The product.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -211,7 +307,11 @@ product:
     security: *read
     parameters: [*id]
     responses:
-      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '200':
+        {
+          description: The product.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -224,9 +324,17 @@ product:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateProductRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateProductRequest' } } },
+      }
     responses:
-      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '200':
+        {
+          description: The product.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -243,9 +351,20 @@ productUnitConversions:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/ReplaceUnitConversionsRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json: { schema: { $ref: './schemas.yaml#/ReplaceUnitConversionsRequest' } },
+          },
+      }
     responses:
-      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '200':
+        {
+          description: The product.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -261,9 +380,17 @@ productVariants:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateVariantRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CreateVariantRequest' } } },
+      }
     responses:
-      '201': { description: The product with the new variant., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '201':
+        {
+          description: The product with the new variant.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -280,9 +407,17 @@ productVariant:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateVariantRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateVariantRequest' } } },
+      }
     responses:
-      '200': { description: The product., content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } } }
+      '200':
+        {
+          description: The product.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Product' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -299,9 +434,17 @@ variantBarcodes:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/AddBarcodeRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/AddBarcodeRequest' } } },
+      }
     responses:
-      '201': { description: The barcode., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductBarcode' } } } }
+      '201':
+        {
+          description: The barcode.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/ProductBarcode' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -333,9 +476,18 @@ barcodeLookup:
     x-erp-permissions: [catalog.read]
     security: *read
     parameters:
-      - { name: code, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+      - {
+          name: code,
+          in: query,
+          required: true,
+          schema: { type: string, minLength: 1, maxLength: 64 },
+        }
     responses:
-      '200': { description: The matching variant., content: { application/json: { schema: { $ref: './schemas.yaml#/BarcodeLookup' } } } }
+      '200':
+        {
+          description: The matching variant.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BarcodeLookup' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -350,7 +502,11 @@ variantPrices:
     security: *read
     parameters: [*id]
     responses:
-      '200': { description: 'Price records, newest first.', content: { application/json: { schema: { $ref: './schemas.yaml#/PriceHistory' } } } }
+      '200':
+        {
+          description: 'Price records, newest first.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceHistory' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -364,9 +520,17 @@ variantPrices:
     x-erp-permissions: [catalog.price.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SetPriceRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/SetPriceRequest' } } },
+      }
     responses:
-      '201': { description: The new price record., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceRecord' } } } }
+      '201':
+        {
+          description: The new price record.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceRecord' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -384,7 +548,11 @@ priceLists:
     security: *read
     parameters: [*page, *pageSize, *status]
     responses:
-      '200': { description: Price lists., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListList' } } } }
+      '200':
+        {
+          description: Price lists.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -395,9 +563,17 @@ priceLists:
     summary: Create a price list
     x-erp-permissions: [catalog.price.manage]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateMasterRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CreateMasterRequest' } } },
+      }
     responses:
-      '201': { description: The price list., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceList' } } } }
+      '201':
+        {
+          description: The price list.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -413,7 +589,11 @@ priceListItems:
     security: *read
     parameters: [*id, *page, *pageSize]
     responses:
-      '200': { description: Items., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListItemList' } } } }
+      '200':
+        {
+          description: Items.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListItemList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -426,9 +606,18 @@ priceListItems:
     x-erp-permissions: [catalog.price.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/SetPriceListItemRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/SetPriceListItemRequest' } } },
+      }
     responses:
-      '201': { description: The item., content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListItem' } } } }
+      '201':
+        {
+          description: The item.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceListItem' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -449,7 +638,12 @@ productImages:
       - *id
       - { name: altText, in: query, required: false, schema: { type: string, maxLength: 200 } }
       - { name: primary, in: query, required: false, schema: { type: boolean } }
-      - { name: variantId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+      - {
+          name: variantId,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+        }
     requestBody:
       required: true
       content:
@@ -457,7 +651,11 @@ productImages:
         image/jpeg: { schema: { type: string, format: binary } }
         image/webp: { schema: { type: string, format: binary } }
     responses:
-      '201': { description: The image., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductImage' } } } }
+      '201':
+        {
+          description: The image.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/ProductImage' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -473,9 +671,17 @@ productImage:
     x-erp-permissions: [catalog.manage]
     security: *write
     parameters: [*id]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateImageRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateImageRequest' } } },
+      }
     responses:
-      '200': { description: The image., content: { application/json: { schema: { $ref: './schemas.yaml#/ProductImage' } } } }
+      '200':
+        {
+          description: The image.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/ProductImage' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -516,3 +722,33 @@ productImageContent:
       '403': *e403
       '404': *e404
       '500': *e500
+
+productImport:
+  post:
+    operationId: importProducts
+    tags: [catalog]
+    summary: 'Import products from spreadsheet rows'
+    description: 'Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.'
+    x-erp-permissions: [catalog.manage]
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/ImportProductsRequest' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'Row results.',
+          content:
+            { application/json: { schema: { $ref: '../../shared/schemas.yaml#/ImportResult' } } },
+        }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }

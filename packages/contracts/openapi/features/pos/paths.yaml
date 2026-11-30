@@ -1,4 +1,4 @@
-# Generated from a compact table during Phase 3 authoring; edit freely (it is plain OpenAPI).
+# Phase 4 POS contract.
 x-anchors:
   e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
   e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
@@ -14,26 +14,84 @@ x-anchors:
   pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
   id: &id { $ref: '../../shared/parameters.yaml#/Id' }
   idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
-  warehouseId: &warehouseId { name: warehouseId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  vendorId: &vendorId { name: vendorId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  variantId: &variantId { name: variantId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  q: &q { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
-  fromDate: &fromDate { name: fromDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
-  toDate: &toDate { name: toDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
-  registerId: &registerId { name: registerId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  requiredRegister: &requiredRegister { name: registerId, in: query, required: true, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  shiftStatus: &shiftStatus { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, CLOSED] } }
+  warehouseId:
+    &warehouseId {
+      name: warehouseId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  vendorId:
+    &vendorId {
+      name: vendorId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  variantId:
+    &variantId {
+      name: variantId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  q:
+    &q {
+      name: q,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 100 },
+    }
+  fromDate:
+    &fromDate {
+      name: fromDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  toDate:
+    &toDate {
+      name: toDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  registerId:
+    &registerId {
+      name: registerId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  requiredRegister:
+    &requiredRegister {
+      name: registerId,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  shiftStatus:
+    &shiftStatus {
+      name: status,
+      in: query,
+      required: false,
+      schema: { type: string, enum: [OPEN, CLOSED] },
+    }
 
 posShifts:
   get:
     operationId: listPosShifts
     tags: [pos]
-    summary: "Register shifts (own shifts unless pos.shift.read_all)"
+    summary: 'Register shifts (own shifts unless pos.shift.read_all)'
     x-erp-permissions: [pos.shift]
     security: *read
     parameters: [*page, *pageSize, *registerId, *shiftStatus]
     responses:
-      '200': { description: "Shifts, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/PosShiftList' } } } }
+      '200':
+        {
+          description: 'Shifts, newest first.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PosShiftList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -41,12 +99,21 @@ posShifts:
   post:
     operationId: openPosShift
     tags: [pos]
-    summary: "Open a register shift with its opening float"
+    summary: 'Open a register shift with existing counted cash'
+    description: 'Opening float is cash already in the drawer, not a deposit or income. Physical transfers must be recorded separately.'
     x-erp-permissions: [pos.shift]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/OpenPosShiftRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/OpenPosShiftRequest' } } },
+      }
     responses:
-      '201': { description: "The open shift.", content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } } }
+      '201':
+        {
+          description: 'The open shift.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -58,12 +125,16 @@ posShift:
   get:
     operationId: getPosShift
     tags: [pos]
-    summary: "Shift with cashier report (tender breakdown, expected cash)"
+    summary: 'Shift with cashier report (tender breakdown, expected cash)'
     x-erp-permissions: [pos.shift]
     security: *read
     parameters: [*id]
     responses:
-      '200': { description: "The shift.", content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } } }
+      '200':
+        {
+          description: 'The shift.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -73,14 +144,22 @@ posShiftClose:
   post:
     operationId: closePosShift
     tags: [pos]
-    summary: "Close a shift with the counted cash"
-    description: "Posts the variance to CASH_SHORTAGE or CASH_OVERAGE. Idempotent per Idempotency-Key."
+    summary: 'Close a shift with the counted cash'
+    description: 'Posts variance to CASH_SHORTAGE or CASH_OVERAGE. Nonzero variance requires journal.post and a reason. Idempotent per Idempotency-Key.'
     x-erp-permissions: [pos.shift]
     security: *write
     parameters: [*id, *idem]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/ClosePosShiftRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/ClosePosShiftRequest' } } },
+      }
     responses:
-      '200': { description: "The closed shift.", content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } } }
+      '200':
+        {
+          description: 'The closed shift.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -93,13 +172,22 @@ posShiftCashEvents:
   post:
     operationId: recordCashEvent
     tags: [pos]
-    summary: "Record a cash pay-in or pay-out with reason and counter account"
-    x-erp-permissions: [pos.cash]
+    summary: 'Record a cash pay-in or pay-out with reason and counter account'
+    description: 'Requires pos.cash and journal.post; counter account must be eligible and distinct from the drawer account.'
+    x-erp-permissions: [pos.cash, journal.post]
     security: *write
     parameters: [*id, *idem]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CashEventRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CashEventRequest' } } },
+      }
     responses:
-      '200': { description: "The shift.", content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } } }
+      '200':
+        {
+          description: 'The shift.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PosShift' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -112,15 +200,24 @@ posQuotes:
   post:
     operationId: quotePosCart
     tags: [pos]
-    summary: "Price, tax and stock preview of a cart (no posting)"
+    summary: 'Price, tax and stock preview of a cart (no posting)'
     x-erp-permissions: [pos.sell]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/PosQuoteRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PosQuoteRequest' } } },
+      }
     responses:
-      '200': { description: "The quote.", content: { application/json: { schema: { $ref: './schemas.yaml#/PosQuote' } } } }
+      '200':
+        {
+          description: 'The quote.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PosQuote' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
+      '404': *e404
       '409': *e409
       '415': *e415
       '422': *e422
@@ -129,17 +226,27 @@ posCheckouts:
   post:
     operationId: finalizePosCheckout
     tags: [pos]
-    summary: "Finalize a POS sale"
-    description: "Atomically posts the sales invoice, stock issue and COGS, AR, tender receipts and audit. Idempotent per Idempotency-Key."
+    summary: 'Finalize a POS sale'
+    description: 'Atomically posts the sales invoice, stock issue and COGS, AR, tender receipts and audit. Idempotent per Idempotency-Key.'
     x-erp-permissions: [pos.sell]
     security: *write
     parameters: [*idem]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/PosCheckoutRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PosCheckoutRequest' } } },
+      }
     responses:
-      '201': { description: "The posted sale.", content: { application/json: { schema: { $ref: '../sales/schemas.yaml#/SalesInvoice' } } } }
+      '201':
+        {
+          description: 'The posted sale.',
+          content:
+            { application/json: { schema: { $ref: '../sales/schemas.yaml#/SalesInvoice' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
+      '404': *e404
       '409': *e409
       '415': *e415
       '422': *e422
@@ -148,12 +255,16 @@ posHeldCarts:
   get:
     operationId: listHeldCarts
     tags: [pos]
-    summary: "Held carts of a register"
+    summary: 'Held carts of a register'
     x-erp-permissions: [pos.sell]
     security: *read
     parameters: [*requiredRegister]
     responses:
-      '200': { description: "Held carts, newest first.", content: { application/json: { schema: { $ref: './schemas.yaml#/HeldCartList' } } } }
+      '200':
+        {
+          description: 'Held carts, newest first.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/HeldCartList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -161,12 +272,20 @@ posHeldCarts:
   post:
     operationId: holdCart
     tags: [pos]
-    summary: "Hold a cart (draft only; no stock reservation)"
+    summary: 'Hold a cart (draft only; no stock reservation)'
     x-erp-permissions: [pos.sell]
     security: *write
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/HoldCartRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/HoldCartRequest' } } },
+      }
     responses:
-      '201': { description: "The held cart.", content: { application/json: { schema: { $ref: './schemas.yaml#/HeldCart' } } } }
+      '201':
+        {
+          description: 'The held cart.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/HeldCart' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -178,12 +297,12 @@ posHeldCart:
   delete:
     operationId: deleteHeldCart
     tags: [pos]
-    summary: "Discard a held cart"
+    summary: 'Discard a held cart'
     x-erp-permissions: [pos.sell]
     security: *write
     parameters: [*id]
     responses:
-      '204': { description: "Discarded." }
+      '204': { description: 'Discarded.' }
       '400': *e400
       '401': *e401
       '403': *e403

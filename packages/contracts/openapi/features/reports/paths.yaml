@@ -1,3 +1,226 @@
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  reqFromDate:
+    &reqFromDate {
+      name: fromDate,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  reqToDate:
+    &reqToDate {
+      name: toDate,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  asOf:
+    &asOf {
+      name: asOf,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  accountId:
+    &accountId {
+      name: accountId,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  reqPartyId:
+    &reqPartyId {
+      name: partyId,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  optPartyId:
+    &optPartyId {
+      name: partyId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  branchId:
+    &branchId {
+      name: branchId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  kind: &kind { name: kind, in: query, required: true, schema: { type: string, enum: [AR, AP] } }
+  periodId:
+    &periodId {
+      name: periodId,
+      in: query,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+
+generalLedger:
+  get:
+    operationId: getGeneralLedger
+    tags: [reports]
+    summary: 'General ledger of one account with running balance and source drilldown'
+    x-erp-permissions: [reports.financial.read]
+    security: *read
+    parameters: [*accountId, *reqFromDate, *reqToDate, *optPartyId, *branchId]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/GeneralLedger' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+partyStatement:
+  get:
+    operationId: getPartyStatement
+    tags: [reports]
+    summary: 'Customer (AR) or vendor (AP) statement with open items'
+    x-erp-permissions: [reports.financial.read, accounting.open_item.read]
+    security: *read
+    parameters: [*reqPartyId, *kind, *reqFromDate, *reqToDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PartyStatement' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+aging:
+  get:
+    operationId: getAgingReport
+    tags: [reports]
+    summary: 'AR or AP aging by party'
+    x-erp-permissions: [reports.financial.read, accounting.open_item.read]
+    security: *read
+    parameters: [*kind, *asOf]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/AgingReport' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+profitAndLoss:
+  get:
+    operationId: getProfitAndLoss
+    tags: [reports]
+    summary: 'Profit and loss from posted GL'
+    x-erp-permissions: [reports.financial.read]
+    security: *read
+    parameters: [*reqFromDate, *reqToDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/ProfitAndLoss' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+balanceSheet:
+  get:
+    operationId: getBalanceSheet
+    tags: [reports]
+    summary: 'Balance sheet from posted GL including current earnings'
+    x-erp-permissions: [reports.financial.read]
+    security: *read
+    parameters: [*asOf]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/BalanceSheet' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+cashFlow:
+  get:
+    operationId: getCashFlow
+    tags: [reports]
+    summary: 'Direct-method cash flow over cash-equivalent financial accounts'
+    x-erp-permissions: [reports.financial.read]
+    security: *read
+    parameters: [*reqFromDate, *reqToDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CashFlow' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+taxSummary:
+  get:
+    operationId: getTaxSummary
+    tags: [reports]
+    summary: 'Output and input tax movements and net payable'
+    x-erp-permissions: [reports.financial.read]
+    security: *read
+    parameters: [*reqFromDate, *reqToDate]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/TaxSummary' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+closeChecklist:
+  get:
+    operationId: getPeriodCloseChecklist
+    tags: [reports]
+    summary: 'Period close checks: trial balance, subledgers vs control accounts, stock vs GL, shifts, bank reconciliation'
+    x-erp-permissions: [reports.financial.read, accounting.period.read]
+    security: *read
+    parameters: [*periodId]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CloseChecklist' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
 trialBalance:
   get:
     operationId: getTrialBalance
@@ -46,3 +269,157 @@ trialBalance:
         $ref: '../../shared/responses.yaml#/UnprocessableEntity'
       '500':
         $ref: '../../shared/responses.yaml#/InternalError'
+
+reportCatalog:
+  get:
+    operationId: listReports
+    tags: [reports]
+    summary: 'Operational report catalog'
+    x-erp-permissions: [reports.operational.read]
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200':
+        {
+          description: 'Reports.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/ReportCatalog' } } },
+        }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+reportTable:
+  get:
+    operationId: getReportTable
+    tags: [reports]
+    summary: 'Run an operational report (paged rows, full-filter totals)'
+    description: 'Module permissions apply per report (sales.read, inventory.read, purchasing.read, journal.read, payroll.read, hr.read, reports.financial.read). Cost and profit need inventory.cost.read.'
+    x-erp-permissions: [reports.operational.read]
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { $ref: './schemas.yaml#/ReportId' } }
+      - {
+          name: fromDate,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+        }
+      - {
+          name: toDate,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+        }
+      - {
+          name: asOf,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+        }
+      - {
+          name: groupBy,
+          in: query,
+          required: false,
+          schema: { type: string, minLength: 1, maxLength: 30 },
+        }
+      - {
+          name: warehouseId,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+        }
+      - {
+          name: days,
+          in: query,
+          required: false,
+          schema: { type: integer, minimum: 1, maximum: 3650 },
+        }
+      - { $ref: '../../shared/parameters.yaml#/Page' }
+      - { $ref: '../../shared/parameters.yaml#/PageSize' }
+    responses:
+      '200':
+        {
+          description: 'The report.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/ReportTable' } } },
+        }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+reportTableCsv:
+  get:
+    operationId: exportReportTable
+    tags: [reports]
+    summary: 'Export every row of a report as CSV (formula cells neutralised)'
+    x-erp-permissions: [reports.operational.read, reports.export]
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { $ref: './schemas.yaml#/ReportId' } }
+      - {
+          name: fromDate,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+        }
+      - {
+          name: toDate,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+        }
+      - {
+          name: asOf,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+        }
+      - {
+          name: groupBy,
+          in: query,
+          required: false,
+          schema: { type: string, minLength: 1, maxLength: 30 },
+        }
+      - {
+          name: warehouseId,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+        }
+      - {
+          name: days,
+          in: query,
+          required: false,
+          schema: { type: integer, minimum: 1, maximum: 3650 },
+        }
+    responses:
+      '200':
+        {
+          description: 'UTF-8 CSV with a header row and a totals row.',
+          content: { text/csv: { schema: { type: string } } },
+        }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+dashboard:
+  get:
+    operationId: getDashboard
+    tags: [reports]
+    summary: 'Home dashboard: key figures, alerts (expiry, low stock, open shifts) and a 14-day sales trend'
+    x-erp-permissions: [reports.operational.read]
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200':
+        {
+          description: 'Dashboard.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Dashboard' } } },
+        }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }

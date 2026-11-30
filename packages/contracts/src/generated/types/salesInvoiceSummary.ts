@@ -11,11 +11,12 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { BusinessDate } from './businessDate.ts';
 import type { Money } from './money.ts';
 import type { SalesInvoiceSummaryChannel } from './salesInvoiceSummaryChannel.ts';
+import type { SalesInvoiceSummaryReturnStatus } from './salesInvoiceSummaryReturnStatus.ts';
 import type { Uuid } from './uuid.ts';
 
 export interface SalesInvoiceSummary {
@@ -30,4 +31,7 @@ export interface SalesInvoiceSummary {
   creditAmount: Money;
   /** @nullable */
   shiftId: string | null;
+  /** @nullable */
+  salespersonName: string | null;
+  returnStatus: SalesInvoiceSummaryReturnStatus;
 }

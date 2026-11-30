@@ -1,1 +1,1 @@
-export {InventoryPage} from './pages/inventory-page.tsx';
+export { InventoryPage } from './pages/inventory-page.tsx';

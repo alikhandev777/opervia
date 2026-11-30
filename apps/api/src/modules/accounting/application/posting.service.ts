@@ -217,7 +217,10 @@ export class PostingService {
       );
     }
     if (entry.kind === 'SYSTEM') {
-      throw AppError.unprocessable('SOURCE_REVERSAL_REQUIRED', 'Correct this posting through its originating document.');
+      throw AppError.unprocessable(
+        'SOURCE_REVERSAL_REQUIRED',
+        'Correct this posting through its originating document.',
+      );
     }
     if (entry.kind === 'REVERSAL') {
       throw AppError.unprocessable(
@@ -277,20 +280,36 @@ export class PostingService {
    * permitted because the subledger document is the source of truth. The unique source index
    * (source_type, source_id, source_event) makes a duplicate posting impossible.
    */
-  async postSystem(tx: TransactionContext, orgId: string, command: SystemJournalCommand, actor: PostingActor): Promise<JournalRecord> {
+  async postSystem(
+    tx: TransactionContext,
+    orgId: string,
+    command: SystemJournalCommand,
+    actor: PostingActor,
+  ): Promise<JournalRecord> {
     const settings = await this.tenant.get(tx, orgId);
     const merged = new Map<string, SystemJournalLine>();
     for (const line of command.lines) {
       if (line.amount.isZero()) continue;
-      const key = [line.mappingKey ?? line.accountId, line.partyId ?? '', line.branchId ?? command.branchId ?? '', line.amount.isPositive() ? 'D' : 'C', line.description ?? ''].join('|');
+      const key = [
+        line.mappingKey ?? line.accountId,
+        line.partyId ?? '',
+        line.branchId ?? command.branchId ?? '',
+        line.amount.isPositive() ? 'D' : 'C',
+        line.description ?? '',
+      ].join('|');
       const prev = merged.get(key);
       merged.set(key, prev ? { ...prev, amount: prev.amount.plus(line.amount) } : line);
     }
     const resolved = [];
     for (const line of merged.values()) {
-      const mapping = line.accountId ? { accountId: line.accountId } : await this.mappings.get(tx, orgId, line.mappingKey as string);
+      const mapping = line.accountId
+        ? { accountId: line.accountId }
+        : await this.mappings.get(tx, orgId, line.mappingKey as string);
       if (!mapping) {
-        throw AppError.unprocessable('MAPPING_MISSING', `Account mapping ${line.mappingKey} is not configured for this organization.`);
+        throw AppError.unprocessable(
+          'MAPPING_MISSING',
+          `Account mapping ${line.mappingKey} is not configured for this organization.`,
+        );
       }
       const abs = line.amount.abs().toFixed(settings.currencyMinorUnits);
       resolved.push({
@@ -321,15 +340,60 @@ export class PostingService {
     return this.postDraft(tx, orgId, draft.id, { ...actor, branchId: null }, { system: true });
   }
 
+  /** Resolve the drawer and validate an explicitly selected counter account before a cash event. */
+  async cashEventAccounts(
+    tx: TransactionContext,
+    orgId: string,
+    counterId: string,
+    type: 'PAY_IN' | 'PAY_OUT',
+  ) {
+    const cash = await this.mappings.get(tx, orgId, 'CASH_ON_HAND');
+    if (!cash) throw AppError.unprocessable('MAPPING_MISSING', 'Cash on hand is not configured.');
+    const rows = await this.accounts.lockForPosting(tx, orgId, [cash.accountId, counterId]);
+    const drawer = rows.find((row) => row.id === cash.accountId);
+    const counter = rows.find((row) => row.id === counterId);
+    const eligible =
+      counter &&
+      counter.status === 'ACTIVE' &&
+      counter.isPosting &&
+      !counter.isControl &&
+      ((counter.accountType === 'ASSET' && ['CASH', 'BANK'].includes(counter.subtype ?? '')) ||
+        (type === 'PAY_OUT' && counter.accountType === 'EXPENSE'));
+    if (
+      !drawer ||
+      drawer.status !== 'ACTIVE' ||
+      !drawer.isPosting ||
+      drawer.isControl ||
+      drawer.accountType !== 'ASSET' ||
+      !eligible ||
+      cash.accountId === counterId
+    ) {
+      throw AppError.unprocessable(
+        'INVALID_CASH_ACCOUNT',
+        'Select a distinct active cash/bank account, or an expense account for a pay-out.',
+      );
+    }
+    return { cashAccountId: cash.accountId, counterAccountId: counterId };
+  }
+
   /**
    * Period gate for subledger events that may not produce a journal (e.g. a same-account stock
    * transfer): the business date must fall in an open (or, with permission, soft-closed) period.
    */
-  async assertPostingDate(tx: TransactionContext, orgId: string, businessDate: string, actor: PostingActor): Promise<void> {
+  async assertPostingDate(
+    tx: TransactionContext,
+    orgId: string,
+    businessDate: string,
+    actor: PostingActor,
+  ): Promise<void> {
     const period = await this.fiscal.periodForDate(tx, orgId, businessDate);
-    if (!period) throw AppError.unprocessable('PERIOD_NOT_FOUND', `No fiscal period covers ${businessDate}.`);
+    if (!period)
+      throw AppError.unprocessable('PERIOD_NOT_FOUND', `No fiscal period covers ${businessDate}.`);
     if (period.status === 'CLOSED') {
-      throw AppError.unprocessable('PERIOD_CLOSED', `The fiscal period containing ${businessDate} is closed.`);
+      throw AppError.unprocessable(
+        'PERIOD_CLOSED',
+        `The fiscal period containing ${businessDate} is closed.`,
+      );
     }
     if (period.status === 'SOFT_CLOSED' && !actor.permissions.has('journal.post_soft_closed')) {
       throw AppError.unprocessable(

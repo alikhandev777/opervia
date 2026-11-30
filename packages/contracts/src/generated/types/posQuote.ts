@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { BusinessDate } from './businessDate.ts';
 import type { CurrencyCode } from './currencyCode.ts';
@@ -21,6 +21,11 @@ import type { SaleTotals } from './saleTotals.ts';
 export interface PosQuote {
   currency: CurrencyCode;
   businessDate: BusinessDate;
+  /**
+     * Economic snapshot fingerprint for later checkout revalidation; not an authorization token or stock reservation.
+     * @pattern ^[a-f0-9]{64}$
+     */
+  quoteVersion: string;
   lines: PosQuoteLine[];
   totals: SaleTotals;
 }

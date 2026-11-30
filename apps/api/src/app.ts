@@ -27,10 +27,15 @@ import { InventoryModule } from './modules/inventory/public.ts';
 import { PurchasingModule } from './modules/purchasing/public.ts';
 import { OrganizationModule } from './modules/organization/public.ts';
 import { PartiesModule } from './modules/parties/public.ts';
+import { PosModule } from './modules/pos/public.ts';
 import { ReportsModule } from './modules/reports/public.ts';
 import { RolesModule } from './modules/roles/public.ts';
 import { SystemModule } from './modules/system/public.ts';
 import { TaxModule } from './modules/tax/public.ts';
+import { TreasuryModule } from './modules/treasury/public.ts';
+import { HrModule } from './modules/hr/public.ts';
+import { CommissionsModule } from './modules/commissions/public.ts';
+import { PayrollModule } from './modules/payroll/public.ts';
 import { UsersModule } from './modules/users/public.ts';
 
 export const API_PREFIX = 'api/v1';
@@ -58,6 +63,11 @@ export class AppModule {
         PurchasingModule,
         TaxModule,
         PartiesModule,
+        TreasuryModule,
+        HrModule,
+        CommissionsModule,
+        PayrollModule,
+        PosModule,
         AccountingModule,
         ReportsModule,
         AuditModule,

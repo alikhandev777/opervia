@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import * as zod from 'zod';
 
@@ -564,4 +564,63 @@ export const UpdateVendorResponse = zod.strictObject({
   "createdAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
   "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
 })
+
+/**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import customers and vendors from spreadsheet rows
+ */
+export const importPartiesBodyDryRunDefault = true;
+export const importPartiesBodyRowsItemCodeMax = 30;
+
+export const importPartiesBodyRowsItemNameMax = 200;
+
+export const importPartiesBodyRowsItemPhoneMax = 40;
+
+export const importPartiesBodyRowsItemEmailMax = 200;
+
+export const importPartiesBodyRowsItemTaxRegistrationNoMax = 40;
+
+export const importPartiesBodyRowsItemCityMax = 120;
+
+export const importPartiesBodyRowsItemCreditLimitRegExp = new RegExp('^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$');
+export const importPartiesBodyRowsMax = 2000;
+
+
+
+export const ImportPartiesBody = zod.strictObject({
+  "dryRun": zod.boolean().default(importPartiesBodyDryRunDefault),
+  "rows": zod.array(zod.strictObject({
+  "role": zod.enum(['CUSTOMER', 'VENDOR']),
+  "code": zod.string().max(importPartiesBodyRowsItemCodeMax).nullish(),
+  "name": zod.string().min(1).max(importPartiesBodyRowsItemNameMax),
+  "phone": zod.string().max(importPartiesBodyRowsItemPhoneMax).nullish(),
+  "email": zod.string().max(importPartiesBodyRowsItemEmailMax).nullish(),
+  "taxRegistrationNo": zod.string().max(importPartiesBodyRowsItemTaxRegistrationNoMax).nullish(),
+  "city": zod.string().max(importPartiesBodyRowsItemCityMax).nullish(),
+  "creditLimit": zod.string().regex(importPartiesBodyRowsItemCreditLimitRegExp).nullish()
+})).min(1).max(importPartiesBodyRowsMax)
+})
+
+export const importPartiesResponseCreatedMin = 0;
+
+export const importPartiesResponseSkippedMin = 0;
+
+export const importPartiesResponseFailedMin = 0;
+
+
+
+
+export const ImportPartiesResponse = zod.strictObject({
+  "dryRun": zod.boolean(),
+  "created": zod.int().min(importPartiesResponseCreatedMin),
+  "skipped": zod.int().min(importPartiesResponseSkippedMin),
+  "failed": zod.int().min(importPartiesResponseFailedMin),
+  "documentId": zod.uuid().nullish().describe('Draft document created by the import (opening stock adjustment).'),
+  "rows": zod.array(zod.strictObject({
+  "row": zod.int().min(1),
+  "status": zod.enum(['VALID', 'CREATED', 'EXISTS', 'INVALID']),
+  "message": zod.string().nullable(),
+  "id": zod.uuid().nullable()
+}))
+}).describe('Row-by-row outcome. Rows whose key already exists are skipped, so re-running an import never duplicates.')
 

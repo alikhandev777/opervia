@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type {
   BadRequestResponse,
@@ -20,6 +20,8 @@ import type {
   DispatchStockTransferHeaders,
   ExpiringLotList,
   ForbiddenResponse,
+  ImportOpeningStockRequest,
+  ImportResult,
   InternalErrorResponse,
   InventoryItemList,
   ListExpiringLotsParams,
@@ -2141,4 +2143,79 @@ export const useCancelStockCount = <TError = ErrorType<BadRequestResponse | Unau
         TContext
       > => {
       return useMutation(getCancelStockCountMutationOptions(options), queryClient);
+    }
+    export const getImportOpeningStockUrl = () => {
+
+
+
+
+  return `/imports/opening-stock`
+}
+
+/**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import opening stock rows into a draft opening adjustment
+ */
+export const importOpeningStock = async (importOpeningStockRequest: ImportOpeningStockRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResult> => {
+
+  return apiFetch<ImportResult>(getImportOpeningStockUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(importOpeningStockRequest)
+  }
+);}
+
+
+
+
+
+export const getImportOpeningStockMutationKey = () => ['importOpeningStock'] as const;
+
+export const getImportOpeningStockMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importOpeningStock>>, TError,ImportOpeningStockMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importOpeningStock>>, TError,ImportOpeningStockMutationVariables, TContext> => {
+
+const mutationKey = getImportOpeningStockMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importOpeningStock>>, ImportOpeningStockMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importOpeningStock(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportOpeningStockMutationResult = NonNullable<Awaited<ReturnType<typeof importOpeningStock>>>
+    export type ImportOpeningStockMutationBody = ImportOpeningStockRequest
+    export type ImportOpeningStockMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type ImportOpeningStockMutationVariables = {data: ImportOpeningStockRequest}
+
+    /**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import opening stock rows into a draft opening adjustment
+ */
+export const useImportOpeningStock = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importOpeningStock>>, TError,ImportOpeningStockMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importOpeningStock>>,
+        TError,
+        ImportOpeningStockMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportOpeningStockMutationOptions(options), queryClient);
     }

@@ -1,0 +1,331 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  money: &money { $ref: '../../shared/schemas.yaml#/Money' }
+  posMoney:
+    &posMoney {
+      type: string,
+      pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+      description: 'Positive exact decimal.',
+    }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  text: &text { type: [string, 'null'] }
+  version: &version { type: integer, minimum: 1 }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+
+PayrollLineKind:
+  type: string
+  enum: [EARNING, DEDUCTION, EMPLOYER_CONTRIBUTION, COMMISSION, ADVANCE_RECOVERY]
+PayrollLine:
+  type: object
+  additionalProperties: false
+  required: [id, kind, code, name, amount, source, reason]
+  properties:
+    id: *uuid
+    kind: { $ref: '#/PayrollLineKind' }
+    code: { type: string }
+    name: { type: string }
+    amount: *money
+    source: { type: string, enum: [CALCULATED, ADJUSTMENT] }
+    reason: *text
+PayrollRunEmployee:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      employeeId,
+      employeeCode,
+      employeeName,
+      payableDays,
+      periodDays,
+      gross,
+      deductions,
+      employerCost,
+      commission,
+      advanceRecovery,
+      net,
+      paidAmount,
+      paymentStatus,
+      exception,
+      lines,
+    ]
+  properties:
+    id: *uuid
+    employeeId: *uuid
+    employeeCode: { type: string }
+    employeeName: { type: string }
+    payableDays: { type: string }
+    periodDays: { type: integer }
+    gross: *money
+    deductions: *money
+    employerCost: *money
+    commission: *money
+    advanceRecovery: *money
+    net: *money
+    paidAmount: *money
+    paymentStatus: { type: string, enum: [UNPAID, PARTIALLY_PAID, PAID] }
+    exception: { type: [string, 'null'], description: 'NEGATIVE_NET_PAY blocks approval.' }
+    lines: { type: array, items: { $ref: '#/PayrollLine' } }
+PayrollTotals:
+  type: object
+  additionalProperties: false
+  required: [gross, deductions, employerCost, commission, advanceRecovery, net, paid]
+  properties:
+    gross: *money
+    deductions: *money
+    employerCost: *money
+    commission: *money
+    advanceRecovery: *money
+    net: *money
+    paid: *money
+PayrollRun:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      documentNumber,
+      kind,
+      periodStart,
+      periodEnd,
+      branchId,
+      status,
+      paymentStatus,
+      notes,
+      totals,
+      employees,
+      journalEntryId,
+      preparedBy,
+      approvedBy,
+      approvedAt,
+      createdAt,
+      version,
+    ]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    kind: { type: string, enum: [REGULAR, SUPPLEMENTAL] }
+    periodStart: *date
+    periodEnd: *date
+    branchId: *nullableUuid
+    status: { type: string, enum: [DRAFT, APPROVED, CANCELLED] }
+    paymentStatus: { type: string, enum: [UNPAID, PARTIALLY_PAID, PAID] }
+    notes: *text
+    totals: { $ref: '#/PayrollTotals' }
+    employees: { type: array, items: { $ref: '#/PayrollRunEmployee' } }
+    journalEntryId: *nullableUuid
+    preparedBy: *uuid
+    approvedBy: *nullableUuid
+    approvedAt: { type: [string, 'null'], format: date-time }
+    createdAt: *ts
+    version: *version
+PayrollRunSummary:
+  type: object
+  additionalProperties: false
+  required:
+    [id, documentNumber, kind, periodStart, periodEnd, status, paymentStatus, employeeCount, totals]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    kind: { type: string, enum: [REGULAR, SUPPLEMENTAL] }
+    periodStart: *date
+    periodEnd: *date
+    status: { type: string, enum: [DRAFT, APPROVED, CANCELLED] }
+    paymentStatus: { type: string, enum: [UNPAID, PARTIALLY_PAID, PAID] }
+    employeeCount: { type: integer, minimum: 0 }
+    totals: { $ref: '#/PayrollTotals' }
+PayrollRunList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/PayrollRunSummary' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreatePayrollRunRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, periodStart, periodEnd]
+  description: |
+    Calculates a DRAFT for active employees with a compensation version effective by the period end
+    (optionally limited to a branch or explicit employees). A REGULAR run is unique per employee and
+    period; SUPPLEMENTAL runs pay only adjustments and commission.
+  properties:
+    kind: { type: string, enum: [REGULAR, SUPPLEMENTAL] }
+    periodStart: *date
+    periodEnd: *date
+    branchId: *nullableUuid
+    employeeIds: { type: array, maxItems: 500, items: *uuid }
+    notes: { type: [string, 'null'], maxLength: 500 }
+PayrollAdjustmentRequest:
+  type: object
+  additionalProperties: false
+  required: [employeeId, kind, name, amount, reason, version]
+  properties:
+    employeeId: *uuid
+    kind: { type: string, enum: [EARNING, DEDUCTION, EMPLOYER_CONTRIBUTION] }
+    name: { type: string, minLength: 1, maxLength: 120 }
+    amount: *posMoney
+    reason: { type: string, minLength: 3, maxLength: 300 }
+    version: *version
+PayrollRunCommand:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    version: *version
+    reason: { type: [string, 'null'], maxLength: 300 }
+PayPayrollRunRequest:
+  type: object
+  additionalProperties: false
+  required: [financialAccountId, businessDate]
+  description: Pays the listed employees (default every unpaid balance). Partial amounts are allowed.
+  properties:
+    financialAccountId: *uuid
+    businessDate: *date
+    reference: { type: [string, 'null'], maxLength: 80 }
+    allocations:
+      type: array
+      maxItems: 500
+      items:
+        type: object
+        additionalProperties: false
+        required: [employeeId, amount]
+        properties:
+          employeeId: *uuid
+          amount: *posMoney
+PayrollPayment:
+  type: object
+  additionalProperties: false
+  required:
+    [id, documentNumber, runId, financialAccountId, businessDate, amount, reference, journalEntryId]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    runId: *uuid
+    financialAccountId: *uuid
+    businessDate: *date
+    amount: *money
+    reference: *text
+    journalEntryId: *uuid
+Payslip:
+  type: object
+  additionalProperties: false
+  description: Generated on request; payment status is as of generation.
+  required:
+    [
+      organizationName,
+      runNumber,
+      periodStart,
+      periodEnd,
+      employeeCode,
+      employeeName,
+      designation,
+      departmentName,
+      payableDays,
+      periodDays,
+      earnings,
+      deductions,
+      gross,
+      totalDeductions,
+      net,
+      paidAmount,
+      paymentStatus,
+      generatedAt,
+    ]
+  properties:
+    organizationName: { type: string }
+    runNumber: { type: string }
+    periodStart: *date
+    periodEnd: *date
+    employeeCode: { type: string }
+    employeeName: { type: string }
+    designation: *text
+    departmentName: *text
+    payableDays: { type: string }
+    periodDays: { type: integer }
+    earnings: { type: array, items: { $ref: '#/PayrollLine' } }
+    deductions: { type: array, items: { $ref: '#/PayrollLine' } }
+    gross: *money
+    totalDeductions: *money
+    net: *money
+    paidAmount: *money
+    paymentStatus: { type: string, enum: [UNPAID, PARTIALLY_PAID, PAID] }
+    generatedAt: *ts
+BankSheet:
+  type: object
+  additionalProperties: false
+  description: Outstanding net pay per employee for a bank payout file. Generating it does not mark anything paid.
+  required: [runNumber, rows, total]
+  properties:
+    runNumber: { type: string }
+    rows:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [employeeCode, employeeName, bankName, accountTitle, accountNumber, amount]
+        properties:
+          employeeCode: { type: string }
+          employeeName: { type: string }
+          bankName: *text
+          accountTitle: *text
+          accountNumber: *text
+          amount: *money
+    total: *money
+
+EmployeeAdvance:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      documentNumber,
+      employeeId,
+      employeeName,
+      financialAccountId,
+      businessDate,
+      amount,
+      installmentAmount,
+      recoveredAmount,
+      outstanding,
+      reason,
+      journalEntryId,
+    ]
+  properties:
+    id: *uuid
+    documentNumber: { type: string }
+    employeeId: *uuid
+    employeeName: { type: string }
+    financialAccountId: *uuid
+    businessDate: *date
+    amount: *money
+    installmentAmount: *money
+    recoveredAmount: *money
+    outstanding: *money
+    reason: { type: string }
+    journalEntryId: *uuid
+EmployeeAdvanceList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/EmployeeAdvance' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateEmployeeAdvanceRequest:
+  type: object
+  additionalProperties: false
+  required: [employeeId, financialAccountId, businessDate, amount, installmentAmount, reason]
+  properties:
+    employeeId: *uuid
+    financialAccountId: *uuid
+    businessDate: *date
+    amount: *posMoney
+    installmentAmount: *posMoney
+    reason: { type: string, minLength: 3, maxLength: 300 }

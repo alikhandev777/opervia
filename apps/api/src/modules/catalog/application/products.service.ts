@@ -8,7 +8,10 @@ import type { PageRequest } from '../../../core/http/pagination.ts';
 import { AuditService } from '../../../core/platform/audit.service.ts';
 import { NumberingService } from '../../../core/platform/numbering.service.ts';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
-import { businessToday, TenantSettingsService } from '../../../core/tenancy/tenant-settings.service.ts';
+import {
+  businessToday,
+  TenantSettingsService,
+} from '../../../core/tenancy/tenant-settings.service.ts';
 import { CatalogRepository } from '../infrastructure/catalog.repository.ts';
 import { PricingService } from './pricing.service.ts';
 import { amountText, imageUrl, presentProduct } from './presenters.ts';
@@ -44,21 +47,42 @@ const normalizeSku = (s: string) => s.trim().toUpperCase();
 
 /** Maps tenant-qualified FK/unique violations to business errors (never SQL text). */
 function mapCatalogError(error: unknown): never {
-  if (isPgError(error, PG.uniqueViolation, 'product_variants_org_sku_uq')) throw AppError.conflict('DUPLICATE_SKU', 'This SKU is already used.');
-  if (isPgError(error, PG.uniqueViolation, 'product_barcodes_org_code_uq')) throw AppError.conflict('DUPLICATE_BARCODE', 'This barcode is already assigned.');
+  if (isPgError(error, PG.uniqueViolation, 'product_variants_org_sku_uq'))
+    throw AppError.conflict('DUPLICATE_SKU', 'This SKU is already used.');
+  if (isPgError(error, PG.uniqueViolation, 'product_barcodes_org_code_uq'))
+    throw AppError.conflict('DUPLICATE_BARCODE', 'This barcode is already assigned.');
   const fk: Record<string, [string, string]> = {
-    products_category_fk: ['CATEGORY_NOT_FOUND', 'The category does not exist in this organization.'],
+    products_category_fk: [
+      'CATEGORY_NOT_FOUND',
+      'The category does not exist in this organization.',
+    ],
     products_brand_fk: ['BRAND_NOT_FOUND', 'The brand does not exist in this organization.'],
     products_base_unit_fk: ['UNIT_NOT_FOUND', 'The base unit does not exist in this organization.'],
-    products_purchase_unit_fk: ['UNIT_NOT_FOUND', 'The purchase unit does not exist in this organization.'],
+    products_purchase_unit_fk: [
+      'UNIT_NOT_FOUND',
+      'The purchase unit does not exist in this organization.',
+    ],
     products_sale_unit_fk: ['UNIT_NOT_FOUND', 'The sale unit does not exist in this organization.'],
-    products_sale_tax_fk: ['TAX_GROUP_NOT_FOUND', 'The sale tax group does not exist in this organization.'],
-    products_purchase_tax_fk: ['TAX_GROUP_NOT_FOUND', 'The purchase tax group does not exist in this organization.'],
-    product_unit_conversions_unit_fk: ['UNIT_NOT_FOUND', 'A conversion unit does not exist in this organization.'],
-    product_barcodes_unit_fk: ['UNIT_NOT_FOUND', 'The barcode unit does not exist in this organization.'],
+    products_sale_tax_fk: [
+      'TAX_GROUP_NOT_FOUND',
+      'The sale tax group does not exist in this organization.',
+    ],
+    products_purchase_tax_fk: [
+      'TAX_GROUP_NOT_FOUND',
+      'The purchase tax group does not exist in this organization.',
+    ],
+    product_unit_conversions_unit_fk: [
+      'UNIT_NOT_FOUND',
+      'A conversion unit does not exist in this organization.',
+    ],
+    product_barcodes_unit_fk: [
+      'UNIT_NOT_FOUND',
+      'The barcode unit does not exist in this organization.',
+    ],
   };
   for (const [constraint, [code, detail]] of Object.entries(fk)) {
-    if (isPgError(error, PG.foreignKeyViolation, constraint)) throw AppError.unprocessable(code, detail);
+    if (isPgError(error, PG.foreignKeyViolation, constraint))
+      throw AppError.unprocessable(code, detail);
   }
   throw error;
 }
@@ -90,7 +114,11 @@ export class ProductsService {
       this.repository.conversions(db, auth.organizationId, productId),
       this.repository.images(db, auth.organizationId, productId),
     ]);
-    return presentProduct({ product, variants, barcodes, prices, conversions, images }, settings.currencyMinorUnits, this.costsVisible(auth));
+    return presentProduct(
+      { product, variants, barcodes, prices, conversions, images },
+      settings.currencyMinorUnits,
+      this.costsVisible(auth),
+    );
   }
 
   async list(
@@ -99,7 +127,13 @@ export class ProductsService {
     page: PageRequest,
   ): Promise<ProductList> {
     const settings = await this.tenant.get(this.uow.db, auth.organizationId);
-    const { rows, total } = await this.repository.listProducts(this.uow.db, auth.organizationId, filters, businessToday(settings.timezone), page);
+    const { rows, total } = await this.repository.listProducts(
+      this.uow.db,
+      auth.organizationId,
+      filters,
+      businessToday(settings.timezone),
+      page,
+    );
     return {
       items: rows.map((r) => ({
         id: r.product.id,
@@ -123,19 +157,40 @@ export class ProductsService {
   }
 
   /** Lot/expiry/service rules and unit coverage (spec §8.1). */
-  private async validateRules(tx: Db, orgId: string, productId: string | null, p: Required<Pick<ProductInput, 'productType' | 'trackLots' | 'trackExpiry'>> & ProductInput) {
-    if (p.trackExpiry && !p.trackLots) throw AppError.unprocessable('EXPIRY_REQUIRES_LOTS', 'Expiry tracking requires lot tracking.');
+  private async validateRules(
+    tx: Db,
+    orgId: string,
+    productId: string | null,
+    p: Required<Pick<ProductInput, 'productType' | 'trackLots' | 'trackExpiry'>> & ProductInput,
+  ) {
+    if (p.trackExpiry && !p.trackLots)
+      throw AppError.unprocessable(
+        'EXPIRY_REQUIRES_LOTS',
+        'Expiry tracking requires lot tracking.',
+      );
     if (p.productType !== 'STOCK' && (p.trackLots || p.trackExpiry)) {
-      throw AppError.unprocessable('SERVICE_CANNOT_TRACK_LOTS', 'Only stock products can track lots or expiry.');
+      throw AppError.unprocessable(
+        'SERVICE_CANNOT_TRACK_LOTS',
+        'Only stock products can track lots or expiry.',
+      );
     }
-    if (p.shelfLifeDays && !p.trackExpiry) throw AppError.unprocessable('SHELF_LIFE_REQUIRES_EXPIRY', 'Shelf life applies only to expiry-tracked products.');
+    if (p.shelfLifeDays && !p.trackExpiry)
+      throw AppError.unprocessable(
+        'SHELF_LIFE_REQUIRES_EXPIRY',
+        'Shelf life applies only to expiry-tracked products.',
+      );
     const base = p.baseUnitId;
-    const needing = [p.purchaseUnitId, p.saleUnitId].filter((u): u is string => Boolean(u) && u !== base);
+    const needing = [p.purchaseUnitId, p.saleUnitId].filter(
+      (u): u is string => Boolean(u) && u !== base,
+    );
     if (needing.length) {
       const conversions = productId ? await this.repository.conversions(tx, orgId, productId) : [];
       const missing = needing.filter((u) => !conversions.some((c) => c.unitId === u));
       if (missing.length) {
-        throw AppError.unprocessable('UNIT_CONVERSION_REQUIRED', 'Purchase and sale units other than the base unit need a unit conversion.');
+        throw AppError.unprocessable(
+          'UNIT_CONVERSION_REQUIRED',
+          'Purchase and sale units other than the base unit need a unit conversion.',
+        );
       }
     }
   }
@@ -163,13 +218,31 @@ export class ProductsService {
   ): Promise<Product> {
     const dv = input.defaultVariant ?? {};
     if ((dv.retailPrice || dv.mrp) && !auth.permissions.has('catalog.price.manage')) {
-      return Promise.reject(new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: catalog.price.manage'));
+      return Promise.reject(
+        new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'Forbidden',
+          'Missing permission: catalog.price.manage',
+        ),
+      );
     }
     if (dv.referenceCost && !this.costsVisible(auth)) {
-      return Promise.reject(new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: catalog.cost.read'));
+      return Promise.reject(
+        new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'Forbidden',
+          'Missing permission: catalog.cost.read',
+        ),
+      );
     }
     return this.uow.run(async (tx) => {
-      const rules = { ...input, trackLots: input.trackLots ?? false, trackExpiry: input.trackExpiry ?? false };
+      const rules = {
+        ...input,
+        trackLots: input.trackLots ?? false,
+        trackExpiry: input.trackExpiry ?? false,
+      };
       await this.validateRules(tx, auth.organizationId, null, rules);
       try {
         const { defaultVariant: _dv, ...fields } = input;
@@ -187,12 +260,28 @@ export class ProductsService {
           referenceCost: dv.referenceCost ?? null,
         });
         if (dv.barcode) {
-          await this.repository.insertBarcode(tx, { orgId: auth.organizationId, variantId: variant.id, barcode: normalizeBarcode(dv.barcode) });
+          await this.repository.insertBarcode(tx, {
+            orgId: auth.organizationId,
+            variantId: variant.id,
+            barcode: normalizeBarcode(dv.barcode),
+          });
         }
         const settings = await this.tenant.get(tx, auth.organizationId);
         const from = dv.priceEffectiveFrom ?? businessToday(settings.timezone);
-        if (dv.retailPrice) await this.pricing.setPriceInTx(tx, auth, variant.id, { priceType: 'RETAIL', amount: dv.retailPrice, effectiveFrom: from, reason: 'Initial price' });
-        if (dv.mrp) await this.pricing.setPriceInTx(tx, auth, variant.id, { priceType: 'MRP', amount: dv.mrp, effectiveFrom: from, reason: 'Initial price' });
+        if (dv.retailPrice)
+          await this.pricing.setPriceInTx(tx, auth, variant.id, {
+            priceType: 'RETAIL',
+            amount: dv.retailPrice,
+            effectiveFrom: from,
+            reason: 'Initial price',
+          });
+        if (dv.mrp)
+          await this.pricing.setPriceInTx(tx, auth, variant.id, {
+            priceType: 'MRP',
+            amount: dv.mrp,
+            effectiveFrom: from,
+            reason: 'Initial price',
+          });
         await this.audit.record(tx, {
           orgId: auth.organizationId,
           actorUserId: auth.userId,
@@ -210,7 +299,11 @@ export class ProductsService {
     });
   }
 
-  update(auth: OrgAuthContext, id: string, input: ProductInput & { version: number }): Promise<Product> {
+  update(
+    auth: OrgAuthContext,
+    id: string,
+    input: ProductInput & { version: number },
+  ): Promise<Product> {
     return this.uow.run(async (tx) => {
       const before = await this.repository.getProduct(tx, auth.organizationId, id, true);
       if (!before) throw AppError.notFound('Product');
@@ -244,14 +337,22 @@ export class ProductsService {
     });
   }
 
-  replaceConversions(auth: OrgAuthContext, id: string, conversions: { unitId: string; factor: string }[]): Promise<Product> {
+  replaceConversions(
+    auth: OrgAuthContext,
+    id: string,
+    conversions: { unitId: string; factor: string }[],
+  ): Promise<Product> {
     return this.uow.run(async (tx) => {
       const product = await this.repository.getProduct(tx, auth.organizationId, id, true);
       if (!product) throw AppError.notFound('Product');
       if (conversions.some((c) => c.unitId === product.baseUnitId)) {
-        throw AppError.unprocessable('INVALID_CONVERSION', 'The base unit cannot have a conversion.');
+        throw AppError.unprocessable(
+          'INVALID_CONVERSION',
+          'The base unit cannot have a conversion.',
+        );
       }
-      if (conversions.some((c) => Number(c.factor) <= 0)) throw AppError.unprocessable('INVALID_CONVERSION', 'Factors must be greater than zero.');
+      if (conversions.some((c) => Number(c.factor) <= 0))
+        throw AppError.unprocessable('INVALID_CONVERSION', 'Factors must be greater than zero.');
       if (new Set(conversions.map((c) => c.unitId)).size !== conversions.length) {
         throw AppError.unprocessable('INVALID_CONVERSION', 'Each unit may appear once.');
       }
@@ -263,7 +364,8 @@ export class ProductsService {
       await this.validateRules(tx, auth.organizationId, id, {
         ...product,
         productType: product.productType as ProductType,
-      } as Required<Pick<ProductInput, 'productType' | 'trackLots' | 'trackExpiry'>> & ProductInput);
+      } as Required<Pick<ProductInput, 'productType' | 'trackLots' | 'trackExpiry'>> &
+        ProductInput);
       await this.audit.record(tx, {
         orgId: auth.organizationId,
         actorUserId: auth.userId,
@@ -280,10 +382,23 @@ export class ProductsService {
   createVariant(
     auth: OrgAuthContext,
     productId: string,
-    input: { sku?: string; name: string; attributes?: Record<string, string>; referenceCost?: string; barcode?: string },
+    input: {
+      sku?: string;
+      name: string;
+      attributes?: Record<string, string>;
+      referenceCost?: string;
+      barcode?: string;
+    },
   ): Promise<Product> {
     if (input.referenceCost && !this.costsVisible(auth)) {
-      return Promise.reject(new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: catalog.cost.read'));
+      return Promise.reject(
+        new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'Forbidden',
+          'Missing permission: catalog.cost.read',
+        ),
+      );
     }
     return this.uow.run(async (tx) => {
       const product = await this.repository.getProduct(tx, auth.organizationId, productId, true);
@@ -298,7 +413,11 @@ export class ProductsService {
           referenceCost: input.referenceCost ?? null,
         });
         if (input.barcode) {
-          await this.repository.insertBarcode(tx, { orgId: auth.organizationId, variantId: variant.id, barcode: normalizeBarcode(input.barcode) });
+          await this.repository.insertBarcode(tx, {
+            orgId: auth.organizationId,
+            variantId: variant.id,
+            barcode: normalizeBarcode(input.barcode),
+          });
         }
         await this.audit.record(tx, {
           orgId: auth.organizationId,
@@ -320,20 +439,42 @@ export class ProductsService {
   updateVariant(
     auth: OrgAuthContext,
     variantId: string,
-    input: { name?: string; attributes?: Record<string, string>; referenceCost?: string | null; status?: Status; version: number },
+    input: {
+      name?: string;
+      attributes?: Record<string, string>;
+      referenceCost?: string | null;
+      status?: Status;
+      version: number;
+    },
   ): Promise<Product> {
     if (input.referenceCost !== undefined && !this.costsVisible(auth)) {
-      return Promise.reject(new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: catalog.cost.read'));
+      return Promise.reject(
+        new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'Forbidden',
+          'Missing permission: catalog.cost.read',
+        ),
+      );
     }
     return this.uow.run(async (tx) => {
       const before = await this.repository.getVariant(tx, auth.organizationId, variantId, true);
       if (!before) throw AppError.notFound('Variant');
       if (input.status === 'INACTIVE' && before.isDefault) {
-        throw AppError.unprocessable('DEFAULT_VARIANT_REQUIRED', 'The default variant cannot be deactivated; deactivate the product instead.');
+        throw AppError.unprocessable(
+          'DEFAULT_VARIANT_REQUIRED',
+          'The default variant cannot be deactivated; deactivate the product instead.',
+        );
       }
       const { version, ...patch } = input;
       if (patch.name) patch.name = patch.name.trim();
-      const row = await this.repository.updateVariant(tx, auth.organizationId, variantId, version, patch);
+      const row = await this.repository.updateVariant(
+        tx,
+        auth.organizationId,
+        variantId,
+        version,
+        patch,
+      );
       if (!row) throw AppError.staleVersion();
       await this.audit.record(tx, {
         orgId: auth.organizationId,
@@ -349,14 +490,34 @@ export class ProductsService {
     });
   }
 
-  addBarcode(auth: OrgAuthContext, variantId: string, input: { barcode: string; unitId?: string | null }): Promise<ProductBarcode> {
+  addBarcode(
+    auth: OrgAuthContext,
+    variantId: string,
+    input: { barcode: string; unitId?: string | null },
+  ): Promise<ProductBarcode> {
     return this.uow.run(async (tx) => {
       const variant = await this.repository.getVariant(tx, auth.organizationId, variantId);
       if (!variant) throw AppError.notFound('Variant');
       if (input.unitId) {
-        const product = await this.repository.getProduct(tx, auth.organizationId, variant.productId);
-        const factor = input.unitId === product?.baseUnitId ? '1' : await this.repository.conversionFactor(tx, auth.organizationId, variant.productId, input.unitId);
-        if (!factor) throw AppError.unprocessable('UNIT_CONVERSION_REQUIRED', 'Add a unit conversion before assigning a packaging barcode.');
+        const product = await this.repository.getProduct(
+          tx,
+          auth.organizationId,
+          variant.productId,
+        );
+        const factor =
+          input.unitId === product?.baseUnitId
+            ? '1'
+            : await this.repository.conversionFactor(
+                tx,
+                auth.organizationId,
+                variant.productId,
+                input.unitId,
+              );
+        if (!factor)
+          throw AppError.unprocessable(
+            'UNIT_CONVERSION_REQUIRED',
+            'Add a unit conversion before assigning a packaging barcode.',
+          );
       }
       let row;
       try {
@@ -404,11 +565,21 @@ export class ProductsService {
     const match = await this.repository.lookup(db, auth.organizationId, code.trim());
     if (!match) throw AppError.notFound('Barcode or SKU');
     const settings = await this.tenant.get(db, auth.organizationId);
-    const prices = await this.repository.currentPrices(db, auth.organizationId, [match.variant.id], businessToday(settings.timezone));
+    const prices = await this.repository.currentPrices(
+      db,
+      auth.organizationId,
+      [match.variant.id],
+      businessToday(settings.timezone),
+    );
     const factor = match.unitId
       ? match.unitId === match.product.baseUnitId
         ? '1'
-        : ((await this.repository.conversionFactor(db, auth.organizationId, match.product.id, match.unitId)) ?? '1')
+        : ((await this.repository.conversionFactor(
+            db,
+            auth.organizationId,
+            match.product.id,
+            match.unitId,
+          )) ?? '1')
       : '1';
     return {
       code: code.trim(),
@@ -422,8 +593,16 @@ export class ProductsService {
       sku: match.variant.sku,
       variantName: match.variant.name,
       unitId: match.unitId,
-      unitFactor: Number(factor) === 1 ? '1' : String(Number(factor)) === factor ? factor : factor.replace(/\.?0+$/, ''),
-      retailPrice: amountText(prices.find((p) => p.priceType === 'RETAIL')?.amount, settings.currencyMinorUnits),
+      unitFactor:
+        Number(factor) === 1
+          ? '1'
+          : String(Number(factor)) === factor
+            ? factor
+            : factor.replace(/\.?0+$/, ''),
+      retailPrice: amountText(
+        prices.find((p) => p.priceType === 'RETAIL')?.amount,
+        settings.currencyMinorUnits,
+      ),
       saleTaxGroupId: match.product.saleTaxGroupId,
     };
   }

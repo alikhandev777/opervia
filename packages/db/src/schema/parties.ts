@@ -100,10 +100,25 @@ export const customerProfiles = pgTable(
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    foreignKey({ name: 'customer_profiles_party_fk', columns: [t.orgId, t.partyId], foreignColumns: [parties.orgId, parties.id] }).onDelete('restrict'),
-    foreignKey({ name: 'customer_profiles_terms_fk', columns: [t.orgId, t.creditTermId], foreignColumns: [creditTerms.orgId, creditTerms.id] }).onDelete('restrict'),
-    foreignKey({ name: 'customer_profiles_price_list_fk', columns: [t.orgId, t.priceListId], foreignColumns: [priceLists.orgId, priceLists.id] }).onDelete('restrict'),
-    check('customer_profiles_type_chk', sql`${t.customerType} in ('RETAIL', 'WHOLESALE', 'CORPORATE')`),
+    foreignKey({
+      name: 'customer_profiles_party_fk',
+      columns: [t.orgId, t.partyId],
+      foreignColumns: [parties.orgId, parties.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'customer_profiles_terms_fk',
+      columns: [t.orgId, t.creditTermId],
+      foreignColumns: [creditTerms.orgId, creditTerms.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'customer_profiles_price_list_fk',
+      columns: [t.orgId, t.priceListId],
+      foreignColumns: [priceLists.orgId, priceLists.id],
+    }).onDelete('restrict'),
+    check(
+      'customer_profiles_type_chk',
+      sql`${t.customerType} in ('RETAIL', 'WHOLESALE', 'CORPORATE')`,
+    ),
     check('customer_profiles_limit_chk', sql`${t.creditLimit} >= 0`),
   ],
 );
@@ -121,8 +136,16 @@ export const vendorProfiles = pgTable(
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    foreignKey({ name: 'vendor_profiles_party_fk', columns: [t.orgId, t.partyId], foreignColumns: [parties.orgId, parties.id] }).onDelete('restrict'),
-    foreignKey({ name: 'vendor_profiles_terms_fk', columns: [t.orgId, t.creditTermId], foreignColumns: [creditTerms.orgId, creditTerms.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'vendor_profiles_party_fk',
+      columns: [t.orgId, t.partyId],
+      foreignColumns: [parties.orgId, parties.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'vendor_profiles_terms_fk',
+      columns: [t.orgId, t.creditTermId],
+      foreignColumns: [creditTerms.orgId, creditTerms.id],
+    }).onDelete('restrict'),
   ],
 );
 

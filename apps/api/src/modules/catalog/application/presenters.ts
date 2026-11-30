@@ -21,7 +21,14 @@ export const amountText = (v: string | null | undefined, minorUnits: number) =>
 export const qtyText = (v: string | null | undefined) =>
   v === null || v === undefined ? null : new ExactDecimal(v).toFixed();
 
-export const presentCategory = (r: { id: string; code: string; name: string; parentId: string | null; status: string; version: number }): Category => ({
+export const presentCategory = (r: {
+  id: string;
+  code: string;
+  name: string;
+  parentId: string | null;
+  status: string;
+  version: number;
+}): Category => ({
   id: r.id,
   code: r.code,
   name: r.name,
@@ -29,19 +36,37 @@ export const presentCategory = (r: { id: string; code: string; name: string; par
   status: r.status as Status,
   version: r.version,
 });
-export const presentBrand = (r: { id: string; code: string; name: string; status: string; version: number }): Brand => ({
+export const presentBrand = (r: {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  version: number;
+}): Brand => ({
   id: r.id,
   code: r.code,
   name: r.name,
   status: r.status as Status,
   version: r.version,
 });
-export const presentUnit = (r: { id: string; code: string; name: string; decimals: number; status: string; version: number }): Unit => ({
+export const presentUnit = (r: {
+  id: string;
+  code: string;
+  name: string;
+  decimals: number;
+  status: string;
+  version: number;
+}): Unit => ({
   ...presentBrand(r),
   decimals: r.decimals,
 });
-export const presentPriceList = (r: { id: string; code: string; name: string; status: string; version: number }): PriceList =>
-  presentBrand(r);
+export const presentPriceList = (r: {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  version: number;
+}): PriceList => presentBrand(r);
 
 export const imageUrl = (id: string) => `${API}/product-images/${id}/content`;
 export const presentImage = (r: ProductImageRow): ProductImage => ({
@@ -56,7 +81,15 @@ export const presentImage = (r: ProductImageRow): ProductImage => ({
 });
 
 export const presentPrice = (
-  r: { id: string; priceType: string; amount: string; effectiveFrom: string; effectiveTo: string | null; reason: string | null; createdAt: Date },
+  r: {
+    id: string;
+    priceType: string;
+    amount: string;
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    reason: string | null;
+    createdAt: Date;
+  },
   minorUnits: number,
 ): PriceRecord => ({
   id: r.id,
@@ -77,9 +110,16 @@ export interface ProductAggregate {
   images: ProductImageRow[];
 }
 
-export function presentProduct(a: ProductAggregate, minorUnits: number, costsVisible: boolean): Product {
+export function presentProduct(
+  a: ProductAggregate,
+  minorUnits: number,
+  costsVisible: boolean,
+): Product {
   const price = (variantId: string, type: string) =>
-    amountText(a.prices.find((p) => p.variantId === variantId && p.priceType === type)?.amount, minorUnits);
+    amountText(
+      a.prices.find((p) => p.variantId === variantId && p.priceType === type)?.amount,
+      minorUnits,
+    );
   const variants: ProductVariant[] = a.variants.map((v) => ({
     id: v.id,
     sku: v.sku,
@@ -92,7 +132,12 @@ export function presentProduct(a: ProductAggregate, minorUnits: number, costsVis
     lastPurchaseCost: costsVisible ? amountText(v.lastPurchaseCost, minorUnits) : null,
     barcodes: a.barcodes
       .filter((b) => b.variantId === v.id)
-      .map((b): ProductBarcode => ({ id: b.id, variantId: b.variantId, barcode: b.barcode, unitId: b.unitId })),
+      .map((b): ProductBarcode => ({
+        id: b.id,
+        variantId: b.variantId,
+        barcode: b.barcode,
+        unitId: b.unitId,
+      })),
     currentPrices: {
       retail: price(v.id, 'RETAIL'),
       minSale: price(v.id, 'MIN_SALE'),
@@ -125,7 +170,11 @@ export function presentProduct(a: ProductAggregate, minorUnits: number, costsVis
     commissionEligible: p.commissionEligible,
     status: p.status as Status,
     variants,
-    unitConversions: a.conversions.map((c) => ({ unitId: c.unitId, unitCode: c.unitCode, factor: qtyText(c.factor) as string })),
+    unitConversions: a.conversions.map((c) => ({
+      unitId: c.unitId,
+      unitCode: c.unitCode,
+      factor: qtyText(c.factor) as string,
+    })),
     images: a.images.map(presentImage),
     createdAt: p.createdAt.toISOString(),
     version: p.version,

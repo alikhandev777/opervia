@@ -95,6 +95,17 @@ export class ApiSession {
     };
   }
 
+  /** GET returning the raw body (non-JSON responses such as CSV exports). */
+  async text(path: string) {
+    const res = await this.app.inject({
+      method: 'GET',
+      url: `${API}${path}`,
+      headers: { cookie: this.cookieHeader() },
+    });
+    this.absorb(res);
+    return { status: res.statusCode, body: res.body, headers: res.headers };
+  }
+
   get<T = unknown>(path: string, headers?: Record<string, string>) {
     return this.request<T>('GET', path, undefined, headers);
   }

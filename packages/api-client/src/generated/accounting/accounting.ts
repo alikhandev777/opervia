@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type {
   Account,
@@ -20,10 +20,13 @@ import type {
   AccountMappingList,
   BadRequestResponse,
   CloseFiscalPeriodRequest,
+  CloseFiscalYearRequest,
   ConflictResponse,
   CreateAccountRequest,
   CreateFiscalYearRequest,
   CreateJournalEntryRequest,
+  CreatePartyOpeningBalanceHeaders,
+  CreatePartyOpeningBalanceRequest,
   FiscalPeriod,
   FiscalYear,
   FiscalYearList,
@@ -37,6 +40,7 @@ import type {
   ListOpenItemsParams,
   MappingKey,
   NotFoundResponse,
+  OpenItem,
   OpenItemList,
   PostJournalEntryHeaders,
   ReopenFiscalPeriodRequest,
@@ -1693,3 +1697,151 @@ export function useListOpenItems<TData = Awaited<ReturnType<typeof listOpenItems
 
 
 
+export const getCreatePartyOpeningBalanceUrl = () => {
+
+
+
+
+  return `/party-opening-balances`
+}
+
+/**
+ * @summary Post a customer or vendor opening balance with its open item
+ */
+export const createPartyOpeningBalance = async (createPartyOpeningBalanceRequest: CreatePartyOpeningBalanceRequest,
+    headers: CreatePartyOpeningBalanceHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<OpenItem> => {
+
+  return apiFetch<OpenItem>(getCreatePartyOpeningBalanceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, headers, options?.headers),
+    body: JSON.stringify(createPartyOpeningBalanceRequest)
+  }
+);}
+
+
+
+
+
+export const getCreatePartyOpeningBalanceMutationKey = () => ['createPartyOpeningBalance'] as const;
+
+export const getCreatePartyOpeningBalanceMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartyOpeningBalance>>, TError,CreatePartyOpeningBalanceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPartyOpeningBalance>>, TError,CreatePartyOpeningBalanceMutationVariables, TContext> => {
+
+const mutationKey = getCreatePartyOpeningBalanceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPartyOpeningBalance>>, CreatePartyOpeningBalanceMutationVariables> = (props) => {
+          const {data,headers} = props ?? {};
+
+          return  createPartyOpeningBalance(data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePartyOpeningBalanceMutationResult = NonNullable<Awaited<ReturnType<typeof createPartyOpeningBalance>>>
+    export type CreatePartyOpeningBalanceMutationBody = CreatePartyOpeningBalanceRequest
+    export type CreatePartyOpeningBalanceMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type CreatePartyOpeningBalanceMutationVariables = {data: CreatePartyOpeningBalanceRequest;headers: CreatePartyOpeningBalanceHeaders}
+
+    /** @summary Post a customer or vendor opening balance with its open item */
+export const useCreatePartyOpeningBalance = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartyOpeningBalance>>, TError,CreatePartyOpeningBalanceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPartyOpeningBalance>>,
+        TError,
+        CreatePartyOpeningBalanceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePartyOpeningBalanceMutationOptions(options), queryClient);
+    }
+    export const getCloseFiscalYearUrl = (id: string,) => {
+
+
+
+
+  return `/fiscal-years/${id}/close`
+}
+
+/**
+ * Requires every period to be SOFT_CLOSED or CLOSED; the year-end period must be SOFT_CLOSED. Posts one idempotent closing journal dated the year end (Dr revenue / Cr expense / net to RETAINED_EARNINGS), then closes the last period and the year.
+ * @summary Close a fiscal year: transfer net profit to retained earnings and close every period
+ */
+export const closeFiscalYear = async (id: string,
+    closeFiscalYearRequest: CloseFiscalYearRequest, options?: Parameters<typeof apiFetch>[1]): Promise<FiscalYear> => {
+
+  return apiFetch<FiscalYear>(getCloseFiscalYearUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(closeFiscalYearRequest)
+  }
+);}
+
+
+
+
+
+export const getCloseFiscalYearMutationKey = () => ['closeFiscalYear'] as const;
+
+export const getCloseFiscalYearMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeFiscalYear>>, TError,CloseFiscalYearMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeFiscalYear>>, TError,CloseFiscalYearMutationVariables, TContext> => {
+
+const mutationKey = getCloseFiscalYearMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeFiscalYear>>, CloseFiscalYearMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  closeFiscalYear(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseFiscalYearMutationResult = NonNullable<Awaited<ReturnType<typeof closeFiscalYear>>>
+    export type CloseFiscalYearMutationBody = CloseFiscalYearRequest
+    export type CloseFiscalYearMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type CloseFiscalYearMutationVariables = {id: string;data: CloseFiscalYearRequest}
+
+    /**
+ * Requires every period to be SOFT_CLOSED or CLOSED; the year-end period must be SOFT_CLOSED. Posts one idempotent closing journal dated the year end (Dr revenue / Cr expense / net to RETAINED_EARNINGS), then closes the last period and the year.
+ * @summary Close a fiscal year: transfer net profit to retained earnings and close every period
+ */
+export const useCloseFiscalYear = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeFiscalYear>>, TError,CloseFiscalYearMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof closeFiscalYear>>,
+        TError,
+        CloseFiscalYearMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCloseFiscalYearMutationOptions(options), queryClient);
+    }

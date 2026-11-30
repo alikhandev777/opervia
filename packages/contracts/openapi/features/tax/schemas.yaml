@@ -4,7 +4,12 @@ x-anchors:
   status: &status { $ref: '../../shared/schemas.yaml#/EntityStatus' }
   version: &version { $ref: '../../shared/schemas.yaml#/Version' }
   money: &money { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
-  rate: &rate { type: string, pattern: '^(0|[1-9])(\.[0-9]{1,6})?$', description: 'Fraction, e.g. "0.170000" for 17% (0 to 9.999999).' }
+  rate:
+    &rate {
+      type: string,
+      pattern: '^(0|[1-9])(\.[0-9]{1,6})?$',
+      description: 'Fraction, e.g. "0.170000" for 17% (0 to 9.999999).',
+    }
   date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
   code: &code { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,31}$' }
 
@@ -37,7 +42,11 @@ TaxComponent:
     appliesTo: { $ref: '#/TransactionType' }
     basis: { $ref: '#/TaxBasis' }
     behavior: { $ref: '#/TaxBehavior' }
-    recoverable: { type: boolean, description: 'Purchase taxes only: recoverable input tax (asset) versus capitalised into cost.' }
+    recoverable:
+      {
+        type: boolean,
+        description: 'Purchase taxes only: recoverable input tax (asset) versus capitalised into cost.',
+      }
     status: *status
     rates: { type: array, items: { $ref: '#/TaxRateVersion' } }
     version: *version
@@ -129,8 +138,10 @@ TaxQuoteLineInput:
     quantity: { $ref: '../../shared/schemas.yaml#/Quantity' }
     unitPrice: { $ref: '../../shared/schemas.yaml#/UnitPrice' }
     discount: *money
-    referenceRetailUnitPrice: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
-    referenceCostUnitPrice: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+    referenceRetailUnitPrice:
+      { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+    referenceCostUnitPrice:
+      { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
 TaxQuoteRequest:
   type: object
   additionalProperties: false
@@ -157,7 +168,18 @@ TaxLineComponent:
 TaxQuoteLine:
   type: object
   additionalProperties: false
-  required: [lineNo, lineAmount, discount, orderDiscountShare, net, taxTotal, gross, capitalizableCost, taxes]
+  required:
+    [
+      lineNo,
+      lineAmount,
+      discount,
+      orderDiscountShare,
+      net,
+      taxTotal,
+      gross,
+      capitalizableCost,
+      taxes,
+    ]
   properties:
     lineNo: { type: integer, minimum: 1 }
     lineAmount: *money

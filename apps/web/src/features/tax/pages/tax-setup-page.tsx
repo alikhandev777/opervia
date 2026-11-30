@@ -45,7 +45,9 @@ export function percentToFraction(percent: string): string {
   const digits = (int.padStart(3, '0') + frac).replace(/^0+(?=\d)/, '');
   const scaled = digits.padStart(frac.length + 3, '0');
   const point = scaled.length - (frac.length + 2);
-  const out = `${scaled.slice(0, point)}.${scaled.slice(point)}`.replace(/^0+(?=\d)/, '').replace(/\.?0+$/, '');
+  const out = `${scaled.slice(0, point)}.${scaled.slice(point)}`
+    .replace(/^0+(?=\d)/, '')
+    .replace(/\.?0+$/, '');
   return out === '' ? '0' : out;
 }
 const fractionToPercent = (rate: string) => {
@@ -92,7 +94,11 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
     percent: string;
     effectiveFrom: string;
   } | null>(null);
-  const [rateFor, setRateFor] = useState<{ c: TaxComponent; percent: string; effectiveFrom: string } | null>(null);
+  const [rateFor, setRateFor] = useState<{
+    c: TaxComponent;
+    percent: string;
+    effectiveFrom: string;
+  } | null>(null);
   const done = (msg: string, close: () => void) => ({
     onSuccess: () => {
       toast.success(msg);
@@ -101,7 +107,10 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
     },
     onError: (e: unknown) => toast.error(problemMessage(e)),
   });
-  const bases: Basis[] = draft?.appliesTo === 'SALE' ? ['SALE_NET', 'REFERENCE_RETAIL', 'REFERENCE_COST'] : ['PURCHASE_NET', 'REFERENCE_RETAIL', 'REFERENCE_COST'];
+  const bases: Basis[] =
+    draft?.appliesTo === 'SALE'
+      ? ['SALE_NET', 'REFERENCE_RETAIL', 'REFERENCE_COST']
+      : ['PURCHASE_NET', 'REFERENCE_RETAIL', 'REFERENCE_COST'];
 
   return (
     <Card>
@@ -111,7 +120,16 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
           <Button
             size="sm"
             onClick={() =>
-              setDraft({ code: '', name: '', appliesTo: 'SALE', basis: 'SALE_NET', behavior: 'EXCLUSIVE', recoverable: false, percent: '', effectiveFrom: today() })
+              setDraft({
+                code: '',
+                name: '',
+                appliesTo: 'SALE',
+                basis: 'SALE_NET',
+                behavior: 'EXCLUSIVE',
+                recoverable: false,
+                percent: '',
+                effectiveFrom: today(),
+              })
             }
           >
             <Plus aria-hidden="true" /> New component
@@ -120,7 +138,10 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
       </CardHeader>
       <CardContent>
         {list.isError ? (
-          <ErrorState title="Could not load tax components" description={problemMessage(list.error)} />
+          <ErrorState
+            title="Could not load tax components"
+            description={problemMessage(list.error)}
+          />
         ) : (
           <DataTable
             label="Tax components"
@@ -129,23 +150,38 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
             loading={list.isPending}
             emptyMessage="No tax components yet."
             columns={[
-              { id: 'code', header: 'Code', cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
+              {
+                id: 'code',
+                header: 'Code',
+                cell: (r) => <span className="font-mono text-xs">{r.code}</span>,
+              },
               { id: 'name', header: 'Name', cell: (r) => r.name },
               { id: 'applies', header: 'Applies to', cell: (r) => r.appliesTo.toLowerCase() },
               { id: 'basis', header: 'Basis', cell: (r) => BASIS_LABEL[r.basis] },
               { id: 'behavior', header: 'Behaviour', cell: (r) => r.behavior.toLowerCase() },
-              { id: 'rec', header: '', cell: (r) => (r.recoverable ? <Badge tone="info">Recoverable</Badge> : null) },
+              {
+                id: 'rec',
+                header: '',
+                cell: (r) => (r.recoverable ? <Badge tone="info">Recoverable</Badge> : null),
+              },
               {
                 id: 'rate',
                 header: 'Current rate',
                 cell: (r) => {
                   const now = today();
-                  const current = r.rates.find((x) => x.effectiveFrom <= now && (!x.effectiveTo || x.effectiveTo >= now));
+                  const current = r.rates.find(
+                    (x) => x.effectiveFrom <= now && (!x.effectiveTo || x.effectiveTo >= now),
+                  );
                   const next = r.rates.find((x) => x.effectiveFrom > now);
                   return (
                     <span className="tabular-nums">
                       {current ? fractionToPercent(current.rate) : '—'}
-                      {next ? <span className="text-xs text-muted-foreground"> → {fractionToPercent(next.rate)} from {next.effectiveFrom}</span> : null}
+                      {next ? (
+                        <span className="text-xs text-muted-foreground">
+                          {' '}
+                          → {fractionToPercent(next.rate)} from {next.effectiveFrom}
+                        </span>
+                      ) : null}
                     </span>
                   );
                 },
@@ -160,7 +196,13 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
                       className="text-xs underline-offset-2 hover:underline"
                       onClick={() =>
                         update.mutate(
-                          { id: r.id, data: { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE', version: r.version } },
+                          {
+                            id: r.id,
+                            data: {
+                              status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                              version: r.version,
+                            },
+                          },
                           done('Status changed', () => undefined),
                         )
                       }
@@ -176,7 +218,11 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
                 header: '',
                 cell: (r) =>
                   canManage ? (
-                    <Button size="sm" variant="outline" onClick={() => setRateFor({ c: r, percent: '', effectiveFrom: today() })}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRateFor({ c: r, percent: '', effectiveFrom: today() })}
+                    >
                       New rate
                     </Button>
                   ) : null,
@@ -192,10 +238,22 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
             <div className="flex flex-col gap-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField label="Code">
-                  {(c) => <Input {...c} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />}
+                  {(c) => (
+                    <Input
+                      {...c}
+                      value={draft.code}
+                      onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+                    />
+                  )}
                 </FormField>
                 <FormField label="Name">
-                  {(c) => <Input {...c} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />}
+                  {(c) => (
+                    <Input
+                      {...c}
+                      value={draft.name}
+                      onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    />
+                  )}
                 </FormField>
                 <FormField label="Applies to">
                   {(c) => (
@@ -204,7 +262,12 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
                       value={draft.appliesTo}
                       onChange={(e) => {
                         const appliesTo = e.target.value as TxType;
-                        setDraft({ ...draft, appliesTo, basis: appliesTo === 'SALE' ? 'SALE_NET' : 'PURCHASE_NET', recoverable: false });
+                        setDraft({
+                          ...draft,
+                          appliesTo,
+                          basis: appliesTo === 'SALE' ? 'SALE_NET' : 'PURCHASE_NET',
+                          recoverable: false,
+                        });
                       }}
                     >
                       <option value="SALE">Sales</option>
@@ -219,7 +282,11 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
                       value={draft.basis}
                       onChange={(e) => {
                         const basis = e.target.value as Basis;
-                        setDraft({ ...draft, basis, behavior: basis.endsWith('_NET') ? draft.behavior : 'EXCLUSIVE' });
+                        setDraft({
+                          ...draft,
+                          basis,
+                          behavior: basis.endsWith('_NET') ? draft.behavior : 'EXCLUSIVE',
+                        });
                       }}
                     >
                       {bases.map((b) => (
@@ -232,28 +299,54 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
                 </FormField>
                 <FormField label="Behaviour" hint="Inclusive only on the net basis">
                   {(c) => (
-                    <NativeSelect {...c} value={draft.behavior} onChange={(e) => setDraft({ ...draft, behavior: e.target.value as Behavior })}>
+                    <NativeSelect
+                      {...c}
+                      value={draft.behavior}
+                      onChange={(e) => setDraft({ ...draft, behavior: e.target.value as Behavior })}
+                    >
                       <option value="EXCLUSIVE">Exclusive (added on top)</option>
-                      {draft.basis.endsWith('_NET') ? <option value="INCLUSIVE">Inclusive (inside the price)</option> : null}
+                      {draft.basis.endsWith('_NET') ? (
+                        <option value="INCLUSIVE">Inclusive (inside the price)</option>
+                      ) : null}
                     </NativeSelect>
                   )}
                 </FormField>
                 <FormField label="Rate (%)">
-                  {(c) => <MoneyInput {...c} scale={4} value={draft.percent} onValueChange={(v) => setDraft({ ...draft, percent: v })} />}
+                  {(c) => (
+                    <MoneyInput
+                      {...c}
+                      scale={4}
+                      value={draft.percent}
+                      onValueChange={(v) => setDraft({ ...draft, percent: v })}
+                    />
+                  )}
                 </FormField>
                 <FormField label="Effective from">
-                  {(c) => <Input {...c} type="date" value={draft.effectiveFrom} onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} />}
+                  {(c) => (
+                    <Input
+                      {...c}
+                      type="date"
+                      value={draft.effectiveFrom}
+                      onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })}
+                    />
+                  )}
                 </FormField>
               </div>
               {draft.appliesTo === 'PURCHASE' ? (
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={draft.recoverable} onChange={(e) => setDraft({ ...draft, recoverable: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    checked={draft.recoverable}
+                    onChange={(e) => setDraft({ ...draft, recoverable: e.target.checked })}
+                  />
                   Recoverable input tax (otherwise capitalised into inventory cost)
                 </label>
               ) : null}
               <div className="flex justify-end">
                 <Button
-                  disabled={create.isPending || !draft.code.trim() || !draft.name.trim() || !draft.percent}
+                  disabled={
+                    create.isPending || !draft.code.trim() || !draft.name.trim() || !draft.percent
+                  }
                   onClick={() =>
                     create.mutate(
                       {
@@ -284,12 +377,28 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
         <DialogContent title={`New rate · ${rateFor?.c.code ?? ''}`}>
           {rateFor ? (
             <div className="flex flex-col gap-3">
-              <p className="text-sm text-muted-foreground">The current rate ends the day before the new one starts. History is kept.</p>
+              <p className="text-sm text-muted-foreground">
+                The current rate ends the day before the new one starts. History is kept.
+              </p>
               <FormField label="Rate (%)">
-                {(c) => <MoneyInput {...c} scale={4} value={rateFor.percent} onValueChange={(v) => setRateFor({ ...rateFor, percent: v })} />}
+                {(c) => (
+                  <MoneyInput
+                    {...c}
+                    scale={4}
+                    value={rateFor.percent}
+                    onValueChange={(v) => setRateFor({ ...rateFor, percent: v })}
+                  />
+                )}
               </FormField>
               <FormField label="Effective from">
-                {(c) => <Input {...c} type="date" value={rateFor.effectiveFrom} onChange={(e) => setRateFor({ ...rateFor, effectiveFrom: e.target.value })} />}
+                {(c) => (
+                  <Input
+                    {...c}
+                    type="date"
+                    value={rateFor.effectiveFrom}
+                    onChange={(e) => setRateFor({ ...rateFor, effectiveFrom: e.target.value })}
+                  />
+                )}
               </FormField>
               <ul className="text-xs text-muted-foreground">
                 {rateFor.c.rates.map((r) => (
@@ -303,7 +412,13 @@ function ComponentsCard({ canManage }: { canManage: boolean }) {
                   disabled={addRate.isPending || !rateFor.percent}
                   onClick={() =>
                     addRate.mutate(
-                      { id: rateFor.c.id, data: { rate: percentToFraction(rateFor.percent), effectiveFrom: rateFor.effectiveFrom } },
+                      {
+                        id: rateFor.c.id,
+                        data: {
+                          rate: percentToFraction(rateFor.percent),
+                          effectiveFrom: rateFor.effectiveFrom,
+                        },
+                      },
                       done('Rate scheduled', () => setRateFor(null)),
                     )
                   }
@@ -325,7 +440,13 @@ function GroupsCard({ canManage }: { canManage: boolean }) {
   const create = useCreateTaxGroup();
   const update = useUpdateTaxGroup();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<{ g?: TaxGroup; code: string; name: string; status: 'ACTIVE' | 'INACTIVE'; componentIds: string[] } | null>(null);
+  const [draft, setDraft] = useState<{
+    g?: TaxGroup;
+    code: string;
+    name: string;
+    status: 'ACTIVE' | 'INACTIVE';
+    componentIds: string[];
+  } | null>(null);
   const handlers = {
     onSuccess: () => {
       toast.success('Tax group saved');
@@ -339,15 +460,23 @@ function GroupsCard({ canManage }: { canManage: boolean }) {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Tax groups</CardTitle>
         {canManage ? (
-          <Button size="sm" onClick={() => setDraft({ code: '', name: '', status: 'ACTIVE', componentIds: [] })}>
+          <Button
+            size="sm"
+            onClick={() => setDraft({ code: '', name: '', status: 'ACTIVE', componentIds: [] })}
+          >
             <Plus aria-hidden="true" /> New group
           </Button>
         ) : null}
       </CardHeader>
       <CardContent>
-        <p className="mb-3 text-sm text-muted-foreground">Assign groups to products as their sale and purchase tax.</p>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Assign groups to products as their sale and purchase tax.
+        </p>
         {groups.isError ? (
-          <ErrorState title="Could not load tax groups" description={problemMessage(groups.error)} />
+          <ErrorState
+            title="Could not load tax groups"
+            description={problemMessage(groups.error)}
+          />
         ) : (
           <DataTable
             label="Tax groups"
@@ -356,12 +485,29 @@ function GroupsCard({ canManage }: { canManage: boolean }) {
             loading={groups.isPending}
             emptyMessage="No tax groups yet."
             {...(canManage
-              ? { onRowClick: (g: TaxGroup) => setDraft({ g, code: g.code, name: g.name, status: g.status, componentIds: g.components.map((c) => c.id) }) }
+              ? {
+                  onRowClick: (g: TaxGroup) =>
+                    setDraft({
+                      g,
+                      code: g.code,
+                      name: g.name,
+                      status: g.status,
+                      componentIds: g.components.map((c) => c.id),
+                    }),
+                }
               : {})}
             columns={[
-              { id: 'code', header: 'Code', cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
+              {
+                id: 'code',
+                header: 'Code',
+                cell: (r) => <span className="font-mono text-xs">{r.code}</span>,
+              },
               { id: 'name', header: 'Name', cell: (r) => r.name },
-              { id: 'components', header: 'Components', cell: (r) => r.components.map((c) => c.code).join(', ') || '—' },
+              {
+                id: 'components',
+                header: 'Components',
+                cell: (r) => r.components.map((c) => c.code).join(', ') || '—',
+              },
               { id: 'status', header: 'Status', cell: (r) => r.status.toLowerCase() },
             ]}
           />
@@ -372,10 +518,23 @@ function GroupsCard({ canManage }: { canManage: boolean }) {
           {draft ? (
             <div className="flex flex-col gap-3">
               <FormField label="Code">
-                {(c) => <Input {...c} disabled={Boolean(draft.g)} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />}
+                {(c) => (
+                  <Input
+                    {...c}
+                    disabled={Boolean(draft.g)}
+                    value={draft.code}
+                    onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+                  />
+                )}
               </FormField>
               <FormField label="Name">
-                {(c) => <Input {...c} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />}
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  />
+                )}
               </FormField>
               <fieldset className="rounded-md border p-3">
                 <legend className="px-1 text-sm font-medium">Components</legend>
@@ -387,18 +546,27 @@ function GroupsCard({ canManage }: { canManage: boolean }) {
                       onChange={(e) =>
                         setDraft({
                           ...draft,
-                          componentIds: e.target.checked ? [...draft.componentIds, c.id] : draft.componentIds.filter((x) => x !== c.id),
+                          componentIds: e.target.checked
+                            ? [...draft.componentIds, c.id]
+                            : draft.componentIds.filter((x) => x !== c.id),
                         })
                       }
                     />
-                    <span className="font-mono text-xs">{c.code}</span> {c.name} ({c.appliesTo.toLowerCase()})
+                    <span className="font-mono text-xs">{c.code}</span> {c.name} (
+                    {c.appliesTo.toLowerCase()})
                   </label>
                 ))}
               </fieldset>
               {draft.g ? (
                 <FormField label="Status">
                   {(c) => (
-                    <NativeSelect {...c} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as 'ACTIVE' | 'INACTIVE' })}>
+                    <NativeSelect
+                      {...c}
+                      value={draft.status}
+                      onChange={(e) =>
+                        setDraft({ ...draft, status: e.target.value as 'ACTIVE' | 'INACTIVE' })
+                      }
+                    >
                       <option value="ACTIVE">Active</option>
                       <option value="INACTIVE">Inactive</option>
                     </NativeSelect>
@@ -407,14 +575,33 @@ function GroupsCard({ canManage }: { canManage: boolean }) {
               ) : null}
               <div className="flex justify-end">
                 <Button
-                  disabled={create.isPending || update.isPending || !draft.code.trim() || !draft.name.trim()}
+                  disabled={
+                    create.isPending || update.isPending || !draft.code.trim() || !draft.name.trim()
+                  }
                   onClick={() =>
                     draft.g
                       ? update.mutate(
-                          { id: draft.g.id, data: { name: draft.name, status: draft.status, componentIds: draft.componentIds, version: draft.g.version } },
+                          {
+                            id: draft.g.id,
+                            data: {
+                              name: draft.name,
+                              status: draft.status,
+                              componentIds: draft.componentIds,
+                              version: draft.g.version,
+                            },
+                          },
                           handlers,
                         )
-                      : create.mutate({ data: { code: draft.code.trim().toUpperCase(), name: draft.name, componentIds: draft.componentIds } }, handlers)
+                      : create.mutate(
+                          {
+                            data: {
+                              code: draft.code.trim().toUpperCase(),
+                              name: draft.name,
+                              componentIds: draft.componentIds,
+                            },
+                          },
+                          handlers,
+                        )
                   }
                 >
                   Save group
@@ -451,7 +638,11 @@ function QuoteTester() {
         <div className="grid items-end gap-3 sm:grid-cols-4 lg:grid-cols-8">
           <FormField label="Type">
             {(c) => (
-              <NativeSelect {...c} value={form.transactionType} onChange={(e) => setForm({ ...form, transactionType: e.target.value as TxType })}>
+              <NativeSelect
+                {...c}
+                value={form.transactionType}
+                onChange={(e) => setForm({ ...form, transactionType: e.target.value as TxType })}
+              >
                 <option value="SALE">Sale</option>
                 <option value="PURCHASE">Purchase</option>
               </NativeSelect>
@@ -459,7 +650,11 @@ function QuoteTester() {
           </FormField>
           <FormField label="Tax group" className="lg:col-span-2">
             {(c) => (
-              <NativeSelect {...c} value={form.taxGroupId} onChange={(e) => setForm({ ...form, taxGroupId: e.target.value })}>
+              <NativeSelect
+                {...c}
+                value={form.taxGroupId}
+                onChange={(e) => setForm({ ...form, taxGroupId: e.target.value })}
+              >
                 <option value="">Select…</option>
                 {groups.data?.items.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -470,16 +665,41 @@ function QuoteTester() {
             )}
           </FormField>
           <FormField label="Qty">
-            {(c) => <Input {...c} inputMode="decimal" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />}
+            {(c) => (
+              <Input
+                {...c}
+                inputMode="decimal"
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+              />
+            )}
           </FormField>
           <FormField label="Unit price">
-            {(c) => <MoneyInput {...c} value={form.unitPrice} onValueChange={(v) => setForm({ ...form, unitPrice: v })} />}
+            {(c) => (
+              <MoneyInput
+                {...c}
+                value={form.unitPrice}
+                onValueChange={(v) => setForm({ ...form, unitPrice: v })}
+              />
+            )}
           </FormField>
           <FormField label="Discount">
-            {(c) => <MoneyInput {...c} value={form.discount} onValueChange={(v) => setForm({ ...form, discount: v })} />}
+            {(c) => (
+              <MoneyInput
+                {...c}
+                value={form.discount}
+                onValueChange={(v) => setForm({ ...form, discount: v })}
+              />
+            )}
           </FormField>
           <FormField label="Ref. retail">
-            {(c) => <MoneyInput {...c} value={form.referenceRetail} onValueChange={(v) => setForm({ ...form, referenceRetail: v })} />}
+            {(c) => (
+              <MoneyInput
+                {...c}
+                value={form.referenceRetail}
+                onValueChange={(v) => setForm({ ...form, referenceRetail: v })}
+              />
+            )}
           </FormField>
           <Button
             disabled={quote.isPending || !form.taxGroupId}
@@ -495,7 +715,9 @@ function QuoteTester() {
                         quantity: form.quantity,
                         unitPrice: form.unitPrice,
                         ...(form.discount ? { discount: form.discount } : {}),
-                        ...(form.referenceRetail ? { referenceRetailUnitPrice: form.referenceRetail } : {}),
+                        ...(form.referenceRetail
+                          ? { referenceRetailUnitPrice: form.referenceRetail }
+                          : {}),
                       },
                     ],
                   },
@@ -522,14 +744,18 @@ function QuoteTester() {
               <div key={k} className="rounded-md border p-2">
                 <dt className="text-xs text-muted-foreground">{k}</dt>
                 <dd className="font-semibold tabular-nums">
-                  {v} <span className="text-xs font-normal text-muted-foreground">{result?.currency}</span>
+                  {v}{' '}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {result?.currency}
+                  </span>
                 </dd>
               </div>
             ))}
             <div className="sm:col-span-3 lg:col-span-6">
               {line.taxes.map((t) => (
                 <p key={t.componentId} className="text-xs text-muted-foreground">
-                  {t.code}: {fractionToPercent(t.rate)} {t.behavior.toLowerCase()} on {t.taxableBase} = <span className="font-medium text-foreground">{t.amount}</span>
+                  {t.code}: {fractionToPercent(t.rate)} {t.behavior.toLowerCase()} on{' '}
+                  {t.taxableBase} = <span className="font-medium text-foreground">{t.amount}</span>
                   {t.recoverable ? ' (recoverable)' : ''}
                 </p>
               ))}

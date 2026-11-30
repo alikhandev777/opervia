@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { TaxComponent, TaxComponentList, TaxGroup, TaxGroupList, TaxQuote } from '@erp/contracts';
+import type {
+  TaxComponent,
+  TaxComponentList,
+  TaxGroup,
+  TaxGroupList,
+  TaxQuote,
+} from '@erp/contracts';
 import type { Database, TaxComponentRow, TaxGroupRow, TransactionContext } from '@erp/db';
 import { ExactDecimal, quoteTaxes, TaxCalculationError, type TaxComponentSpec } from '@erp/domain';
 import { isPgError, PG } from '../../../core/db/pg-errors.ts';
@@ -45,8 +51,16 @@ export class TaxService {
     private readonly audit: AuditService,
   ) {}
 
-  private async presentComponents(db: Db, orgId: string, rows: TaxComponentRow[]): Promise<TaxComponent[]> {
-    const rates = await this.repository.ratesFor(db, orgId, rows.map((r) => r.id));
+  private async presentComponents(
+    db: Db,
+    orgId: string,
+    rows: TaxComponentRow[],
+  ): Promise<TaxComponent[]> {
+    const rates = await this.repository.ratesFor(
+      db,
+      orgId,
+      rows.map((r) => r.id),
+    );
     return rows.map((r) => ({
       id: r.id,
       code: r.code,
@@ -58,13 +72,22 @@ export class TaxService {
       status: r.status as Status,
       rates: rates
         .filter((x) => x.componentId === r.id)
-        .map((x) => ({ id: x.id, rate: rateText(x.rate), effectiveFrom: x.effectiveFrom, effectiveTo: x.effectiveTo })),
+        .map((x) => ({
+          id: x.id,
+          rate: rateText(x.rate),
+          effectiveFrom: x.effectiveFrom,
+          effectiveTo: x.effectiveTo,
+        })),
       version: r.version,
     }));
   }
 
   private async presentGroups(db: Db, orgId: string, rows: TaxGroupRow[]): Promise<TaxGroup[]> {
-    const links = await this.repository.groupComponents(db, orgId, rows.map((r) => r.id));
+    const links = await this.repository.groupComponents(
+      db,
+      orgId,
+      rows.map((r) => r.id),
+    );
     return rows.map((g) => ({
       id: g.id,
       code: g.code,
@@ -72,7 +95,12 @@ export class TaxService {
       status: g.status as Status,
       components: links
         .filter((l) => l.groupId === g.id)
-        .map((l) => ({ id: l.component.id, code: l.component.code, name: l.component.name, appliesTo: l.component.appliesTo as TxType })),
+        .map((l) => ({
+          id: l.component.id,
+          code: l.component.code,
+          name: l.component.name,
+          appliesTo: l.component.appliesTo as TxType,
+        })),
       version: g.version,
     }));
   }
@@ -96,13 +124,31 @@ export class TaxService {
     },
   ): Promise<TaxComponent> {
     if (input.behavior === 'INCLUSIVE' && !['SALE_NET', 'PURCHASE_NET'].includes(input.basis)) {
-      return Promise.reject(AppError.unprocessable('UNSUPPORTED_INCLUSIVE_BASIS', 'Inclusive taxes must use the transaction net basis.'));
+      return Promise.reject(
+        AppError.unprocessable(
+          'UNSUPPORTED_INCLUSIVE_BASIS',
+          'Inclusive taxes must use the transaction net basis.',
+        ),
+      );
     }
-    if ((input.basis === 'SALE_NET' && input.appliesTo !== 'SALE') || (input.basis === 'PURCHASE_NET' && input.appliesTo !== 'PURCHASE')) {
-      return Promise.reject(AppError.unprocessable('BASIS_NOT_APPLICABLE', 'The basis does not match the transaction type.'));
+    if (
+      (input.basis === 'SALE_NET' && input.appliesTo !== 'SALE') ||
+      (input.basis === 'PURCHASE_NET' && input.appliesTo !== 'PURCHASE')
+    ) {
+      return Promise.reject(
+        AppError.unprocessable(
+          'BASIS_NOT_APPLICABLE',
+          'The basis does not match the transaction type.',
+        ),
+      );
     }
     if (input.recoverable && input.appliesTo !== 'PURCHASE') {
-      return Promise.reject(AppError.unprocessable('RECOVERABLE_PURCHASE_ONLY', 'Only purchase taxes can be recoverable.'));
+      return Promise.reject(
+        AppError.unprocessable(
+          'RECOVERABLE_PURCHASE_ONLY',
+          'Only purchase taxes can be recoverable.',
+        ),
+      );
     }
     return this.uow.run(async (tx) => {
       let row;
@@ -118,11 +164,19 @@ export class TaxService {
         });
       } catch (error) {
         if (isPgError(error, PG.uniqueViolation, 'tax_components_org_code_uq')) {
-          throw AppError.conflict('DUPLICATE_CODE', `Tax component code "${input.code}" already exists.`);
+          throw AppError.conflict(
+            'DUPLICATE_CODE',
+            `Tax component code "${input.code}" already exists.`,
+          );
         }
         throw error;
       }
-      await this.repository.insertRate(tx, { orgId: auth.organizationId, componentId: row.id, rate: input.rate, effectiveFrom: input.effectiveFrom });
+      await this.repository.insertRate(tx, {
+        orgId: auth.organizationId,
+        componentId: row.id,
+        rate: input.rate,
+        effectiveFrom: input.effectiveFrom,
+      });
       await this.audit.record(tx, {
         orgId: auth.organizationId,
         actorUserId: auth.userId,
@@ -137,13 +191,23 @@ export class TaxService {
     });
   }
 
-  updateComponent(auth: OrgAuthContext, id: string, input: { name?: string; status?: Status; version: number }): Promise<TaxComponent> {
+  updateComponent(
+    auth: OrgAuthContext,
+    id: string,
+    input: { name?: string; status?: Status; version: number },
+  ): Promise<TaxComponent> {
     return this.uow.run(async (tx) => {
       const before = await this.repository.getComponent(tx, auth.organizationId, id);
       if (!before) throw AppError.notFound('Tax component');
       const { version, ...patch } = input;
       if (patch.name) patch.name = patch.name.trim();
-      const row = await this.repository.updateComponent(tx, auth.organizationId, id, version, patch);
+      const row = await this.repository.updateComponent(
+        tx,
+        auth.organizationId,
+        id,
+        version,
+        patch,
+      );
       if (!row) throw AppError.staleVersion();
       await this.audit.record(tx, {
         orgId: auth.organizationId,
@@ -161,19 +225,31 @@ export class TaxService {
   }
 
   /** New rate version; the open version closes the day before (history is preserved). */
-  addRate(auth: OrgAuthContext, id: string, input: { rate: string; effectiveFrom: string }): Promise<TaxComponent> {
+  addRate(
+    auth: OrgAuthContext,
+    id: string,
+    input: { rate: string; effectiveFrom: string },
+  ): Promise<TaxComponent> {
     return this.uow.run(async (tx) => {
       const component = await this.repository.getComponent(tx, auth.organizationId, id, true);
       if (!component) throw AppError.notFound('Tax component');
       const open = await this.repository.openRate(tx, auth.organizationId, id);
       if (open) {
         if (input.effectiveFrom <= open.effectiveFrom) {
-          throw AppError.unprocessable('RATE_EFFECTIVE_DATE_INVALID', `The new rate must start after ${open.effectiveFrom}.`);
+          throw AppError.unprocessable(
+            'RATE_EFFECTIVE_DATE_INVALID',
+            `The new rate must start after ${open.effectiveFrom}.`,
+          );
         }
         await this.repository.closeRate(tx, open.id, dayBefore(input.effectiveFrom));
       }
       try {
-        await this.repository.insertRate(tx, { orgId: auth.organizationId, componentId: id, rate: input.rate, effectiveFrom: input.effectiveFrom });
+        await this.repository.insertRate(tx, {
+          orgId: auth.organizationId,
+          componentId: id,
+          rate: input.rate,
+          effectiveFrom: input.effectiveFrom,
+        });
       } catch (error) {
         if (isPgError(error, PG.exclusionViolation, 'tax_component_rates_no_overlap')) {
           throw AppError.conflict('RATE_PERIOD_OVERLAP', 'A rate already covers that date.');
@@ -204,23 +280,41 @@ export class TaxService {
   private async assertComponents(tx: Db, orgId: string, ids: string[]) {
     const found = await this.repository.componentsByIds(tx, orgId, ids);
     if (found.length !== new Set(ids).size) {
-      throw AppError.unprocessable('TAX_COMPONENT_NOT_FOUND', 'One or more tax components do not exist in this organization.');
+      throw AppError.unprocessable(
+        'TAX_COMPONENT_NOT_FOUND',
+        'One or more tax components do not exist in this organization.',
+      );
     }
   }
 
-  createGroup(auth: OrgAuthContext, input: { code: string; name: string; componentIds: string[] }): Promise<TaxGroup> {
+  createGroup(
+    auth: OrgAuthContext,
+    input: { code: string; name: string; componentIds: string[] },
+  ): Promise<TaxGroup> {
     return this.uow.run(async (tx) => {
       await this.assertComponents(tx, auth.organizationId, input.componentIds);
       let row;
       try {
-        row = await this.repository.insertGroup(tx, { orgId: auth.organizationId, code: input.code, name: input.name.trim() });
+        row = await this.repository.insertGroup(tx, {
+          orgId: auth.organizationId,
+          code: input.code,
+          name: input.name.trim(),
+        });
       } catch (error) {
         if (isPgError(error, PG.uniqueViolation, 'tax_groups_org_code_uq')) {
-          throw AppError.conflict('DUPLICATE_CODE', `Tax group code "${input.code}" already exists.`);
+          throw AppError.conflict(
+            'DUPLICATE_CODE',
+            `Tax group code "${input.code}" already exists.`,
+          );
         }
         throw error;
       }
-      await this.repository.replaceGroupComponents(tx, auth.organizationId, row.id, input.componentIds);
+      await this.repository.replaceGroupComponents(
+        tx,
+        auth.organizationId,
+        row.id,
+        input.componentIds,
+      );
       await this.audit.record(tx, {
         orgId: auth.organizationId,
         actorUserId: auth.userId,
@@ -278,20 +372,31 @@ export class TaxService {
 
   async quoteWith(db: Db, orgId: string, input: TaxQuoteInput): Promise<TaxQuote> {
     const settings = await this.tenant.get(db, orgId);
-    const variantIds = [...new Set(input.lines.map((l) => l.variantId).filter((v): v is string => Boolean(v)))];
+    const variantIds = [
+      ...new Set(input.lines.map((l) => l.variantId).filter((v): v is string => Boolean(v))),
+    ];
     const context = await this.catalog.variantTaxContext(db, orgId, variantIds, input.businessDate);
     const groupFor = input.lines.map((line, i) => {
       if (line.taxGroupId || line.referenceUnitFactor) return line.taxGroupId ?? null;
       if (!line.variantId) return null;
       const ctx = context.find((c) => c.variantId === line.variantId);
-      if (!ctx) throw AppError.unprocessable('VARIANT_NOT_FOUND', `Line ${i + 1}: the variant does not exist in this organization.`);
+      if (!ctx)
+        throw AppError.unprocessable(
+          'VARIANT_NOT_FOUND',
+          `Line ${i + 1}: the variant does not exist in this organization.`,
+        );
       return input.transactionType === 'SALE' ? ctx.saleTaxGroupId : ctx.purchaseTaxGroupId;
     });
     const groupIds = [...new Set(groupFor.filter((g): g is string => Boolean(g)))];
     const groups = await Promise.all(groupIds.map((g) => this.repository.getGroup(db, orgId, g)));
     groups.forEach((g, i) => {
-      if (!g) throw AppError.unprocessable('TAX_GROUP_NOT_FOUND', `Tax group ${groupIds[i]} does not exist in this organization.`);
-      if (g.status !== 'ACTIVE') throw AppError.unprocessable('TAX_GROUP_INACTIVE', `Tax group ${g.code} is inactive.`);
+      if (!g)
+        throw AppError.unprocessable(
+          'TAX_GROUP_NOT_FOUND',
+          `Tax group ${groupIds[i]} does not exist in this organization.`,
+        );
+      if (g.status !== 'ACTIVE')
+        throw AppError.unprocessable('TAX_GROUP_INACTIVE', `Tax group ${g.code} is inactive.`);
     });
     const links = (await this.repository.groupComponents(db, orgId, groupIds)).filter(
       (l) => l.component.status === 'ACTIVE' && l.component.appliesTo === input.transactionType,
@@ -305,7 +410,10 @@ export class TaxService {
             .map((l) => {
               const rate = rates.find((r) => r.componentId === l.component.id);
               if (!rate) {
-                throw AppError.unprocessable('TAX_RATE_MISSING', `Tax ${l.component.code} has no rate effective on ${input.businessDate}.`);
+                throw AppError.unprocessable(
+                  'TAX_RATE_MISSING',
+                  `Tax ${l.component.code} has no rate effective on ${input.businessDate}.`,
+                );
               }
               return {
                 id: l.component.id,
@@ -325,13 +433,27 @@ export class TaxService {
         rounding: settings.roundingMode,
         orderDiscount: input.orderDiscount,
         lines: input.lines.map((line, i) => {
-          const ctx = line.variantId ? context.find((c) => c.variantId === line.variantId) : undefined;
+          const ctx = line.variantId
+            ? context.find((c) => c.variantId === line.variantId)
+            : undefined;
           return {
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             discount: line.discount,
-            referenceRetailUnitPrice: line.referenceRetailUnitPrice ?? (ctx?.taxReferenceRetail == null ? null : new ExactDecimal(ctx.taxReferenceRetail).times(line.referenceUnitFactor ?? '1').toFixed()),
-            referenceCostUnitPrice: line.referenceCostUnitPrice ?? (ctx?.referenceCost == null ? null : new ExactDecimal(ctx.referenceCost).times(line.referenceUnitFactor ?? '1').toFixed()),
+            referenceRetailUnitPrice:
+              line.referenceRetailUnitPrice ??
+              (ctx?.taxReferenceRetail == null
+                ? null
+                : new ExactDecimal(ctx.taxReferenceRetail)
+                    .times(line.referenceUnitFactor ?? '1')
+                    .toFixed()),
+            referenceCostUnitPrice:
+              line.referenceCostUnitPrice ??
+              (ctx?.referenceCost == null
+                ? null
+                : new ExactDecimal(ctx.referenceCost)
+                    .times(line.referenceUnitFactor ?? '1')
+                    .toFixed()),
             components: specFor(groupFor[i] ?? null),
           };
         }),
@@ -340,12 +462,18 @@ export class TaxService {
         transactionType: input.transactionType,
         businessDate: input.businessDate,
         currency: settings.baseCurrency,
-        lines: result.lines.map((l) => ({ ...l, taxes: l.taxes.map((t) => ({ ...t, rate: rateText(t.rate) })) })),
+        lines: result.lines.map((l) => ({
+          ...l,
+          taxes: l.taxes.map((t) => ({ ...t, rate: rateText(t.rate) })),
+        })),
         totals: result.totals,
       };
     } catch (error) {
       if (error instanceof TaxCalculationError) {
-        throw AppError.unprocessable(error.code, error.lineNo ? `Line ${error.lineNo}: ${error.message}` : error.message);
+        throw AppError.unprocessable(
+          error.code,
+          error.lineNo ? `Line ${error.lineNo}: ${error.message}` : error.message,
+        );
       }
       throw error;
     }

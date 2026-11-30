@@ -5,5 +5,7 @@ export const Route = createFileRoute('/_app/catalog/products/')({ component: Pro
 
 function ProductsRoute() {
   const navigate = useNavigate();
-  return <ProductsPage onOpen={(id) => void navigate({ to: '/catalog/products/$id', params: { id } })} />;
+  return (
+    <ProductsPage onOpen={(id) => void navigate({ to: '/catalog/products/$id', params: { id } })} />
+  );
 }

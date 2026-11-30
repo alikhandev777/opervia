@@ -56,3 +56,4 @@ export {
   useDisclosure,
   type ConfirmDialogProps,
 } from './composite/feedback/confirm-dialog.tsx';
+export { SaleReceipt, type ReceiptData } from './composite/print/sale-receipt.tsx';

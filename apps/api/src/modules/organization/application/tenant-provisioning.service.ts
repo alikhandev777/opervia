@@ -6,6 +6,8 @@ import { AccountingProvisioningService } from '../../accounting/public.ts';
 import { CatalogMastersService } from '../../catalog/public.ts';
 import { PartiesService } from '../../parties/public.ts';
 import { RolesService } from '../../roles/public.ts';
+import { TreasuryService } from '../../treasury/public.ts';
+import { HrService } from '../../hr/public.ts';
 import { UsersService } from '../../users/public.ts';
 import { OrganizationRepository } from '../infrastructure/organization.repository.ts';
 import { isValidTimezone } from './organization.service.ts';
@@ -63,6 +65,8 @@ export class TenantProvisioningService {
     private readonly accounting: AccountingProvisioningService,
     private readonly catalog: CatalogMastersService,
     private readonly parties: PartiesService,
+    private readonly treasury: TreasuryService,
+    private readonly hr: HrService,
     private readonly audit: AuditService,
   ) {}
 
@@ -114,6 +118,8 @@ export class TenantProvisioningService {
       });
       await this.catalog.provisionDefaults(tx, org.id);
       await this.parties.provisionDefaults(tx, org.id);
+      await this.treasury.provisionDefaults(tx, org.id);
+      await this.hr.provisionDefaults(tx, org.id);
       await this.audit.record(tx, {
         orgId: org.id,
         actorUserId: null,

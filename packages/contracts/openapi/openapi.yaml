@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ERP API
-  version: 0.5.0
+  version: 0.8.0-alpha.1
   summary: Canonical public HTTP contract for the ERP (contract-first, see docs/ERP_MASTER_SPEC_V3.md §3).
   description: |
     This document is the single source of truth for the public HTTP API. All paths are relative to
@@ -42,9 +42,17 @@ tags:
   - name: purchasing
     description: Purchase orders, goods receipts, supplier invoices and purchase returns.
   - name: sales
-    description: Sales invoices, customer returns and credit notes.
+    description: Posted sales invoices and history.
+  - name: hr
+    description: Employees, departments, salary components, compensation and leave.
+  - name: commissions
+    description: Effective-dated commission rules, earned/reversed events and balances.
+  - name: payroll
+    description: Payroll runs, payslips, payouts and employee advances.
+  - name: treasury
+    description: Financial accounts, receipts and payments with allocations, fund transfers, merchant settlement and bank reconciliation.
   - name: pos
-    description: Register shifts, cash events, held carts, quotes and checkout.
+    description: Register shifts, cash events and held carts.
 paths:
   /system/status:
     $ref: './features/system/paths.yaml#/systemStatus'
@@ -256,6 +264,10 @@ paths:
     $ref: './features/sales/paths.yaml#/salesInvoices'
   /sales-invoices/{id}:
     $ref: './features/sales/paths.yaml#/salesInvoice'
+  /sales-invoices/{id}/void:
+    $ref: './features/sales/paths.yaml#/salesInvoiceVoid'
+  /sales-salespeople:
+    $ref: './features/sales/paths.yaml#/salespeople'
   /sales-returns:
     $ref: './features/sales/paths.yaml#/salesReturns'
   /sales-returns/{id}:
@@ -276,6 +288,108 @@ paths:
     $ref: './features/pos/paths.yaml#/posHeldCarts'
   /pos/held-carts/{id}:
     $ref: './features/pos/paths.yaml#/posHeldCart'
+  /financial-accounts:
+    $ref: './features/treasury/paths.yaml#/financialAccounts'
+  /financial-accounts/{id}:
+    $ref: './features/treasury/paths.yaml#/financialAccount'
+  /financial-accounts/{id}/statement:
+    $ref: './features/treasury/paths.yaml#/financialAccountStatement'
+  /financial-accounts/{id}/statement-lines:
+    $ref: './features/treasury/paths.yaml#/statementLines'
+  /financial-accounts/{id}/reconciliation-preview:
+    $ref: './features/treasury/paths.yaml#/reconciliationPreview'
+  /bank-statement-lines/{id}/match:
+    $ref: './features/treasury/paths.yaml#/statementLineMatch'
+  /bank-statement-lines/{id}/unmatch:
+    $ref: './features/treasury/paths.yaml#/statementLineUnmatch'
+  /bank-statement-lines/{id}/adjust:
+    $ref: './features/treasury/paths.yaml#/statementLineAdjust'
+  /bank-reconciliations:
+    $ref: './features/treasury/paths.yaml#/bankReconciliations'
+  /payments:
+    $ref: './features/treasury/paths.yaml#/payments'
+  /payments/{id}:
+    $ref: './features/treasury/paths.yaml#/payment'
+  /credit-allocations:
+    $ref: './features/treasury/paths.yaml#/creditAllocations'
+  /fund-transfers:
+    $ref: './features/treasury/paths.yaml#/fundTransfers'
+  /reports/general-ledger:
+    $ref: './features/reports/paths.yaml#/generalLedger'
+  /reports/party-statement:
+    $ref: './features/reports/paths.yaml#/partyStatement'
+  /reports/aging:
+    $ref: './features/reports/paths.yaml#/aging'
+  /reports/profit-and-loss:
+    $ref: './features/reports/paths.yaml#/profitAndLoss'
+  /reports/balance-sheet:
+    $ref: './features/reports/paths.yaml#/balanceSheet'
+  /reports/cash-flow:
+    $ref: './features/reports/paths.yaml#/cashFlow'
+  /reports/tax-summary:
+    $ref: './features/reports/paths.yaml#/taxSummary'
+  /reports/close-checklist:
+    $ref: './features/reports/paths.yaml#/closeChecklist'
+  /party-opening-balances:
+    $ref: './features/accounting/paths.yaml#/partyOpeningBalances'
+  /fiscal-years/{id}/close:
+    $ref: './features/accounting/paths.yaml#/fiscalYearClose'
+  /departments:
+    $ref: './features/hr/paths.yaml#/departments'
+  /employees:
+    $ref: './features/hr/paths.yaml#/employees'
+  /employees/{id}:
+    $ref: './features/hr/paths.yaml#/employee'
+  /employees/{id}/compensation:
+    $ref: './features/hr/paths.yaml#/employeeCompensation'
+  /salary-components:
+    $ref: './features/hr/paths.yaml#/salaryComponents'
+  /leave-types:
+    $ref: './features/hr/paths.yaml#/leaveTypes'
+  /leave-requests:
+    $ref: './features/hr/paths.yaml#/leaveRequests'
+  /leave-requests/{id}/decision:
+    $ref: './features/hr/paths.yaml#/leaveRequestDecision'
+  /commission-rules:
+    $ref: './features/commissions/paths.yaml#/commissionRules'
+  /commission-rules/{id}/retire:
+    $ref: './features/commissions/paths.yaml#/commissionRuleRetire'
+  /commission-events:
+    $ref: './features/commissions/paths.yaml#/commissionEvents'
+  /commission-balances:
+    $ref: './features/commissions/paths.yaml#/commissionBalances'
+  /payroll-runs:
+    $ref: './features/payroll/paths.yaml#/payrollRuns'
+  /payroll-runs/{id}:
+    $ref: './features/payroll/paths.yaml#/payrollRun'
+  /payroll-runs/{id}/adjustments:
+    $ref: './features/payroll/paths.yaml#/payrollRunAdjustments'
+  /payroll-runs/{id}/approve:
+    $ref: './features/payroll/paths.yaml#/payrollRunApprove'
+  /payroll-runs/{id}/cancel:
+    $ref: './features/payroll/paths.yaml#/payrollRunCancel'
+  /payroll-runs/{id}/payments:
+    $ref: './features/payroll/paths.yaml#/payrollRunPayments'
+  /payroll-runs/{id}/payslips/{employeeId}:
+    $ref: './features/payroll/paths.yaml#/payslip'
+  /payroll-runs/{id}/bank-sheet:
+    $ref: './features/payroll/paths.yaml#/bankSheet'
+  /employee-advances:
+    $ref: './features/payroll/paths.yaml#/employeeAdvances'
+  /reports/catalog:
+    $ref: './features/reports/paths.yaml#/reportCatalog'
+  /reports/tables/{reportId}:
+    $ref: './features/reports/paths.yaml#/reportTable'
+  /reports/tables/{reportId}/csv:
+    $ref: './features/reports/paths.yaml#/reportTableCsv'
+  /reports/dashboard:
+    $ref: './features/reports/paths.yaml#/dashboard'
+  /imports/products:
+    $ref: './features/catalog/paths.yaml#/productImport'
+  /imports/parties:
+    $ref: './features/parties/paths.yaml#/partyImport'
+  /imports/opening-stock:
+    $ref: './features/inventory/paths.yaml#/openingStockImport'
 components:
   securitySchemes:
     sessionCookie:

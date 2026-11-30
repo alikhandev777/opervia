@@ -43,7 +43,12 @@ export class StockCountsService {
     const found = await this.documents.getCount(db, auth.organizationId, id);
     if (!found) throw AppError.notFound('Stock count');
     await this.context.warehouse(db, auth, found.doc.warehouseId, false);
-    const labels = await this.context.labels(db, auth.organizationId, found.lines.map((l) => l.variantId), found.lines.map((l) => l.lotId));
+    const labels = await this.context.labels(
+      db,
+      auth.organizationId,
+      found.lines.map((l) => l.variantId),
+      found.lines.map((l) => l.lotId),
+    );
     const { doc } = found;
     return {
       id: doc.id,
@@ -70,8 +75,17 @@ export class StockCountsService {
     };
   }
 
-  async list(auth: OrgAuthContext, filters: { status?: string; warehouseId?: string }, page: PageRequest): Promise<StockCountList> {
-    const { rows, total } = await this.documents.listCounts(this.uow.db, auth.organizationId, { ...filters, branchId: auth.branchId }, page);
+  async list(
+    auth: OrgAuthContext,
+    filters: { status?: string; warehouseId?: string },
+    page: PageRequest,
+  ): Promise<StockCountList> {
+    const { rows, total } = await this.documents.listCounts(
+      this.uow.db,
+      auth.organizationId,
+      { ...filters, branchId: auth.branchId },
+      page,
+    );
     return {
       items: rows.map(({ doc, lineCount, countedLines }) => ({
         id: doc.id,
@@ -91,21 +105,45 @@ export class StockCountsService {
     return this.present(this.uow.db, auth, id);
   }
 
-  private async snapshot(tx: TransactionContext, orgId: string, warehouseId: string, variantIds?: string[]) {
+  private async snapshot(
+    tx: TransactionContext,
+    orgId: string,
+    warehouseId: string,
+    variantIds?: string[],
+  ) {
     const stock = await this.inventory.stockInWarehouse(tx, orgId, warehouseId, variantIds);
-    const lines = stock.map((s) => ({ variantId: s.variantId, lotId: s.lotId, expectedQuantity: D(s.quantity).toFixed(6) }));
+    const lines = stock.map((s) => ({
+      variantId: s.variantId,
+      lotId: s.lotId,
+      expectedQuantity: D(s.quantity).toFixed(6),
+    }));
     for (const v of variantIds ?? []) {
-      if (!lines.some((l) => l.variantId === v)) lines.push({ variantId: v, lotId: null, expectedQuantity: '0' });
+      if (!lines.some((l) => l.variantId === v))
+        lines.push({ variantId: v, lotId: null, expectedQuantity: '0' });
     }
     return lines;
   }
 
-  create(auth: OrgAuthContext, input: { warehouseId: string; businessDate: string; notes?: string | null; variantIds?: string[] }): Promise<StockCount> {
+  create(
+    auth: OrgAuthContext,
+    input: {
+      warehouseId: string;
+      businessDate: string;
+      notes?: string | null;
+      variantIds?: string[];
+    },
+  ): Promise<StockCount> {
     return this.uow.run(async (tx) => {
       const orgId = auth.organizationId;
       await this.context.warehouse(tx, auth, input.warehouseId);
-      if (input.variantIds?.length) await this.context.stockItems(tx, orgId, input.variantIds, { allowInactive: true });
-      const documentNumber = await this.numbering.next(tx, { orgId, documentType: 'STOCK_COUNT', prefix: 'CNT', periodKey: yearKey(input.businessDate) });
+      if (input.variantIds?.length)
+        await this.context.stockItems(tx, orgId, input.variantIds, { allowInactive: true });
+      const documentNumber = await this.numbering.next(tx, {
+        orgId,
+        documentType: 'STOCK_COUNT',
+        prefix: 'CNT',
+        periodKey: yearKey(input.businessDate),
+      });
       const doc = await this.documents.insertCount(tx, {
         orgId,
         warehouseId: input.warehouseId,
@@ -116,7 +154,11 @@ export class StockCountsService {
         createdBy: auth.userId,
       });
       const lines = await this.snapshot(tx, orgId, input.warehouseId, input.variantIds);
-      if (!lines.length) throw AppError.unprocessable('NOTHING_TO_COUNT', 'The warehouse has no stock; choose the products to count.');
+      if (!lines.length)
+        throw AppError.unprocessable(
+          'NOTHING_TO_COUNT',
+          'The warehouse has no stock; choose the products to count.',
+        );
       await this.documents.upsertCountLines(tx, orgId, doc.id, lines);
       await this.audit.record(tx, {
         orgId,
@@ -134,25 +176,36 @@ export class StockCountsService {
   record(
     auth: OrgAuthContext,
     id: string,
-    input: { version: number; counts: { lineId: string; countedQuantity: string | null }[]; addVariants?: string[] },
+    input: {
+      version: number;
+      counts: { lineId: string; countedQuantity: string | null }[];
+      addVariants?: string[];
+    },
   ): Promise<StockCount> {
     return this.uow.run(async (tx) => {
       const orgId = auth.organizationId;
       const found = await this.documents.getCount(tx, orgId, id, true);
       if (!found) throw AppError.notFound('Stock count');
       await this.context.warehouse(tx, auth, found.doc.warehouseId);
-      if (found.doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', 'Counts can be recorded only on a draft count.');
+      if (found.doc.status !== 'DRAFT')
+        throw AppError.conflict('INVALID_STATE', 'Counts can be recorded only on a draft count.');
       if (found.doc.version !== input.version) throw AppError.staleVersion();
       for (const c of input.counts) {
         if (!(await this.documents.setCounted(tx, orgId, id, c.lineId, c.countedQuantity))) {
-          throw AppError.unprocessable('LINE_NOT_FOUND', 'A count line does not belong to this count.');
+          throw AppError.unprocessable(
+            'LINE_NOT_FOUND',
+            'A count line does not belong to this count.',
+          );
         }
       }
       if (input.addVariants?.length) {
         const items = await this.context.stockItems(tx, orgId, input.addVariants);
         for (const item of items.values()) {
           if (item.trackLots) {
-            throw AppError.unprocessable('LOT_REQUIRED', `${item.sku} is lot-tracked; record found stock with an opening/adjustment document that names the lot.`);
+            throw AppError.unprocessable(
+              'LOT_REQUIRED',
+              `${item.sku} is lot-tracked; record found stock with an opening/adjustment document that names the lot.`,
+            );
           }
         }
         const existing = new Set(found.lines.filter((l) => !l.lotId).map((l) => l.variantId));
@@ -160,10 +213,13 @@ export class StockCountsService {
           tx,
           orgId,
           id,
-          input.addVariants.filter((v) => !existing.has(v)).map((v) => ({ variantId: v, lotId: null, expectedQuantity: '0' })),
+          input.addVariants
+            .filter((v) => !existing.has(v))
+            .map((v) => ({ variantId: v, lotId: null, expectedQuantity: '0' })),
         );
       }
-      if (!(await this.documents.updateCount(tx, orgId, id, input.version, {}))) throw AppError.staleVersion();
+      if (!(await this.documents.updateCount(tx, orgId, id, input.version, {})))
+        throw AppError.staleVersion();
       return this.present(tx, auth, id);
     });
   }
@@ -174,7 +230,8 @@ export class StockCountsService {
       const found = await this.documents.getCount(tx, orgId, id, true);
       if (!found) throw AppError.notFound('Stock count');
       await this.context.warehouse(tx, auth, found.doc.warehouseId);
-      if (!['DRAFT', 'SUBMITTED'].includes(found.doc.status)) throw AppError.conflict('INVALID_STATE', `The count is ${found.doc.status}.`);
+      if (!['DRAFT', 'SUBMITTED'].includes(found.doc.status))
+        throw AppError.conflict('INVALID_STATE', `The count is ${found.doc.status}.`);
       if (found.doc.version !== version) throw AppError.staleVersion();
       const variantIds = [...new Set(found.lines.map((l) => l.variantId))];
       const fresh = await this.snapshot(tx, orgId, found.doc.warehouseId, variantIds);
@@ -185,7 +242,13 @@ export class StockCountsService {
         }
       }
       await this.documents.upsertCountLines(tx, orgId, id, fresh);
-      if (!(await this.documents.updateCount(tx, orgId, id, version, { status: 'DRAFT', snapshotAt: new Date() }))) throw AppError.staleVersion();
+      if (
+        !(await this.documents.updateCount(tx, orgId, id, version, {
+          status: 'DRAFT',
+          snapshotAt: new Date(),
+        }))
+      )
+        throw AppError.staleVersion();
       return this.present(tx, auth, id);
     });
   }
@@ -196,10 +259,18 @@ export class StockCountsService {
       const found = await this.documents.getCount(tx, orgId, id, true);
       if (!found) throw AppError.notFound('Stock count');
       await this.context.warehouse(tx, auth, found.doc.warehouseId);
-      if (found.doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', `The count is ${found.doc.status}.`);
+      if (found.doc.status !== 'DRAFT')
+        throw AppError.conflict('INVALID_STATE', `The count is ${found.doc.status}.`);
       const missing = found.lines.filter((l) => l.countedQuantity === null).length;
-      if (missing) throw AppError.unprocessable('COUNT_INCOMPLETE', `${missing} line(s) are not counted yet.`);
-      if (!(await this.documents.updateCount(tx, orgId, id, version, { status: 'SUBMITTED', submittedBy: auth.userId }))) throw AppError.staleVersion();
+      if (missing)
+        throw AppError.unprocessable('COUNT_INCOMPLETE', `${missing} line(s) are not counted yet.`);
+      if (
+        !(await this.documents.updateCount(tx, orgId, id, version, {
+          status: 'SUBMITTED',
+          submittedBy: auth.userId,
+        }))
+      )
+        throw AppError.staleVersion();
       return this.present(tx, auth, id);
     });
   }
@@ -209,42 +280,84 @@ export class StockCountsService {
       const found = await this.documents.getCount(tx, auth.organizationId, id, true);
       if (!found) throw AppError.notFound('Stock count');
       await this.context.warehouse(tx, auth, found.doc.warehouseId, false);
-      if (!['DRAFT', 'SUBMITTED'].includes(found.doc.status)) throw AppError.conflict('INVALID_STATE', `The count is ${found.doc.status}.`);
-      if (!(await this.documents.updateCount(tx, auth.organizationId, id, version, { status: 'CANCELLED' }))) throw AppError.staleVersion();
+      if (!['DRAFT', 'SUBMITTED'].includes(found.doc.status))
+        throw AppError.conflict('INVALID_STATE', `The count is ${found.doc.status}.`);
+      if (
+        !(await this.documents.updateCount(tx, auth.organizationId, id, version, {
+          status: 'CANCELLED',
+        }))
+      )
+        throw AppError.staleVersion();
       return this.present(tx, auth, id);
     });
   }
 
-  post(auth: OrgAuthContext, id: string, version: number, idempotencyKey: string): Promise<StockCount> {
+  post(
+    auth: OrgAuthContext,
+    id: string,
+    version: number,
+    idempotencyKey: string,
+  ): Promise<StockCount> {
     return this.idempotency.execute(
-      { orgId: auth.organizationId, operationId: 'postStockCount', key: idempotencyKey, actorUserId: auth.userId, request: { id, version } },
+      {
+        orgId: auth.organizationId,
+        operationId: 'postStockCount',
+        key: idempotencyKey,
+        actorUserId: auth.userId,
+        request: { id, version },
+      },
       async (tx) => {
         const orgId = auth.organizationId;
         const found = await this.documents.getCount(tx, orgId, id, true);
         if (!found) throw AppError.notFound('Stock count');
         const { doc } = found;
         const warehouse = await this.context.warehouse(tx, auth, doc.warehouseId);
-        if (doc.status !== 'SUBMITTED') throw AppError.conflict('INVALID_STATE', 'Submit the count before posting it.');
+        if (doc.status !== 'SUBMITTED')
+          throw AppError.conflict('INVALID_STATE', 'Submit the count before posting it.');
         if (doc.version !== version) throw AppError.staleVersion();
         await this.posting.assertPostingDate(tx, orgId, doc.businessDate, auth);
         const settings = await this.tenant.get(tx, orgId, true);
         const variantIds = [...new Set(found.lines.map((l) => l.variantId))].sort();
         // Lock every counted item first (deterministic order), then check nothing moved since the snapshot.
-        for (const v of variantIds) await this.inventory.lockValuation(tx, orgId, doc.warehouseId, v);
-        const moved = await this.inventory.movedSince(tx, orgId, doc.warehouseId, variantIds, doc.snapshotAt);
+        for (const v of variantIds)
+          await this.inventory.lockValuation(tx, orgId, doc.warehouseId, v);
+        const moved = await this.inventory.movedSince(
+          tx,
+          orgId,
+          doc.warehouseId,
+          variantIds,
+          doc.snapshotAt,
+        );
         if (moved.length) {
-          throw AppError.conflict('COUNT_STALE', `${moved.length} counted item(s) moved after the snapshot. Refresh and recount them before posting.`);
+          throw AppError.conflict(
+            'COUNT_STALE',
+            `${moved.length} counted item(s) moved after the snapshot. Refresh and recount them before posting.`,
+          );
         }
-        const source = { sourceType: 'stock_count', sourceId: id, documentNumber: doc.documentNumber as string, businessDate: doc.businessDate, userId: auth.userId };
+        const source = {
+          sourceType: 'stock_count',
+          sourceId: id,
+          documentNumber: doc.documentNumber as string,
+          businessDate: doc.businessDate,
+          userId: auth.userId,
+        };
         let gains = D(0);
         let losses = D(0);
-        const ordered = [...found.lines].sort((a, b) => (a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : String(a.lotId).localeCompare(String(b.lotId))));
+        const ordered = [...found.lines].sort((a, b) =>
+          a.variantId < b.variantId
+            ? -1
+            : a.variantId > b.variantId
+              ? 1
+              : String(a.lotId).localeCompare(String(b.lotId)),
+        );
         for (const line of ordered) {
           const diff = D(line.countedQuantity as string).minus(line.expectedQuantity);
           if (diff.isZero()) continue;
           if (diff.gt(0)) {
             const avg = await this.engine.averageCost(tx, orgId, doc.warehouseId, line.variantId);
-            const value = avg.times(diff).toDecimalPlaces(settings.currencyMinorUnits, ExactDecimal.ROUND_HALF_UP);
+            const value = avg
+              .times(diff)
+              .toDecimalPlaces(settings.currencyMinorUnits, ExactDecimal.ROUND_HALF_UP);
             await this.engine.receive(tx, orgId, {
               ...source,
               sourceLineId: line.id,

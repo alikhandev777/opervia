@@ -80,7 +80,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     responseValidation: e.CONTRACT_RESPONSE_VALIDATION ?? (production ? 'log' : 'strict'),
     apiDocsEnabled: e.API_DOCS_ENABLED ?? !production,
     bodyLimitBytes: e.BODY_LIMIT_BYTES,
-    mediaStorageDir: e.MEDIA_STORAGE_DIR ?? resolve(import.meta.dirname, '../../../../../.local/media'),
+    mediaStorageDir:
+      e.MEDIA_STORAGE_DIR ?? resolve(import.meta.dirname, '../../../../../.local/media'),
   };
   if (production) {
     if (config.csrfSecret === DEV_CSRF_SECRET)

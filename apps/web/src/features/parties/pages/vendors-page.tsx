@@ -1,4 +1,9 @@
-import { useCreateVendor, useListCreditTerms, useListVendors, useUpdateVendor } from '@erp/api-client';
+import {
+  useCreateVendor,
+  useListCreditTerms,
+  useListVendors,
+  useUpdateVendor,
+} from '@erp/api-client';
 import type { Vendor } from '@erp/contracts';
 import {
   Badge,
@@ -20,7 +25,13 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { problemMessage } from '../../../shared/forms.ts';
 import { invalidatePaths, useCan } from '../../../shared/session.tsx';
-import { ContactFields, contactFrom, contactPayload, type ContactDraft, EMPTY_CONTACT } from '../components/contact-fields.tsx';
+import {
+  ContactFields,
+  contactFrom,
+  contactPayload,
+  type ContactDraft,
+  EMPTY_CONTACT,
+} from '../components/contact-fields.tsx';
 
 interface Draft {
   v?: Vendor;
@@ -61,16 +72,37 @@ export function VendorsPage() {
       ...contactPayload(draft.contact),
       creditTermId: draft.creditTermId || null,
       ...(canBank
-        ? { bankName: nul(draft.bankName), bankAccountTitle: nul(draft.bankAccountTitle), bankAccountNumber: nul(draft.bankAccountNumber) }
+        ? {
+            bankName: nul(draft.bankName),
+            bankAccountTitle: nul(draft.bankAccountTitle),
+            bankAccountNumber: nul(draft.bankAccountNumber),
+          }
         : {}),
     };
-    if (draft.v) update.mutate({ id: draft.v.id, data: { ...common, status: draft.status, version: draft.v.version } }, handlers);
-    else create.mutate({ data: { ...common, ...(draft.code.trim() ? { code: draft.code.trim().toUpperCase() } : {}) } }, handlers);
+    if (draft.v)
+      update.mutate(
+        { id: draft.v.id, data: { ...common, status: draft.status, version: draft.v.version } },
+        handlers,
+      );
+    else
+      create.mutate(
+        {
+          data: {
+            ...common,
+            ...(draft.code.trim() ? { code: draft.code.trim().toUpperCase() } : {}),
+          },
+        },
+        handlers,
+      );
   };
   const termName = (id: string | null) => terms.data?.items.find((t) => t.id === id)?.name ?? '—';
 
   const columns: DataTableColumn<Vendor>[] = [
-    { id: 'code', header: 'Code', cell: (v) => <span className="font-mono text-xs">{v.code}</span> },
+    {
+      id: 'code',
+      header: 'Code',
+      cell: (v) => <span className="font-mono text-xs">{v.code}</span>,
+    },
     {
       id: 'name',
       header: 'Vendor',
@@ -83,7 +115,13 @@ export function VendorsPage() {
     { id: 'phone', header: 'Phone', cell: (v) => v.phone ?? '' },
     { id: 'tax', header: 'Tax reg.', cell: (v) => v.taxRegistrationNo ?? '' },
     { id: 'terms', header: 'Terms', cell: (v) => termName(v.creditTermId) },
-    { id: 'status', header: 'Status', cell: (v) => <Badge tone={v.status === 'ACTIVE' ? 'success' : 'neutral'}>{v.status.toLowerCase()}</Badge> },
+    {
+      id: 'status',
+      header: 'Status',
+      cell: (v) => (
+        <Badge tone={v.status === 'ACTIVE' ? 'success' : 'neutral'}>{v.status.toLowerCase()}</Badge>
+      ),
+    },
   ];
 
   return (
@@ -95,7 +133,15 @@ export function VendorsPage() {
           canManage ? (
             <Button
               onClick={() =>
-                setDraft({ contact: EMPTY_CONTACT, code: '', creditTermId: '', bankName: '', bankAccountTitle: '', bankAccountNumber: '', status: 'ACTIVE' })
+                setDraft({
+                  contact: EMPTY_CONTACT,
+                  code: '',
+                  creditTermId: '',
+                  bankName: '',
+                  bankAccountTitle: '',
+                  bankAccountNumber: '',
+                  status: 'ACTIVE',
+                })
               }
             >
               <Plus aria-hidden="true" /> New vendor
@@ -122,7 +168,9 @@ export function VendorsPage() {
           rows={list.data?.items ?? []}
           getRowId={(v) => v.id}
           loading={list.isPending}
-          {...(list.data ? { pagination: { page, pageSize: 25, total: list.data.total, onPageChange: setPage } } : {})}
+          {...(list.data
+            ? { pagination: { page, pageSize: 25, total: list.data.total, onPageChange: setPage } }
+            : {})}
           {...(canManage
             ? {
                 onRowClick: (v: Vendor) =>
@@ -141,19 +189,35 @@ export function VendorsPage() {
         />
       )}
       <Dialog open={draft !== null} onOpenChange={(o) => !o && setDraft(null)}>
-        <DialogContent title={draft?.v ? `Edit ${draft.v.code}` : 'New vendor'} className="max-w-2xl">
+        <DialogContent
+          title={draft?.v ? `Edit ${draft.v.code}` : 'New vendor'}
+          className="max-w-2xl"
+        >
           {draft ? (
             <div className="flex flex-col gap-4">
               {!draft.v ? (
                 <FormField label="Code" hint="Leave empty to auto-number (V-000001)">
-                  {(c) => <Input {...c} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />}
+                  {(c) => (
+                    <Input
+                      {...c}
+                      value={draft.code}
+                      onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+                    />
+                  )}
                 </FormField>
               ) : null}
-              <ContactFields value={draft.contact} onChange={(contact) => setDraft({ ...draft, contact })} />
+              <ContactFields
+                value={draft.contact}
+                onChange={(contact) => setDraft({ ...draft, contact })}
+              />
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField label="Credit terms">
                   {(c) => (
-                    <NativeSelect {...c} value={draft.creditTermId} onChange={(e) => setDraft({ ...draft, creditTermId: e.target.value })}>
+                    <NativeSelect
+                      {...c}
+                      value={draft.creditTermId}
+                      onChange={(e) => setDraft({ ...draft, creditTermId: e.target.value })}
+                    >
                       <option value="">None</option>
                       {terms.data?.items.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -166,7 +230,13 @@ export function VendorsPage() {
                 {draft.v ? (
                   <FormField label="Status">
                     {(c) => (
-                      <NativeSelect {...c} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as 'ACTIVE' | 'INACTIVE' })}>
+                      <NativeSelect
+                        {...c}
+                        value={draft.status}
+                        onChange={(e) =>
+                          setDraft({ ...draft, status: e.target.value as 'ACTIVE' | 'INACTIVE' })
+                        }
+                      >
                         <option value="ACTIVE">Active</option>
                         <option value="INACTIVE">Inactive</option>
                       </NativeSelect>
@@ -178,18 +248,39 @@ export function VendorsPage() {
                 <fieldset className="grid gap-3 rounded-md border p-3 sm:grid-cols-3">
                   <legend className="px-1 text-sm font-medium">Bank details</legend>
                   <FormField label="Bank">
-                    {(c) => <Input {...c} value={draft.bankName} onChange={(e) => setDraft({ ...draft, bankName: e.target.value })} />}
+                    {(c) => (
+                      <Input
+                        {...c}
+                        value={draft.bankName}
+                        onChange={(e) => setDraft({ ...draft, bankName: e.target.value })}
+                      />
+                    )}
                   </FormField>
                   <FormField label="Account title">
-                    {(c) => <Input {...c} value={draft.bankAccountTitle} onChange={(e) => setDraft({ ...draft, bankAccountTitle: e.target.value })} />}
+                    {(c) => (
+                      <Input
+                        {...c}
+                        value={draft.bankAccountTitle}
+                        onChange={(e) => setDraft({ ...draft, bankAccountTitle: e.target.value })}
+                      />
+                    )}
                   </FormField>
                   <FormField label="Account number / IBAN">
-                    {(c) => <Input {...c} value={draft.bankAccountNumber} onChange={(e) => setDraft({ ...draft, bankAccountNumber: e.target.value })} />}
+                    {(c) => (
+                      <Input
+                        {...c}
+                        value={draft.bankAccountNumber}
+                        onChange={(e) => setDraft({ ...draft, bankAccountNumber: e.target.value })}
+                      />
+                    )}
                   </FormField>
                 </fieldset>
               ) : null}
               <div className="flex justify-end">
-                <Button onClick={save} disabled={create.isPending || update.isPending || !draft.contact.name.trim()}>
+                <Button
+                  onClick={save}
+                  disabled={create.isPending || update.isPending || !draft.contact.name.trim()}
+                >
                   Save vendor
                 </Button>
               </div>

@@ -2,10 +2,17 @@ x-anchors:
   uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
   nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
   qty: &qty { $ref: '../../shared/schemas.yaml#/Quantity' }
-  posQty: &posQty { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Non-negative quantity.' }
+  posQty:
+    &posQty {
+      type: string,
+      pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+      description: 'Non-negative quantity.',
+    }
   money: &money { $ref: '../../shared/schemas.yaml#/Money' }
-  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
-  nullableCost: &nullableCost { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableMoney:
+    &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableCost:
+    &nullableCost { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
   date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
   nullableDate: &nullableDate { type: [string, 'null'], format: date }
   ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
@@ -18,7 +25,20 @@ x-anchors:
 
 MovementType:
   type: string
-  enum: [OPENING, GOODS_RECEIPT, PURCHASE_RETURN, TRANSFER_OUT, TRANSFER_IN, ADJUSTMENT_GAIN, ADJUSTMENT_LOSS, EXPIRY_WRITE_OFF, SALE_ISSUE, CUSTOMER_RETURN, REVALUATION]
+  enum:
+    [
+      OPENING,
+      GOODS_RECEIPT,
+      PURCHASE_RETURN,
+      TRANSFER_OUT,
+      TRANSFER_IN,
+      ADJUSTMENT_GAIN,
+      ADJUSTMENT_LOSS,
+      EXPIRY_WRITE_OFF,
+      SALE_ISSUE,
+      CUSTOMER_RETURN,
+      REVALUATION,
+    ]
 LotStatus:
   type: string
   enum: [ACTIVE, QUARANTINE, BLOCKED]
@@ -37,7 +57,21 @@ InventoryItem:
   type: object
   additionalProperties: false
   description: Stock of one variant in one warehouse. `value` and `averageCost` are null without inventory.cost.read.
-  required: [warehouseId, warehouseCode, variantId, sku, productName, variantName, trackLots, quantity, value, averageCost, reorderLevel, lots]
+  required:
+    [
+      warehouseId,
+      warehouseCode,
+      variantId,
+      sku,
+      productName,
+      variantName,
+      trackLots,
+      quantity,
+      value,
+      averageCost,
+      reorderLevel,
+      lots,
+    ]
   properties:
     warehouseId: *uuid
     warehouseCode: { type: string }
@@ -64,7 +98,25 @@ InventoryItemList:
 StockMovement:
   type: object
   additionalProperties: false
-  required: [id, businessDate, movementType, warehouseId, warehouseCode, variantId, sku, productName, lotNumber, quantity, value, unitCost, documentNumber, sourceType, sourceId, createdAt]
+  required:
+    [
+      id,
+      businessDate,
+      movementType,
+      warehouseId,
+      warehouseCode,
+      variantId,
+      sku,
+      productName,
+      lotNumber,
+      quantity,
+      value,
+      unitCost,
+      documentNumber,
+      sourceType,
+      sourceId,
+      createdAt,
+    ]
   properties:
     id: *uuid
     businessDate: *date
@@ -95,7 +147,19 @@ StockMovementList:
 ExpiringLot:
   type: object
   additionalProperties: false
-  required: [lotId, lotNumber, expiryDate, status, warehouseId, warehouseCode, variantId, sku, productName, quantity]
+  required:
+    [
+      lotId,
+      lotNumber,
+      expiryDate,
+      status,
+      warehouseId,
+      warehouseCode,
+      variantId,
+      sku,
+      productName,
+      quantity,
+    ]
   properties:
     lotId: *uuid
     lotNumber: { type: string }
@@ -124,7 +188,19 @@ DocumentStatus:
 StockAdjustmentLine:
   type: object
   additionalProperties: false
-  required: [id, lineNo, variantId, sku, productName, quantity, unitCost, lotNumber, expiryDate, postedValue]
+  required:
+    [
+      id,
+      lineNo,
+      variantId,
+      sku,
+      productName,
+      quantity,
+      unitCost,
+      lotNumber,
+      expiryDate,
+      postedValue,
+    ]
   properties:
     id: *uuid
     lineNo: { type: integer, minimum: 1 }
@@ -139,7 +215,21 @@ StockAdjustmentLine:
 StockAdjustment:
   type: object
   additionalProperties: false
-  required: [id, documentNumber, kind, warehouseId, businessDate, status, reason, notes, lines, journalEntryId, createdAt, version]
+  required:
+    [
+      id,
+      documentNumber,
+      kind,
+      warehouseId,
+      businessDate,
+      status,
+      reason,
+      notes,
+      lines,
+      journalEntryId,
+      createdAt,
+      version,
+    ]
   properties:
     id: *uuid
     documentNumber: { type: [string, 'null'] }
@@ -178,7 +268,8 @@ SaveStockAdjustmentRequest:
     businessDate: *date
     reason: { type: string, minLength: 1, maxLength: 300 }
     notes: *notes
-    lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/StockAdjustmentLineInput' } }
+    lines:
+      { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/StockAdjustmentLineInput' } }
     version: *version
 StockAdjustmentSummary:
   type: object
@@ -223,7 +314,21 @@ StockTransferLine:
 StockTransfer:
   type: object
   additionalProperties: false
-  required: [id, documentNumber, fromWarehouseId, toWarehouseId, businessDate, status, notes, lines, dispatchedAt, receivedDate, createdAt, version]
+  required:
+    [
+      id,
+      documentNumber,
+      fromWarehouseId,
+      toWarehouseId,
+      businessDate,
+      status,
+      notes,
+      lines,
+      dispatchedAt,
+      receivedDate,
+      createdAt,
+      version,
+    ]
   properties:
     id: *uuid
     documentNumber: { type: [string, 'null'] }
@@ -308,7 +413,19 @@ StockCountLine:
 StockCount:
   type: object
   additionalProperties: false
-  required: [id, documentNumber, warehouseId, businessDate, status, snapshotAt, notes, lines, createdAt, version]
+  required:
+    [
+      id,
+      documentNumber,
+      warehouseId,
+      businessDate,
+      status,
+      snapshotAt,
+      notes,
+      lines,
+      createdAt,
+      version,
+    ]
   properties:
     id: *uuid
     documentNumber: { type: [string, 'null'] }
@@ -328,7 +445,14 @@ CreateStockCountRequest:
     warehouseId: *uuid
     businessDate: *date
     notes: *notes
-    variantIds: { type: array, maxItems: 1000, uniqueItems: true, items: *uuid, description: 'Optional scope; default is every variant with stock in the warehouse.' }
+    variantIds:
+      {
+        type: array,
+        maxItems: 1000,
+        uniqueItems: true,
+        items: *uuid,
+        description: 'Optional scope; default is every variant with stock in the warehouse.',
+      }
 RecordStockCountRequest:
   type: object
   additionalProperties: false
@@ -344,8 +468,16 @@ RecordStockCountRequest:
         required: [lineId, countedQuantity]
         properties:
           lineId: *uuid
-          countedQuantity: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
-    addVariants: { type: array, maxItems: 200, uniqueItems: true, items: *uuid, description: 'Variants found during the count that were not in the snapshot (expected 0).' }
+          countedQuantity:
+            { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+    addVariants:
+      {
+        type: array,
+        maxItems: 200,
+        uniqueItems: true,
+        items: *uuid,
+        description: 'Variants found during the count that were not in the snapshot (expected 0).',
+      }
 StockCountSummary:
   type: object
   additionalProperties: false
@@ -367,3 +499,26 @@ StockCountList:
     page: *pageInt
     pageSize: *pageInt
     total: *totalInt
+ImportOpeningStockRequest:
+  type: object
+  additionalProperties: false
+  required: [warehouseId, businessDate, rows]
+  description: Validates rows and creates one DRAFT opening stock adjustment for review and posting.
+  properties:
+    dryRun: { type: boolean, default: true }
+    warehouseId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    businessDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    rows:
+      type: array
+      minItems: 1
+      maxItems: 2000
+      items:
+        type: object
+        additionalProperties: false
+        required: [sku, quantity, unitCost]
+        properties:
+          sku: { type: string, minLength: 1, maxLength: 64 }
+          quantity: { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+          unitCost: { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+          lotNumber: { type: [string, 'null'], maxLength: 60 }
+          expiryDate: { type: [string, 'null'], format: date }

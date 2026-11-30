@@ -13,6 +13,7 @@ export {
   type SystemJournalLine,
 } from './application/posting.service.ts';
 export { OpenItemsService } from './application/open-items.service.ts';
+export { FinancialReportsService } from './application/financial-reports.service.ts';
 export { LedgerQueryService } from './application/ledger-query.service.ts';
 export { AccountingProvisioningService } from './application/accounting-provisioning.service.ts';
 export { JournalsRepository } from './infrastructure/journals.repository.ts';

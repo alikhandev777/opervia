@@ -8,3 +8,7 @@ export * from './parties.ts';
 export * from './inventory.ts';
 export * from './purchasing.ts';
 export * from './sales.ts';
+export * from './treasury.ts';
+export * from './hr.ts';
+export * from './payroll.ts';
+export * from './commissions.ts';

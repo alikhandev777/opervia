@@ -297,6 +297,7 @@ describe('fiscal calendar and platform tables', () => {
 
   it('seeds the permission catalog', async () => {
     const { rows } = await q(`select count(*)::int as n from permissions`);
-    expect(rows[0]?.n).toBe(45);
+    // Phase 1 (21) + Phase 2 (9) + Phase 3 (15) + Phase 4 (11) + Phase 5 (7) + Phase 6 (12) + Phase 7 (2); must equal PERMISSIONS in permission-catalog.ts.
+    expect(rows[0]?.n).toBe(77);
   });
 });

@@ -11,13 +11,36 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type {
+  AgingReport,
   BadRequestResponse,
+  BalanceSheet,
+  CashFlow,
+  CloseChecklist,
+  Dashboard,
+  ExportReportTableParams,
   ForbiddenResponse,
+  GeneralLedger,
+  GetAgingReportParams,
+  GetBalanceSheetParams,
+  GetCashFlowParams,
+  GetGeneralLedgerParams,
+  GetPartyStatementParams,
+  GetPeriodCloseChecklistParams,
+  GetProfitAndLossParams,
+  GetReportTableParams,
+  GetTaxSummaryParams,
   GetTrialBalanceParams,
   InternalErrorResponse,
+  NotFoundResponse,
+  PartyStatement,
+  ProfitAndLoss,
+  ReportCatalog,
+  ReportId,
+  ReportTable,
+  TaxSummary,
   TrialBalance,
   UnauthorizedResponse,
   UnprocessableEntityResponse
@@ -185,6 +208,1305 @@ export function useGetTrialBalance<TData = Awaited<ReturnType<typeof getTrialBal
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTrialBalanceQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetGeneralLedgerUrl = (params: GetGeneralLedgerParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/general-ledger?${stringifiedParams}` : `/reports/general-ledger`
+}
+
+/**
+ * @summary General ledger of one account with running balance and source drilldown
+ */
+export const getGeneralLedger = async (params: GetGeneralLedgerParams, options?: Parameters<typeof apiFetch>[1]): Promise<GeneralLedger> => {
+
+  return apiFetch<GeneralLedger>(getGetGeneralLedgerUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGeneralLedgerQueryKey = (params?: GetGeneralLedgerParams,) => {
+    return [
+    `/reports/general-ledger`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetGeneralLedgerQueryOptions = <TData = Awaited<ReturnType<typeof getGeneralLedger>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetGeneralLedgerParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGeneralLedger>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGeneralLedgerQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGeneralLedger>>> = ({ signal }) => getGeneralLedger(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGeneralLedger>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGeneralLedgerQueryResult = NonNullable<Awaited<ReturnType<typeof getGeneralLedger>>>
+export type GetGeneralLedgerQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary General ledger of one account with running balance and source drilldown */
+export function useGetGeneralLedger<TData = Awaited<ReturnType<typeof getGeneralLedger>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetGeneralLedgerParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGeneralLedger>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGeneralLedger>>,
+          TError,
+          Awaited<ReturnType<typeof getGeneralLedger>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary General ledger of one account with running balance and source drilldown */
+export function useGetGeneralLedger<TData = Awaited<ReturnType<typeof getGeneralLedger>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetGeneralLedgerParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGeneralLedger>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGeneralLedger>>,
+          TError,
+          Awaited<ReturnType<typeof getGeneralLedger>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary General ledger of one account with running balance and source drilldown */
+export function useGetGeneralLedger<TData = Awaited<ReturnType<typeof getGeneralLedger>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetGeneralLedgerParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGeneralLedger>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary General ledger of one account with running balance and source drilldown */
+export function useGetGeneralLedger<TData = Awaited<ReturnType<typeof getGeneralLedger>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetGeneralLedgerParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGeneralLedger>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGeneralLedgerQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPartyStatementUrl = (params: GetPartyStatementParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/party-statement?${stringifiedParams}` : `/reports/party-statement`
+}
+
+/**
+ * @summary Customer (AR) or vendor (AP) statement with open items
+ */
+export const getPartyStatement = async (params: GetPartyStatementParams, options?: Parameters<typeof apiFetch>[1]): Promise<PartyStatement> => {
+
+  return apiFetch<PartyStatement>(getGetPartyStatementUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPartyStatementQueryKey = (params?: GetPartyStatementParams,) => {
+    return [
+    `/reports/party-statement`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPartyStatementQueryOptions = <TData = Awaited<ReturnType<typeof getPartyStatement>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetPartyStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartyStatement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartyStatementQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartyStatement>>> = ({ signal }) => getPartyStatement(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartyStatement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPartyStatementQueryResult = NonNullable<Awaited<ReturnType<typeof getPartyStatement>>>
+export type GetPartyStatementQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Customer (AR) or vendor (AP) statement with open items */
+export function useGetPartyStatement<TData = Awaited<ReturnType<typeof getPartyStatement>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPartyStatementParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartyStatement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPartyStatement>>,
+          TError,
+          Awaited<ReturnType<typeof getPartyStatement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Customer (AR) or vendor (AP) statement with open items */
+export function useGetPartyStatement<TData = Awaited<ReturnType<typeof getPartyStatement>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPartyStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartyStatement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPartyStatement>>,
+          TError,
+          Awaited<ReturnType<typeof getPartyStatement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Customer (AR) or vendor (AP) statement with open items */
+export function useGetPartyStatement<TData = Awaited<ReturnType<typeof getPartyStatement>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPartyStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartyStatement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Customer (AR) or vendor (AP) statement with open items */
+export function useGetPartyStatement<TData = Awaited<ReturnType<typeof getPartyStatement>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPartyStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartyStatement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPartyStatementQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetAgingReportUrl = (params: GetAgingReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/aging?${stringifiedParams}` : `/reports/aging`
+}
+
+/**
+ * @summary AR or AP aging by party
+ */
+export const getAgingReport = async (params: GetAgingReportParams, options?: Parameters<typeof apiFetch>[1]): Promise<AgingReport> => {
+
+  return apiFetch<AgingReport>(getGetAgingReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgingReportQueryKey = (params?: GetAgingReportParams,) => {
+    return [
+    `/reports/aging`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAgingReportQueryOptions = <TData = Awaited<ReturnType<typeof getAgingReport>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetAgingReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgingReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgingReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgingReport>>> = ({ signal }) => getAgingReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgingReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAgingReportQueryResult = NonNullable<Awaited<ReturnType<typeof getAgingReport>>>
+export type GetAgingReportQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary AR or AP aging by party */
+export function useGetAgingReport<TData = Awaited<ReturnType<typeof getAgingReport>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetAgingReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgingReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgingReport>>,
+          TError,
+          Awaited<ReturnType<typeof getAgingReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary AR or AP aging by party */
+export function useGetAgingReport<TData = Awaited<ReturnType<typeof getAgingReport>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetAgingReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgingReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgingReport>>,
+          TError,
+          Awaited<ReturnType<typeof getAgingReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary AR or AP aging by party */
+export function useGetAgingReport<TData = Awaited<ReturnType<typeof getAgingReport>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetAgingReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgingReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary AR or AP aging by party */
+export function useGetAgingReport<TData = Awaited<ReturnType<typeof getAgingReport>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetAgingReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgingReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAgingReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetProfitAndLossUrl = (params: GetProfitAndLossParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/profit-and-loss?${stringifiedParams}` : `/reports/profit-and-loss`
+}
+
+/**
+ * @summary Profit and loss from posted GL
+ */
+export const getProfitAndLoss = async (params: GetProfitAndLossParams, options?: Parameters<typeof apiFetch>[1]): Promise<ProfitAndLoss> => {
+
+  return apiFetch<ProfitAndLoss>(getGetProfitAndLossUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProfitAndLossQueryKey = (params?: GetProfitAndLossParams,) => {
+    return [
+    `/reports/profit-and-loss`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetProfitAndLossQueryOptions = <TData = Awaited<ReturnType<typeof getProfitAndLoss>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetProfitAndLossParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfitAndLoss>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProfitAndLossQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProfitAndLoss>>> = ({ signal }) => getProfitAndLoss(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProfitAndLoss>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProfitAndLossQueryResult = NonNullable<Awaited<ReturnType<typeof getProfitAndLoss>>>
+export type GetProfitAndLossQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Profit and loss from posted GL */
+export function useGetProfitAndLoss<TData = Awaited<ReturnType<typeof getProfitAndLoss>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetProfitAndLossParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfitAndLoss>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfitAndLoss>>,
+          TError,
+          Awaited<ReturnType<typeof getProfitAndLoss>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Profit and loss from posted GL */
+export function useGetProfitAndLoss<TData = Awaited<ReturnType<typeof getProfitAndLoss>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetProfitAndLossParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfitAndLoss>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfitAndLoss>>,
+          TError,
+          Awaited<ReturnType<typeof getProfitAndLoss>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Profit and loss from posted GL */
+export function useGetProfitAndLoss<TData = Awaited<ReturnType<typeof getProfitAndLoss>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetProfitAndLossParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfitAndLoss>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Profit and loss from posted GL */
+export function useGetProfitAndLoss<TData = Awaited<ReturnType<typeof getProfitAndLoss>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetProfitAndLossParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfitAndLoss>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProfitAndLossQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetBalanceSheetUrl = (params: GetBalanceSheetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/balance-sheet?${stringifiedParams}` : `/reports/balance-sheet`
+}
+
+/**
+ * @summary Balance sheet from posted GL including current earnings
+ */
+export const getBalanceSheet = async (params: GetBalanceSheetParams, options?: Parameters<typeof apiFetch>[1]): Promise<BalanceSheet> => {
+
+  return apiFetch<BalanceSheet>(getGetBalanceSheetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBalanceSheetQueryKey = (params?: GetBalanceSheetParams,) => {
+    return [
+    `/reports/balance-sheet`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBalanceSheetQueryOptions = <TData = Awaited<ReturnType<typeof getBalanceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetBalanceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalanceSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBalanceSheetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBalanceSheet>>> = ({ signal }) => getBalanceSheet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBalanceSheet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBalanceSheetQueryResult = NonNullable<Awaited<ReturnType<typeof getBalanceSheet>>>
+export type GetBalanceSheetQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Balance sheet from posted GL including current earnings */
+export function useGetBalanceSheet<TData = Awaited<ReturnType<typeof getBalanceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetBalanceSheetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalanceSheet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBalanceSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getBalanceSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Balance sheet from posted GL including current earnings */
+export function useGetBalanceSheet<TData = Awaited<ReturnType<typeof getBalanceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetBalanceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalanceSheet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBalanceSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getBalanceSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Balance sheet from posted GL including current earnings */
+export function useGetBalanceSheet<TData = Awaited<ReturnType<typeof getBalanceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetBalanceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalanceSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Balance sheet from posted GL including current earnings */
+export function useGetBalanceSheet<TData = Awaited<ReturnType<typeof getBalanceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetBalanceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalanceSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBalanceSheetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetCashFlowUrl = (params: GetCashFlowParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/cash-flow?${stringifiedParams}` : `/reports/cash-flow`
+}
+
+/**
+ * @summary Direct-method cash flow over cash-equivalent financial accounts
+ */
+export const getCashFlow = async (params: GetCashFlowParams, options?: Parameters<typeof apiFetch>[1]): Promise<CashFlow> => {
+
+  return apiFetch<CashFlow>(getGetCashFlowUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCashFlowQueryKey = (params?: GetCashFlowParams,) => {
+    return [
+    `/reports/cash-flow`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCashFlowQueryOptions = <TData = Awaited<ReturnType<typeof getCashFlow>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetCashFlowParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashFlow>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCashFlowQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCashFlow>>> = ({ signal }) => getCashFlow(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCashFlow>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCashFlowQueryResult = NonNullable<Awaited<ReturnType<typeof getCashFlow>>>
+export type GetCashFlowQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Direct-method cash flow over cash-equivalent financial accounts */
+export function useGetCashFlow<TData = Awaited<ReturnType<typeof getCashFlow>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetCashFlowParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashFlow>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCashFlow>>,
+          TError,
+          Awaited<ReturnType<typeof getCashFlow>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Direct-method cash flow over cash-equivalent financial accounts */
+export function useGetCashFlow<TData = Awaited<ReturnType<typeof getCashFlow>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetCashFlowParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashFlow>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCashFlow>>,
+          TError,
+          Awaited<ReturnType<typeof getCashFlow>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Direct-method cash flow over cash-equivalent financial accounts */
+export function useGetCashFlow<TData = Awaited<ReturnType<typeof getCashFlow>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetCashFlowParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashFlow>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Direct-method cash flow over cash-equivalent financial accounts */
+export function useGetCashFlow<TData = Awaited<ReturnType<typeof getCashFlow>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetCashFlowParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashFlow>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCashFlowQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetTaxSummaryUrl = (params: GetTaxSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/tax-summary?${stringifiedParams}` : `/reports/tax-summary`
+}
+
+/**
+ * @summary Output and input tax movements and net payable
+ */
+export const getTaxSummary = async (params: GetTaxSummaryParams, options?: Parameters<typeof apiFetch>[1]): Promise<TaxSummary> => {
+
+  return apiFetch<TaxSummary>(getGetTaxSummaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTaxSummaryQueryKey = (params?: GetTaxSummaryParams,) => {
+    return [
+    `/reports/tax-summary`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTaxSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getTaxSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetTaxSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaxSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaxSummaryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaxSummary>>> = ({ signal }) => getTaxSummary(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaxSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaxSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getTaxSummary>>>
+export type GetTaxSummaryQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Output and input tax movements and net payable */
+export function useGetTaxSummary<TData = Awaited<ReturnType<typeof getTaxSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetTaxSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaxSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaxSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getTaxSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Output and input tax movements and net payable */
+export function useGetTaxSummary<TData = Awaited<ReturnType<typeof getTaxSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetTaxSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaxSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaxSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getTaxSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Output and input tax movements and net payable */
+export function useGetTaxSummary<TData = Awaited<ReturnType<typeof getTaxSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetTaxSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaxSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Output and input tax movements and net payable */
+export function useGetTaxSummary<TData = Awaited<ReturnType<typeof getTaxSummary>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetTaxSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaxSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaxSummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPeriodCloseChecklistUrl = (params: GetPeriodCloseChecklistParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/close-checklist?${stringifiedParams}` : `/reports/close-checklist`
+}
+
+/**
+ * @summary Period close checks: trial balance, subledgers vs control accounts, stock vs GL, shifts, bank reconciliation
+ */
+export const getPeriodCloseChecklist = async (params: GetPeriodCloseChecklistParams, options?: Parameters<typeof apiFetch>[1]): Promise<CloseChecklist> => {
+
+  return apiFetch<CloseChecklist>(getGetPeriodCloseChecklistUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPeriodCloseChecklistQueryKey = (params?: GetPeriodCloseChecklistParams,) => {
+    return [
+    `/reports/close-checklist`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPeriodCloseChecklistQueryOptions = <TData = Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(params: GetPeriodCloseChecklistParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPeriodCloseChecklistQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPeriodCloseChecklist>>> = ({ signal }) => getPeriodCloseChecklist(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPeriodCloseChecklistQueryResult = NonNullable<Awaited<ReturnType<typeof getPeriodCloseChecklist>>>
+export type GetPeriodCloseChecklistQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Period close checks: trial balance, subledgers vs control accounts, stock vs GL, shifts, bank reconciliation */
+export function useGetPeriodCloseChecklist<TData = Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPeriodCloseChecklistParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPeriodCloseChecklist>>,
+          TError,
+          Awaited<ReturnType<typeof getPeriodCloseChecklist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Period close checks: trial balance, subledgers vs control accounts, stock vs GL, shifts, bank reconciliation */
+export function useGetPeriodCloseChecklist<TData = Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPeriodCloseChecklistParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPeriodCloseChecklist>>,
+          TError,
+          Awaited<ReturnType<typeof getPeriodCloseChecklist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Period close checks: trial balance, subledgers vs control accounts, stock vs GL, shifts, bank reconciliation */
+export function useGetPeriodCloseChecklist<TData = Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPeriodCloseChecklistParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Period close checks: trial balance, subledgers vs control accounts, stock vs GL, shifts, bank reconciliation */
+export function useGetPeriodCloseChecklist<TData = Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ params: GetPeriodCloseChecklistParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodCloseChecklist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPeriodCloseChecklistQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListReportsUrl = () => {
+
+
+
+
+  return `/reports/catalog`
+}
+
+/**
+ * @summary Operational report catalog
+ */
+export const listReports = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ReportCatalog> => {
+
+  return apiFetch<ReportCatalog>(getListReportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReportsQueryKey = () => {
+    return [
+    `/reports/catalog`
+    ] as const;
+    }
+
+
+export const getListReportsQueryOptions = <TData = Awaited<ReturnType<typeof listReports>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReportsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReports>>> = ({ signal }) => listReports({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReports>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReportsQueryResult = NonNullable<Awaited<ReturnType<typeof listReports>>>
+export type ListReportsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Operational report catalog */
+export function useListReports<TData = Awaited<ReturnType<typeof listReports>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReports>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReports>>,
+          TError,
+          Awaited<ReturnType<typeof listReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Operational report catalog */
+export function useListReports<TData = Awaited<ReturnType<typeof listReports>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReports>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReports>>,
+          TError,
+          Awaited<ReturnType<typeof listReports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Operational report catalog */
+export function useListReports<TData = Awaited<ReturnType<typeof listReports>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Operational report catalog */
+export function useListReports<TData = Awaited<ReturnType<typeof listReports>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReportsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetReportTableUrl = (reportId: ReportId,
+    params?: GetReportTableParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/tables/${reportId}?${stringifiedParams}` : `/reports/tables/${reportId}`
+}
+
+/**
+ * Module permissions apply per report (sales.read, inventory.read, purchasing.read, journal.read, payroll.read, hr.read, reports.financial.read). Cost and profit need inventory.cost.read.
+ * @summary Run an operational report (paged rows, full-filter totals)
+ */
+export const getReportTable = async (reportId: ReportId,
+    params?: GetReportTableParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReportTable> => {
+
+  return apiFetch<ReportTable>(getGetReportTableUrl(reportId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReportTableQueryKey = (reportId: ReportId,
+    params?: GetReportTableParams,) => {
+    return [
+    `/reports/tables/${reportId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReportTableQueryOptions = <TData = Awaited<ReturnType<typeof getReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(reportId: ReportId,
+    params?: GetReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportTable>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReportTableQueryKey(reportId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReportTable>>> = ({ signal }) => getReportTable(reportId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: reportId !== null && reportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReportTable>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReportTableQueryResult = NonNullable<Awaited<ReturnType<typeof getReportTable>>>
+export type GetReportTableQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>
+
+
+/**
+ * Module permissions apply per report (sales.read, inventory.read, purchasing.read, journal.read, payroll.read, hr.read, reports.financial.read). Cost and profit need inventory.cost.read.
+ * @summary Run an operational report (paged rows, full-filter totals)
+ */
+export function useGetReportTable<TData = Awaited<ReturnType<typeof getReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params: undefined |  GetReportTableParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportTable>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReportTable>>,
+          TError,
+          Awaited<ReturnType<typeof getReportTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Module permissions apply per report (sales.read, inventory.read, purchasing.read, journal.read, payroll.read, hr.read, reports.financial.read). Cost and profit need inventory.cost.read.
+ * @summary Run an operational report (paged rows, full-filter totals)
+ */
+export function useGetReportTable<TData = Awaited<ReturnType<typeof getReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params?: GetReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportTable>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReportTable>>,
+          TError,
+          Awaited<ReturnType<typeof getReportTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Module permissions apply per report (sales.read, inventory.read, purchasing.read, journal.read, payroll.read, hr.read, reports.financial.read). Cost and profit need inventory.cost.read.
+ * @summary Run an operational report (paged rows, full-filter totals)
+ */
+export function useGetReportTable<TData = Awaited<ReturnType<typeof getReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params?: GetReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportTable>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Module permissions apply per report (sales.read, inventory.read, purchasing.read, journal.read, payroll.read, hr.read, reports.financial.read). Cost and profit need inventory.cost.read.
+ * @summary Run an operational report (paged rows, full-filter totals)
+ */
+export function useGetReportTable<TData = Awaited<ReturnType<typeof getReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params?: GetReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReportTable>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReportTableQueryOptions(reportId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getExportReportTableUrl = (reportId: ReportId,
+    params?: ExportReportTableParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/reports/tables/${reportId}/csv?${stringifiedParams}` : `/reports/tables/${reportId}/csv`
+}
+
+/**
+ * @summary Export every row of a report as CSV (formula cells neutralised)
+ */
+export const exportReportTable = async (reportId: ReportId,
+    params?: ExportReportTableParams, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getExportReportTableUrl(reportId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportReportTableQueryKey = (reportId: ReportId,
+    params?: ExportReportTableParams,) => {
+    return [
+    `/reports/tables/${reportId}/csv`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportReportTableQueryOptions = <TData = Awaited<ReturnType<typeof exportReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(reportId: ReportId,
+    params?: ExportReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReportTable>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportReportTableQueryKey(reportId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportReportTable>>> = ({ signal }) => exportReportTable(reportId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: reportId !== null && reportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportReportTable>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportReportTableQueryResult = NonNullable<Awaited<ReturnType<typeof exportReportTable>>>
+export type ExportReportTableQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>
+
+
+/** @summary Export every row of a report as CSV (formula cells neutralised) */
+export function useExportReportTable<TData = Awaited<ReturnType<typeof exportReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params: undefined |  ExportReportTableParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReportTable>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportReportTable>>,
+          TError,
+          Awaited<ReturnType<typeof exportReportTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export every row of a report as CSV (formula cells neutralised) */
+export function useExportReportTable<TData = Awaited<ReturnType<typeof exportReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params?: ExportReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReportTable>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportReportTable>>,
+          TError,
+          Awaited<ReturnType<typeof exportReportTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export every row of a report as CSV (formula cells neutralised) */
+export function useExportReportTable<TData = Awaited<ReturnType<typeof exportReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params?: ExportReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReportTable>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export every row of a report as CSV (formula cells neutralised) */
+export function useExportReportTable<TData = Awaited<ReturnType<typeof exportReportTable>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ reportId: ReportId,
+    params?: ExportReportTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReportTable>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportReportTableQueryOptions(reportId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetDashboardUrl = () => {
+
+
+
+
+  return `/reports/dashboard`
+}
+
+/**
+ * @summary Home dashboard: key figures, alerts (expiry, low stock, open shifts) and a 14-day sales trend
+ */
+export const getDashboard = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Dashboard> => {
+
+  return apiFetch<Dashboard>(getGetDashboardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDashboardQueryKey = () => {
+    return [
+    `/reports/dashboard`
+    ] as const;
+    }
+
+
+export const getGetDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDashboardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDashboard>>> = ({ signal }) => getDashboard({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getDashboard>>>
+export type GetDashboardQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Home dashboard: key figures, alerts (expiry, low stock, open shifts) and a 14-day sales trend */
+export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Home dashboard: key figures, alerts (expiry, low stock, open shifts) and a 14-day sales trend */
+export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Home dashboard: key figures, alerts (expiry, low stock, open shifts) and a 14-day sales trend */
+export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Home dashboard: key figures, alerts (expiry, low stock, open shifts) and a 14-day sales trend */
+export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDashboardQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

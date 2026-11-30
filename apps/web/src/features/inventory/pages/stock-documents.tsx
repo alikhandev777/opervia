@@ -21,7 +21,17 @@ import {
   useListWarehouses,
 } from '@erp/api-client';
 import type { AdjustmentKind, StockAdjustment, StockCount, StockTransfer } from '@erp/contracts';
-import { Badge, Button, DataTable, Dialog, DialogContent, ErrorState, FormField, Input, NativeSelect } from '@erp/ui';
+import {
+  Badge,
+  Button,
+  DataTable,
+  Dialog,
+  DialogContent,
+  ErrorState,
+  FormField,
+  Input,
+  NativeSelect,
+} from '@erp/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -33,9 +43,17 @@ import { StockVariantPicker } from '../../../shared/stock-variant-picker.tsx';
 type Document = StockTransfer | StockAdjustment | StockCount;
 export type StockKind = 'transfer' | 'adjustment' | 'count';
 
-const PERM = { transfer: 'inventory.transfer', adjustment: 'inventory.adjust', count: 'inventory.count' } as const;
+const PERM = {
+  transfer: 'inventory.transfer',
+  adjustment: 'inventory.adjust',
+  count: 'inventory.count',
+} as const;
 const READ = { count: getStockCount, transfer: getStockTransfer, adjustment: getStockAdjustment };
-const CANCEL = { count: cancelStockCount, transfer: cancelStockTransfer, adjustment: cancelStockAdjustment };
+const CANCEL = {
+  count: cancelStockCount,
+  transfer: cancelStockTransfer,
+  adjustment: cancelStockAdjustment,
+};
 const LABEL = { transfer: 'transfer', adjustment: 'adjustment', count: 'count' };
 
 interface DraftLine {
@@ -46,7 +64,14 @@ interface DraftLine {
   lotNumber: string;
   expiryDate: string;
 }
-const blankLine = (): DraftLine => ({ key: crypto.randomUUID(), variantId: '', quantity: '', unitCost: '', lotNumber: '', expiryDate: '' });
+const blankLine = (): DraftLine => ({
+  key: crypto.randomUUID(),
+  variantId: '',
+  quantity: '',
+  unitCost: '',
+  lotNumber: '',
+  expiryDate: '',
+});
 
 /** Opening stock / adjustments / write-offs, warehouse transfers and stock counts. */
 export function StockDocuments({ kind }: { kind: StockKind }) {
@@ -69,7 +94,9 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
   const [counts, setCounts] = useState<Record<string, string>>({});
 
   const params = { page, pageSize: 25 };
-  const adjustments = useListStockAdjustments(params, { query: { enabled: kind === 'adjustment' } });
+  const adjustments = useListStockAdjustments(params, {
+    query: { enabled: kind === 'adjustment' },
+  });
   const transfers = useListStockTransfers(params, { query: { enabled: kind === 'transfer' } });
   const stockCounts = useListStockCounts(params, { query: { enabled: kind === 'count' } });
   const list = { adjustment: adjustments, transfer: transfers, count: stockCounts }[kind];
@@ -80,7 +107,11 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
     setDoc(d);
     setDrafting(false);
     setKey(newIdempotencyKey());
-    setCounts('snapshotAt' in d ? Object.fromEntries(d.lines.map((l) => [l.id, l.countedQuantity ?? ''])) : {});
+    setCounts(
+      'snapshotAt' in d
+        ? Object.fromEntries(d.lines.map((l) => [l.id, l.countedQuantity ?? '']))
+        : {},
+    );
   };
   const run = async (work: () => Promise<Document>, changed = true) => {
     setBusy(true);
@@ -88,7 +119,14 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
     try {
       show(await work());
       if (changed) {
-        await invalidatePaths(queryClient, ['/inventory', '/stock-adjustments', '/stock-transfers', '/stock-counts', '/reports', '/journal-entries']);
+        await invalidatePaths(queryClient, [
+          '/inventory',
+          '/stock-adjustments',
+          '/stock-transfers',
+          '/stock-counts',
+          '/reports',
+          '/journal-entries',
+        ]);
       }
     } catch (err) {
       setError(problemMessage(err));
@@ -103,7 +141,8 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
     setReason('');
     setLines([blankLine()]);
   };
-  const changeLine = (k: string, patch: Partial<DraftLine>) => setLines(lines.map((l) => (l.key === k ? { ...l, ...patch } : l)));
+  const changeLine = (k: string, patch: Partial<DraftLine>) =>
+    setLines(lines.map((l) => (l.key === k ? { ...l, ...patch } : l)));
 
   const create = (): Promise<Document> => {
     if (kind === 'count') return createStockCount({ businessDate: date, warehouseId });
@@ -122,7 +161,10 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
       reason,
       lines: lines.map((l) => ({
         variantId: l.variantId,
-        quantity: adjustmentKind === 'WRITE_OFF' && !l.quantity.startsWith('-') ? `-${l.quantity}` : l.quantity,
+        quantity:
+          adjustmentKind === 'WRITE_OFF' && !l.quantity.startsWith('-')
+            ? `-${l.quantity}`
+            : l.quantity,
         unitCost: l.unitCost || null,
         lotNumber: l.lotNumber.trim() || null,
         expiryDate: l.expiryDate || null,
@@ -147,7 +189,13 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
     </FormField>
   );
   const quantityLabel =
-    kind === 'transfer' ? 'Quantity (base unit)' : adjustmentKind === 'OPENING' ? 'Quantity' : adjustmentKind === 'WRITE_OFF' ? 'Quantity to write off' : 'Change (+ gain / − loss)';
+    kind === 'transfer'
+      ? 'Quantity (base unit)'
+      : adjustmentKind === 'OPENING'
+        ? 'Quantity'
+        : adjustmentKind === 'WRITE_OFF'
+          ? 'Quantity to write off'
+          : 'Change (+ gain / − loss)';
   const rows = (list.data?.items ?? []).map((r) => ({
     id: r.id,
     number: r.documentNumber,
@@ -158,7 +206,12 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
       'fromWarehouseId' in r
         ? `${warehouseCode(r.fromWarehouseId)} → ${warehouseCode(r.toWarehouseId)}`
         : warehouseCode((r as { warehouseId: string }).warehouseId),
-    detail: 'kind' in r ? r.kind.replace('_', ' ').toLowerCase() : 'countedLines' in r ? `${r.countedLines}/${r.lineCount} counted` : '',
+    detail:
+      'kind' in r
+        ? r.kind.replace('_', ' ').toLowerCase()
+        : 'countedLines' in r
+          ? `${r.countedLines}/${r.lineCount} counted`
+          : '',
   }));
 
   return (
@@ -169,7 +222,10 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
         </Button>
       ) : null}
       {list.isError ? (
-        <ErrorState title="Could not load stock documents" description={problemMessage(list.error)} />
+        <ErrorState
+          title="Could not load stock documents"
+          description={problemMessage(list.error)}
+        />
       ) : (
         <DataTable
           label="Stock documents"
@@ -181,12 +237,26 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
             if (!busy) void run(() => READ[kind](r.id), false);
           }}
           columns={[
-            { id: 'number', header: 'Document', cell: (r) => <span className="font-mono text-xs">{r.number ?? 'Draft'}</span> },
+            {
+              id: 'number',
+              header: 'Document',
+              cell: (r) => <span className="font-mono text-xs">{r.number ?? 'Draft'}</span>,
+            },
             { id: 'date', header: 'Date', cell: (r) => r.date },
             { id: 'where', header: 'Warehouse', cell: (r) => r.where },
             { id: 'detail', header: '', cell: (r) => r.detail },
             { id: 'lines', header: 'Lines', align: 'right', cell: (r) => r.lines },
-            { id: 'status', header: 'Status', cell: (r) => <Badge tone={r.status === 'POSTED' || r.status === 'RECEIVED' ? 'success' : 'neutral'}>{r.status.toLowerCase()}</Badge> },
+            {
+              id: 'status',
+              header: 'Status',
+              cell: (r) => (
+                <Badge
+                  tone={r.status === 'POSTED' || r.status === 'RECEIVED' ? 'success' : 'neutral'}
+                >
+                  {r.status.toLowerCase()}
+                </Badge>
+              ),
+            },
           ]}
         />
       )}
@@ -206,7 +276,12 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
           }
         }}
       >
-        <DialogContent title={drafting ? `New stock ${LABEL[kind]}` : (doc?.documentNumber ?? `Draft ${LABEL[kind]}`)} className="max-w-3xl">
+        <DialogContent
+          title={
+            drafting ? `New stock ${LABEL[kind]}` : (doc?.documentNumber ?? `Draft ${LABEL[kind]}`)
+          }
+          className="max-w-3xl"
+        >
           {drafting ? (
             <form
               className="flex flex-col gap-3"
@@ -216,16 +291,34 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
               }}
             >
               <div className="grid gap-3 sm:grid-cols-2">
-                {warehouseSelect(kind === 'transfer' ? 'From warehouse' : 'Warehouse', warehouseId, setWarehouseId)}
-                {kind === 'transfer' ? warehouseSelect('To warehouse', destinationId, setDestinationId) : null}
+                {warehouseSelect(
+                  kind === 'transfer' ? 'From warehouse' : 'Warehouse',
+                  warehouseId,
+                  setWarehouseId,
+                )}
+                {kind === 'transfer'
+                  ? warehouseSelect('To warehouse', destinationId, setDestinationId)
+                  : null}
                 <FormField label="Business date">
-                  {(c) => <Input {...c} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />}
+                  {(c) => (
+                    <Input
+                      {...c}
+                      type="date"
+                      required
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                    />
+                  )}
                 </FormField>
                 {kind === 'adjustment' ? (
                   <>
                     <FormField label="Type">
                       {(c) => (
-                        <NativeSelect {...c} value={adjustmentKind} onChange={(e) => setAdjustmentKind(e.target.value as AdjustmentKind)}>
+                        <NativeSelect
+                          {...c}
+                          value={adjustmentKind}
+                          onChange={(e) => setAdjustmentKind(e.target.value as AdjustmentKind)}
+                        >
                           <option value="ADJUSTMENT">Stock adjustment</option>
                           {costs ? <option value="OPENING">Opening stock</option> : null}
                           <option value="WRITE_OFF">Expiry / damage write-off</option>
@@ -233,25 +326,52 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
                       )}
                     </FormField>
                     <FormField label="Reason" className="sm:col-span-2">
-                      {(c) => <Input {...c} required value={reason} onChange={(e) => setReason(e.target.value)} />}
+                      {(c) => (
+                        <Input
+                          {...c}
+                          required
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                        />
+                      )}
                     </FormField>
                   </>
                 ) : null}
               </div>
               {kind === 'count' ? (
-                <p className="text-sm text-muted-foreground">The count snapshots every item with stock in the warehouse. Enter counted quantities after creating it.</p>
+                <p className="text-sm text-muted-foreground">
+                  The count snapshots every item with stock in the warehouse. Enter counted
+                  quantities after creating it.
+                </p>
               ) : (
                 <>
                   {lines.map((l, i) => (
                     <fieldset key={l.key} className="flex flex-col gap-2 rounded-md border p-3">
                       <legend className="px-1 text-sm font-medium">Line {i + 1}</legend>
-                      <StockVariantPicker value={l.variantId} onChange={(variantId) => changeLine(l.key, { variantId })} />
+                      <StockVariantPicker
+                        value={l.variantId}
+                        onChange={(variantId) => changeLine(l.key, { variantId })}
+                      />
                       <div className="grid gap-2 sm:grid-cols-4">
                         <FormField label={quantityLabel}>
-                          {(c) => <Input {...c} required inputMode="decimal" value={l.quantity} onChange={(e) => changeLine(l.key, { quantity: e.target.value })} />}
+                          {(c) => (
+                            <Input
+                              {...c}
+                              required
+                              inputMode="decimal"
+                              value={l.quantity}
+                              onChange={(e) => changeLine(l.key, { quantity: e.target.value })}
+                            />
+                          )}
                         </FormField>
                         {kind === 'adjustment' && costs ? (
-                          <FormField label={adjustmentKind === 'OPENING' ? 'Unit cost' : 'Unit cost (gains, optional)'}>
+                          <FormField
+                            label={
+                              adjustmentKind === 'OPENING'
+                                ? 'Unit cost'
+                                : 'Unit cost (gains, optional)'
+                            }
+                          >
                             {(c) => (
                               <Input
                                 {...c}
@@ -266,22 +386,48 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
                         {kind === 'adjustment' ? (
                           <>
                             <FormField label="Lot number">
-                              {(c) => <Input {...c} value={l.lotNumber} onChange={(e) => changeLine(l.key, { lotNumber: e.target.value })} />}
+                              {(c) => (
+                                <Input
+                                  {...c}
+                                  value={l.lotNumber}
+                                  onChange={(e) => changeLine(l.key, { lotNumber: e.target.value })}
+                                />
+                              )}
                             </FormField>
                             <FormField label="Expiry date">
-                              {(c) => <Input {...c} type="date" value={l.expiryDate} onChange={(e) => changeLine(l.key, { expiryDate: e.target.value })} />}
+                              {(c) => (
+                                <Input
+                                  {...c}
+                                  type="date"
+                                  value={l.expiryDate}
+                                  onChange={(e) =>
+                                    changeLine(l.key, { expiryDate: e.target.value })
+                                  }
+                                />
+                              )}
                             </FormField>
                           </>
                         ) : null}
                       </div>
                       {lines.length > 1 ? (
-                        <Button type="button" size="sm" variant="ghost" className="self-end" onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="self-end"
+                          onClick={() => setLines(lines.filter((x) => x.key !== l.key))}
+                        >
                           <Trash2 aria-hidden="true" /> Remove line
                         </Button>
                       ) : null}
                     </fieldset>
                   ))}
-                  <Button type="button" variant="outline" className="self-start" onClick={() => setLines([...lines, blankLine()])}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="self-start"
+                    onClick={() => setLines([...lines, blankLine()])}
+                  >
                     <Plus aria-hidden="true" /> Add line
                   </Button>
                 </>
@@ -293,11 +439,16 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
               <p className="text-sm text-muted-foreground">
                 {doc.businessDate} · {doc.status.toLowerCase()}
                 {'reason' in doc ? ` · ${doc.reason}` : ''}
-                {'fromWarehouseId' in doc ? ` · ${warehouseCode(doc.fromWarehouseId)} → ${warehouseCode(doc.toWarehouseId)}` : ''}
+                {'fromWarehouseId' in doc
+                  ? ` · ${warehouseCode(doc.fromWarehouseId)} → ${warehouseCode(doc.toWarehouseId)}`
+                  : ''}
               </p>
               <ul className="divide-y rounded-md border">
                 {doc.lines.map((l) => (
-                  <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <li
+                    key={l.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                  >
                     <span>
                       <span className="font-mono text-xs">{l.sku}</span> · {l.productName}
                       {'lotNumber' in l && l.lotNumber ? ` · lot ${l.lotNumber}` : ''}
@@ -317,29 +468,53 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
                     ) : (
                       <span className="tabular-nums">
                         {l.quantity}
-                        {'postedValue' in l && l.postedValue ? ` · ${formatAmount(l.postedValue)}` : ''}
+                        {'postedValue' in l && l.postedValue
+                          ? ` · ${formatAmount(l.postedValue)}`
+                          : ''}
                       </span>
                     )}
                   </li>
                 ))}
               </ul>
               <div className="flex flex-wrap gap-2">
-                {doc.status === 'DRAFT' && kind === 'adjustment' && permissions.has('inventory.adjust.post') ? (
-                  <Button disabled={busy} onClick={() => void run(() => postStockAdjustment(doc.id, command, headers))}>
+                {doc.status === 'DRAFT' &&
+                kind === 'adjustment' &&
+                permissions.has('inventory.adjust.post') ? (
+                  <Button
+                    disabled={busy}
+                    onClick={() => void run(() => postStockAdjustment(doc.id, command, headers))}
+                  >
                     Post adjustment
                   </Button>
                 ) : null}
                 {doc.status === 'DRAFT' && kind === 'transfer' && permissions.has(PERM.transfer) ? (
-                  <Button disabled={busy} onClick={() => void run(() => dispatchStockTransfer(doc.id, command, headers))}>
+                  <Button
+                    disabled={busy}
+                    onClick={() => void run(() => dispatchStockTransfer(doc.id, command, headers))}
+                  >
                     Dispatch
                   </Button>
                 ) : null}
                 {doc.status === 'DISPATCHED' && permissions.has(PERM.transfer) ? (
                   <div className="flex items-end gap-2">
                     <FormField label="Receipt date">
-                      {(c) => <Input {...c} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+                      {(c) => (
+                        <Input
+                          {...c}
+                          type="date"
+                          value={date}
+                          onChange={(e) => setDate(e.target.value)}
+                        />
+                      )}
                     </FormField>
-                    <Button disabled={busy} onClick={() => void run(() => receiveStockTransfer(doc.id, { ...command, receivedDate: date }, headers))}>
+                    <Button
+                      disabled={busy}
+                      onClick={() =>
+                        void run(() =>
+                          receiveStockTransfer(doc.id, { ...command, receivedDate: date }, headers),
+                        )
+                      }
+                    >
                       Receive
                     </Button>
                   </div>
@@ -352,30 +527,51 @@ export function StockDocuments({ kind }: { kind: StockKind }) {
                         void run(() =>
                           recordStockCount(doc.id, {
                             ...command,
-                            counts: Object.entries(counts).map(([lineId, n]) => ({ lineId, countedQuantity: n.trim() || null })),
+                            counts: Object.entries(counts).map(([lineId, n]) => ({
+                              lineId,
+                              countedQuantity: n.trim() || null,
+                            })),
                           }),
                         )
                       }
                     >
                       Save counts
                     </Button>
-                    <Button variant="outline" disabled={busy} onClick={() => void run(() => submitStockCount(doc.id, command))}>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void run(() => submitStockCount(doc.id, command))}
+                    >
                       Submit
                     </Button>
                   </>
                 ) : null}
-                {(doc.status === 'DRAFT' || doc.status === 'SUBMITTED') && kind === 'count' && permissions.has(PERM.count) ? (
-                  <Button variant="outline" disabled={busy} onClick={() => void run(() => refreshStockCount(doc.id, command))}>
+                {(doc.status === 'DRAFT' || doc.status === 'SUBMITTED') &&
+                kind === 'count' &&
+                permissions.has(PERM.count) ? (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void run(() => refreshStockCount(doc.id, command))}
+                  >
                     Refresh snapshot
                   </Button>
                 ) : null}
                 {doc.status === 'SUBMITTED' && permissions.has('inventory.count.post') ? (
-                  <Button disabled={busy} onClick={() => void run(() => postStockCount(doc.id, command, headers))}>
+                  <Button
+                    disabled={busy}
+                    onClick={() => void run(() => postStockCount(doc.id, command, headers))}
+                  >
                     Approve and post
                   </Button>
                 ) : null}
-                {(doc.status === 'DRAFT' || (kind === 'count' && doc.status === 'SUBMITTED')) && permissions.has(PERM[kind]) ? (
-                  <Button variant="outline" disabled={busy} onClick={() => void run(() => CANCEL[kind](doc.id, command))}>
+                {(doc.status === 'DRAFT' || (kind === 'count' && doc.status === 'SUBMITTED')) &&
+                permissions.has(PERM[kind]) ? (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void run(() => CANCEL[kind](doc.id, command))}
+                  >
                     Cancel
                   </Button>
                 ) : null}

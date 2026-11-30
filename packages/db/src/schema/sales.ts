@@ -66,10 +66,24 @@ export const posShifts = pgTable(
   },
   (t) => [
     unique('pos_shifts_org_id_uq').on(t.orgId, t.id),
-    uniqueIndex('pos_shifts_one_open_uq').on(t.orgId, t.registerId).where(sql`${t.status} = 'OPEN'`),
-    foreignKey({ name: 'pos_shifts_register_fk', columns: [t.orgId, t.registerId], foreignColumns: [registers.orgId, registers.id] }).onDelete('restrict'),
-    foreignKey({ name: 'pos_shifts_branch_fk', columns: [t.orgId, t.branchId], foreignColumns: [branches.orgId, branches.id] }).onDelete('restrict'),
-    foreignKey({ name: 'pos_shifts_warehouse_fk', columns: [t.orgId, t.warehouseId], foreignColumns: [warehouses.orgId, warehouses.id] }).onDelete('restrict'),
+    uniqueIndex('pos_shifts_one_open_uq')
+      .on(t.orgId, t.registerId)
+      .where(sql`${t.status} = 'OPEN'`),
+    foreignKey({
+      name: 'pos_shifts_register_fk',
+      columns: [t.orgId, t.registerId],
+      foreignColumns: [registers.orgId, registers.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'pos_shifts_branch_fk',
+      columns: [t.orgId, t.branchId],
+      foreignColumns: [branches.orgId, branches.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'pos_shifts_warehouse_fk',
+      columns: [t.orgId, t.warehouseId],
+      foreignColumns: [warehouses.orgId, warehouses.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'pos_shifts_journal_fk',
       columns: [t.orgId, t.closingJournalEntryId],
@@ -77,8 +91,14 @@ export const posShifts = pgTable(
     }).onDelete('restrict'),
     index('pos_shifts_register_idx').on(t.orgId, t.registerId, t.openedAt),
     check('pos_shifts_status_chk', sql`${t.status} in ('OPEN', 'CLOSED')`),
-    check('pos_shifts_float_chk', sql`${t.openingFloat} >= 0 and (${t.countedCash} is null or ${t.countedCash} >= 0)`),
-    check('pos_shifts_closed_chk', sql`${t.status} = 'OPEN' or (${t.closedAt} is not null and ${t.countedCash} is not null and ${t.expectedCash} is not null)`),
+    check(
+      'pos_shifts_float_chk',
+      sql`${t.openingFloat} >= 0 and (${t.countedCash} is null or ${t.countedCash} >= 0)`,
+    ),
+    check(
+      'pos_shifts_closed_chk',
+      sql`${t.status} = 'OPEN' or (${t.closedAt} is not null and ${t.countedCash} is not null and ${t.expectedCash} is not null)`,
+    ),
   ],
 );
 
@@ -98,8 +118,16 @@ export const cashDrawerEvents = pgTable(
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
-    foreignKey({ name: 'cash_drawer_events_shift_fk', columns: [t.orgId, t.shiftId], foreignColumns: [posShifts.orgId, posShifts.id] }).onDelete('restrict'),
-    foreignKey({ name: 'cash_drawer_events_account_fk', columns: [t.orgId, t.accountId], foreignColumns: [accounts.orgId, accounts.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'cash_drawer_events_shift_fk',
+      columns: [t.orgId, t.shiftId],
+      foreignColumns: [posShifts.orgId, posShifts.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'cash_drawer_events_account_fk',
+      columns: [t.orgId, t.accountId],
+      foreignColumns: [accounts.orgId, accounts.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'cash_drawer_events_journal_fk',
       columns: [t.orgId, t.journalEntryId],
@@ -126,7 +154,11 @@ export const posHeldCarts = pgTable(
   },
   (t) => [
     unique('pos_held_carts_org_id_uq').on(t.orgId, t.id),
-    foreignKey({ name: 'pos_held_carts_register_fk', columns: [t.orgId, t.registerId], foreignColumns: [registers.orgId, registers.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'pos_held_carts_register_fk',
+      columns: [t.orgId, t.registerId],
+      foreignColumns: [registers.orgId, registers.id],
+    }).onDelete('restrict'),
     index('pos_held_carts_register_idx').on(t.orgId, t.registerId),
     check('pos_held_carts_label_chk', sql`length(btrim(${t.label})) between 1 and 100`),
   ],
@@ -163,6 +195,10 @@ export const salesInvoices = pgTable(
     changeGiven: num('change_given').notNull().default('0'),
     orderDiscount: num('order_discount').notNull().default('0'),
     notes: text('notes'),
+    /** Exchange: the linked return this sale replaces (FK added in SQL migration 0012). */
+    exchangeReturnId: uuid('exchange_return_id'),
+    /** Immutable legal/receipt header captured at posting (organization, branch, customer). */
+    headerSnapshot: jsonb('header_snapshot'),
     journalEntryId: uuid('journal_entry_id').notNull(),
     createdBy: userRef('created_by').notNull(),
     postedAt: ts('posted_at').notNull().defaultNow(),
@@ -171,11 +207,31 @@ export const salesInvoices = pgTable(
   (t) => [
     unique('sales_invoices_org_id_uq').on(t.orgId, t.id),
     unique('sales_invoices_number_uq').on(t.orgId, t.documentNumber),
-    foreignKey({ name: 'sales_invoices_branch_fk', columns: [t.orgId, t.branchId], foreignColumns: [branches.orgId, branches.id] }).onDelete('restrict'),
-    foreignKey({ name: 'sales_invoices_warehouse_fk', columns: [t.orgId, t.warehouseId], foreignColumns: [warehouses.orgId, warehouses.id] }).onDelete('restrict'),
-    foreignKey({ name: 'sales_invoices_register_fk', columns: [t.orgId, t.registerId], foreignColumns: [registers.orgId, registers.id] }).onDelete('restrict'),
-    foreignKey({ name: 'sales_invoices_shift_fk', columns: [t.orgId, t.shiftId], foreignColumns: [posShifts.orgId, posShifts.id] }).onDelete('restrict'),
-    foreignKey({ name: 'sales_invoices_customer_fk', columns: [t.orgId, t.customerId], foreignColumns: [parties.orgId, parties.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoices_branch_fk',
+      columns: [t.orgId, t.branchId],
+      foreignColumns: [branches.orgId, branches.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoices_warehouse_fk',
+      columns: [t.orgId, t.warehouseId],
+      foreignColumns: [warehouses.orgId, warehouses.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoices_register_fk',
+      columns: [t.orgId, t.registerId],
+      foreignColumns: [registers.orgId, registers.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoices_shift_fk',
+      columns: [t.orgId, t.shiftId],
+      foreignColumns: [posShifts.orgId, posShifts.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoices_customer_fk',
+      columns: [t.orgId, t.customerId],
+      foreignColumns: [parties.orgId, parties.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'sales_invoices_journal_fk',
       columns: [t.orgId, t.journalEntryId],
@@ -184,9 +240,16 @@ export const salesInvoices = pgTable(
     index('sales_invoices_date_idx').on(t.orgId, t.businessDate),
     index('sales_invoices_customer_idx').on(t.orgId, t.customerId, t.businessDate),
     index('sales_invoices_shift_idx').on(t.orgId, t.shiftId),
+    index('sales_invoices_salesperson_idx').on(t.orgId, t.salespersonUserId, t.businessDate),
+    uniqueIndex('sales_invoices_exchange_uq')
+      .on(t.orgId, t.exchangeReturnId)
+      .where(sql`${t.exchangeReturnId} is not null`),
     check('sales_invoices_channel_chk', sql`${t.channel} in ('POS', 'BACK_OFFICE')`),
     check('sales_invoices_status_chk', sql`${t.status} in ('POSTED')`),
-    check('sales_invoices_pos_chk', sql`${t.channel} <> 'POS' or (${t.shiftId} is not null and ${t.registerId} is not null)`),
+    check(
+      'sales_invoices_pos_chk',
+      sql`${t.channel} <> 'POS' or (${t.shiftId} is not null and ${t.registerId} is not null)`,
+    ),
     check(
       'sales_invoices_amounts_chk',
       sql`${t.grossTotal} >= 0 and ${t.paidTotal} >= 0 and ${t.creditAmount} >= 0 and ${t.changeGiven} >= 0 and ${t.paidTotal} + ${t.creditAmount} = ${t.grossTotal}`,
@@ -219,7 +282,9 @@ export const salesInvoiceLines = pgTable(
     cogs: num('cogs').notNull().default('0'),
     taxSnapshot: jsonb('tax_snapshot').notNull(),
     /** [{ lotId, quantity (base), value, returned (base) }] for stock lines. */
-    lotAllocations: jsonb('lot_allocations').notNull().default(sql`'[]'::jsonb`),
+    lotAllocations: jsonb('lot_allocations')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     returnedQuantity: num('returned_quantity').notNull().default('0'),
     returnedNet: num('returned_net').notNull().default('0'),
     returnedTax: num('returned_tax').notNull().default('0'),
@@ -228,13 +293,21 @@ export const salesInvoiceLines = pgTable(
   (t) => [
     unique('sales_invoice_lines_org_id_uq').on(t.orgId, t.id),
     unique('sales_invoice_lines_no_uq').on(t.invoiceId, t.lineNo),
-    foreignKey({ name: 'sales_invoice_lines_invoice_fk', columns: [t.orgId, t.invoiceId], foreignColumns: [salesInvoices.orgId, salesInvoices.id] }).onDelete(
-      'restrict',
-    ),
-    foreignKey({ name: 'sales_invoice_lines_variant_fk', columns: [t.orgId, t.variantId], foreignColumns: [productVariants.orgId, productVariants.id] }).onDelete(
-      'restrict',
-    ),
-    foreignKey({ name: 'sales_invoice_lines_unit_fk', columns: [t.orgId, t.unitId], foreignColumns: [units.orgId, units.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoice_lines_invoice_fk',
+      columns: [t.orgId, t.invoiceId],
+      foreignColumns: [salesInvoices.orgId, salesInvoices.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoice_lines_variant_fk',
+      columns: [t.orgId, t.variantId],
+      foreignColumns: [productVariants.orgId, productVariants.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_invoice_lines_unit_fk',
+      columns: [t.orgId, t.unitId],
+      foreignColumns: [units.orgId, units.id],
+    }).onDelete('restrict'),
     index('sales_invoice_lines_variant_idx').on(t.orgId, t.variantId),
     check(
       'sales_invoice_lines_qty_chk',
@@ -267,7 +340,11 @@ export const salesTenders = pgTable(
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
-    foreignKey({ name: 'sales_tenders_shift_fk', columns: [t.orgId, t.shiftId], foreignColumns: [posShifts.orgId, posShifts.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_tenders_shift_fk',
+      columns: [t.orgId, t.shiftId],
+      foreignColumns: [posShifts.orgId, posShifts.id],
+    }).onDelete('restrict'),
     index('sales_tenders_document_idx').on(t.orgId, t.documentType, t.documentId),
     index('sales_tenders_shift_idx').on(t.orgId, t.shiftId, t.method),
     uniqueIndex('sales_tenders_reference_uq')
@@ -296,6 +373,8 @@ export const salesReturns = pgTable(
     warehouseId: uuid('warehouse_id').notNull(),
     customerId: uuid('customer_id').notNull(),
     shiftId: uuid('shift_id'),
+    /** RETURN (selected lines) or VOID (full reversal of every remaining line, restocked). */
+    kind: text('kind').notNull().default('RETURN'),
     businessDate: date('business_date', { mode: 'string' }).notNull(),
     reason: text('reason').notNull(),
     netTotal: num('net_total').notNull(),
@@ -312,11 +391,21 @@ export const salesReturns = pgTable(
   (t) => [
     unique('sales_returns_org_id_uq').on(t.orgId, t.id),
     unique('sales_returns_number_uq').on(t.orgId, t.documentNumber),
-    foreignKey({ name: 'sales_returns_invoice_fk', columns: [t.orgId, t.invoiceId], foreignColumns: [salesInvoices.orgId, salesInvoices.id] }).onDelete(
-      'restrict',
-    ),
-    foreignKey({ name: 'sales_returns_customer_fk', columns: [t.orgId, t.customerId], foreignColumns: [parties.orgId, parties.id] }).onDelete('restrict'),
-    foreignKey({ name: 'sales_returns_shift_fk', columns: [t.orgId, t.shiftId], foreignColumns: [posShifts.orgId, posShifts.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_returns_invoice_fk',
+      columns: [t.orgId, t.invoiceId],
+      foreignColumns: [salesInvoices.orgId, salesInvoices.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_returns_customer_fk',
+      columns: [t.orgId, t.customerId],
+      foreignColumns: [parties.orgId, parties.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'sales_returns_shift_fk',
+      columns: [t.orgId, t.shiftId],
+      foreignColumns: [posShifts.orgId, posShifts.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'sales_returns_journal_fk',
       columns: [t.orgId, t.journalEntryId],
@@ -324,6 +413,7 @@ export const salesReturns = pgTable(
     }).onDelete('restrict'),
     index('sales_returns_invoice_idx').on(t.orgId, t.invoiceId),
     index('sales_returns_date_idx').on(t.orgId, t.businessDate),
+    check('sales_returns_kind_chk', sql`${t.kind} in ('RETURN', 'VOID')`),
     check('sales_returns_reason_chk', sql`length(btrim(${t.reason})) between 1 and 300`),
     check(
       'sales_returns_amounts_chk',
@@ -351,15 +441,20 @@ export const salesReturnLines = pgTable(
   },
   (t) => [
     unique('sales_return_lines_no_uq').on(t.returnId, t.lineNo),
-    foreignKey({ name: 'sales_return_lines_return_fk', columns: [t.orgId, t.returnId], foreignColumns: [salesReturns.orgId, salesReturns.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'sales_return_lines_return_fk',
+      columns: [t.orgId, t.returnId],
+      foreignColumns: [salesReturns.orgId, salesReturns.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'sales_return_lines_invoice_line_fk',
       columns: [t.orgId, t.invoiceLineId],
       foreignColumns: [salesInvoiceLines.orgId, salesInvoiceLines.id],
     }).onDelete('restrict'),
-    check('sales_return_lines_qty_chk', sql`${t.quantity} > 0 and ${t.baseQuantity} > 0 and ${t.cogs} >= 0`),
+    check(
+      'sales_return_lines_qty_chk',
+      sql`${t.quantity} > 0 and ${t.baseQuantity} > 0 and ${t.cogs} >= 0`,
+    ),
   ],
 );
 

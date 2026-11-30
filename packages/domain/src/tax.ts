@@ -94,12 +94,19 @@ export class TaxCalculationError extends Error {
 }
 
 type D = InstanceType<typeof ExactDecimal>;
-const ROUND = { HALF_UP: ExactDecimal.ROUND_HALF_UP, HALF_EVEN: ExactDecimal.ROUND_HALF_EVEN } as const;
+const ROUND = {
+  HALF_UP: ExactDecimal.ROUND_HALF_UP,
+  HALF_EVEN: ExactDecimal.ROUND_HALF_EVEN,
+} as const;
 
 function dec(value: string | undefined | null, field: string, lineNo: number | null): D {
   const text = value ?? '0';
   if (!/^(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(text)) {
-    throw new TaxCalculationError('INVALID_AMOUNT', `${field} must be a non-negative decimal string`, lineNo);
+    throw new TaxCalculationError(
+      'INVALID_AMOUNT',
+      `${field} must be a non-negative decimal string`,
+      lineNo,
+    );
   }
   return new ExactDecimal(text);
 }
@@ -139,18 +146,36 @@ export function quoteTaxes(doc: TaxDocumentSpec): TaxQuoteResult {
     const lineAmount = round(quantity.times(dec(line.unitPrice, 'unitPrice', lineNo)));
     const discount = round(dec(line.discount, 'discount', lineNo));
     if (discount.greaterThan(lineAmount)) {
-      throw new TaxCalculationError('DISCOUNT_EXCEEDS_AMOUNT', 'Line discount exceeds the line amount', lineNo);
+      throw new TaxCalculationError(
+        'DISCOUNT_EXCEEDS_AMOUNT',
+        'Line discount exceeds the line amount',
+        lineNo,
+      );
     }
-    return { lineNo, line, quantity, lineAmount, discount, afterDiscount: lineAmount.minus(discount) };
+    return {
+      lineNo,
+      line,
+      quantity,
+      lineAmount,
+      discount,
+      afterDiscount: lineAmount.minus(discount),
+    };
   });
 
   // Step 3: order discount allocation.
   const orderDiscount = round(dec(doc.orderDiscount, 'orderDiscount', null));
   const discountable = prepared.reduce((acc, p) => acc.plus(p.afterDiscount), new ExactDecimal(0));
   if (orderDiscount.greaterThan(discountable)) {
-    throw new TaxCalculationError('DISCOUNT_EXCEEDS_AMOUNT', 'Order discount exceeds the discounted total');
+    throw new TaxCalculationError(
+      'DISCOUNT_EXCEEDS_AMOUNT',
+      'Order discount exceeds the discounted total',
+    );
   }
-  const shares = allocateByWeight(orderDiscount, prepared.map((p) => p.afterDiscount), m);
+  const shares = allocateByWeight(
+    orderDiscount,
+    prepared.map((p) => p.afterDiscount),
+    m,
+  );
 
   const lines: TaxLineResult[] = prepared.map((p, index) => {
     const share = shares[index] as D;
@@ -159,10 +184,18 @@ export function quoteTaxes(doc: TaxDocumentSpec): TaxQuoteResult {
 
     for (const c of p.line.components) {
       if ((c.basis === 'SALE_NET' || c.basis === 'PURCHASE_NET') && c.basis !== netBasis) {
-        throw new TaxCalculationError('BASIS_NOT_APPLICABLE', `${c.code}: basis ${c.basis} does not apply to a ${doc.transactionType}`, p.lineNo);
+        throw new TaxCalculationError(
+          'BASIS_NOT_APPLICABLE',
+          `${c.code}: basis ${c.basis} does not apply to a ${doc.transactionType}`,
+          p.lineNo,
+        );
       }
       if (c.behavior === 'INCLUSIVE' && c.basis !== netBasis) {
-        throw new TaxCalculationError('UNSUPPORTED_INCLUSIVE_BASIS', `${c.code}: inclusive taxes are supported only on the transaction net basis`, p.lineNo);
+        throw new TaxCalculationError(
+          'UNSUPPORTED_INCLUSIVE_BASIS',
+          `${c.code}: inclusive taxes are supported only on the transaction net basis`,
+          p.lineNo,
+        );
       }
     }
 
@@ -186,9 +219,16 @@ export function quoteTaxes(doc: TaxDocumentSpec): TaxQuoteResult {
         amount = inclusiveParts[inclusive.indexOf(c)] as D;
       } else {
         if (c.basis === 'REFERENCE_RETAIL' || c.basis === 'REFERENCE_COST') {
-          const unit = c.basis === 'REFERENCE_RETAIL' ? p.line.referenceRetailUnitPrice : p.line.referenceCostUnitPrice;
+          const unit =
+            c.basis === 'REFERENCE_RETAIL'
+              ? p.line.referenceRetailUnitPrice
+              : p.line.referenceCostUnitPrice;
           if (unit === null || unit === undefined) {
-            throw new TaxCalculationError('MISSING_REFERENCE_PRICE', `${c.code}: a ${c.basis === 'REFERENCE_RETAIL' ? 'tax reference retail' : 'reference cost'} price is required`, p.lineNo);
+            throw new TaxCalculationError(
+              'MISSING_REFERENCE_PRICE',
+              `${c.code}: a ${c.basis === 'REFERENCE_RETAIL' ? 'tax reference retail' : 'reference cost'} price is required`,
+              p.lineNo,
+            );
           }
           base = round(p.quantity.times(dec(unit, 'reference price', p.lineNo)));
         } else {
@@ -234,7 +274,10 @@ export function quoteTaxes(doc: TaxDocumentSpec): TaxQuoteResult {
     totals: {
       lineAmount: sum((l) => l.lineAmount),
       discount: fmt(
-        lines.reduce((acc, l) => acc.plus(l.discount).plus(l.orderDiscountShare), new ExactDecimal(0)),
+        lines.reduce(
+          (acc, l) => acc.plus(l.discount).plus(l.orderDiscountShare),
+          new ExactDecimal(0),
+        ),
       ),
       net: sum((l) => l.net),
       tax: sum((l) => l.taxTotal),

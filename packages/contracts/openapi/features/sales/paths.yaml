@@ -14,25 +14,112 @@ x-anchors:
   pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
   id: &id { $ref: '../../shared/parameters.yaml#/Id' }
   idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
-  warehouseId: &warehouseId { name: warehouseId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  vendorId: &vendorId { name: vendorId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  variantId: &variantId { name: variantId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  q: &q { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
-  fromDate: &fromDate { name: fromDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
-  toDate: &toDate { name: toDate, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
-  customerId: &customerId { name: customerId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
-  shiftId: &shiftId { name: shiftId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+  warehouseId:
+    &warehouseId {
+      name: warehouseId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  vendorId:
+    &vendorId {
+      name: vendorId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  variantId:
+    &variantId {
+      name: variantId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  q:
+    &q {
+      name: q,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 100 },
+    }
+  fromDate:
+    &fromDate {
+      name: fromDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  toDate:
+    &toDate {
+      name: toDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  customerId:
+    &customerId {
+      name: customerId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  salespersonUserId:
+    &salespersonUserId {
+      name: salespersonUserId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  channel:
+    &channel {
+      name: channel,
+      in: query,
+      required: false,
+      schema: { type: string, enum: [POS, BACK_OFFICE] },
+    }
+  tenderMethod:
+    &tenderMethod {
+      name: tenderMethod,
+      in: query,
+      required: false,
+      schema: { type: string, enum: [CASH, CARD, BANK, WALLET, CREDIT] },
+    }
+  shiftId:
+    &shiftId {
+      name: shiftId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
 
 salesInvoices:
   get:
     operationId: listSalesInvoices
     tags: [sales]
-    summary: "Sales history (receipt number, customer, shift, dates), newest first"
+    summary: 'Sales history, newest first'
+    description: 'Filter by receipt number or SKU/product text (q), customer, shift, salesperson, channel, product variant, tender method (CREDIT = has a credit remainder) and business dates.'
     x-erp-permissions: [sales.read]
     security: *read
-    parameters: [*page, *pageSize, *q, *customerId, *shiftId, *fromDate, *toDate]
+    parameters:
+      [
+        *page,
+        *pageSize,
+        *q,
+        *customerId,
+        *shiftId,
+        *salespersonUserId,
+        *channel,
+        *variantId,
+        *tenderMethod,
+        *fromDate,
+        *toDate,
+      ]
     responses:
-      '200': { description: "Invoices.", content: { application/json: { schema: { $ref: './schemas.yaml#/SalesInvoiceList' } } } }
+      '200':
+        {
+          description: 'Invoices.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalesInvoiceList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -40,17 +127,27 @@ salesInvoices:
   post:
     operationId: createSalesInvoice
     tags: [sales]
-    summary: "Post a back-office sales invoice"
-    description: "Prices, tax, stock (FEFO, expired lots excluded) and COGS are computed server-side; posts Dr AR / Cr sales, output tax; Dr COGS / Cr inventory and settles non-cash tenders. Idempotent per Idempotency-Key."
+    summary: 'Post a back-office sales invoice'
+    description: 'Prices, tax, stock (FEFO, expired lots excluded) and COGS are computed server-side; posts Dr AR / Cr sales, output tax; Dr COGS / Cr inventory and settles non-cash tenders. Idempotent per Idempotency-Key.'
     x-erp-permissions: [sales.invoice]
     security: *write
     parameters: [*idem]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateSalesInvoiceRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateSalesInvoiceRequest' } } },
+      }
     responses:
-      '201': { description: "The posted invoice.", content: { application/json: { schema: { $ref: './schemas.yaml#/SalesInvoice' } } } }
+      '201':
+        {
+          description: 'The posted invoice.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalesInvoice' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
+      '404': *e404
       '409': *e409
       '415': *e415
       '422': *e422
@@ -59,27 +156,80 @@ salesInvoice:
   get:
     operationId: getSalesInvoice
     tags: [sales]
-    summary: "Sales invoice with lines, tenders and lots (receipt data)"
+    summary: 'Sales invoice with lines, tenders and lots (receipt data)'
     x-erp-permissions: [sales.read]
     security: *read
     parameters: [*id]
     responses:
-      '200': { description: "The invoice.", content: { application/json: { schema: { $ref: './schemas.yaml#/SalesInvoice' } } } }
+      '200':
+        {
+          description: 'The invoice.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalesInvoice' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
       '404': *e404
       '500': *e500
+salesInvoiceVoid:
+  post:
+    operationId: voidSalesInvoice
+    tags: [sales]
+    summary: 'Void a posted sale by full linked reversal'
+    description: 'Posts a VOID return for every remaining line: restocks original lots at original cost, reverses revenue and tax, reduces open AR first and refunds the rest with refunds (or leaves customer credit). The original invoice is never altered. Idempotent per Idempotency-Key.'
+    x-erp-permissions: [sales.return, sales.void]
+    security: *write
+    parameters: [*id, *idem]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/VoidSalesInvoiceRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'The posted void (a return of kind VOID).',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturn' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+salespeople:
+  get:
+    operationId: listSalespeople
+    tags: [sales]
+    summary: 'Active organization members who can be attributed as salesperson'
+    x-erp-permissions: [sales.read]
+    security: *read
+    responses:
+      '200':
+        {
+          description: 'Salespeople.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalespersonList' } } },
+        }
+      '401': *e401
+      '403': *e403
+      '500': *e500
 salesReturns:
   get:
     operationId: listSalesReturns
     tags: [sales]
-    summary: "Customer returns and credit notes, newest first"
+    summary: 'Customer returns and credit notes, newest first'
     x-erp-permissions: [sales.read]
     security: *read
     parameters: [*page, *pageSize, *q, *customerId, *fromDate, *toDate]
     responses:
-      '200': { description: "Returns.", content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturnList' } } } }
+      '200':
+        {
+          description: 'Returns.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturnList' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
@@ -87,17 +237,27 @@ salesReturns:
   post:
     operationId: createSalesReturn
     tags: [sales]
-    summary: "Post a customer return / credit note with optional refund"
-    description: "Original price, tax and COGS snapshots are prorated (final residual on the last unit); returned quantity never exceeds the sold quantity. Idempotent per Idempotency-Key."
+    summary: 'Post a customer return / credit note with optional refund'
+    description: 'Original price, tax and COGS snapshots are prorated (final residual on the last unit); returned quantity never exceeds the sold quantity. Idempotent per Idempotency-Key.'
     x-erp-permissions: [sales.return]
     security: *write
     parameters: [*idem]
-    requestBody: { required: true, content: { application/json: { schema: { $ref: './schemas.yaml#/CreateSalesReturnRequest' } } } }
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateSalesReturnRequest' } } },
+      }
     responses:
-      '201': { description: "The posted return.", content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturn' } } } }
+      '201':
+        {
+          description: 'The posted return.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturn' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403
+      '404': *e404
       '409': *e409
       '415': *e415
       '422': *e422
@@ -106,12 +266,16 @@ salesReturn:
   get:
     operationId: getSalesReturn
     tags: [sales]
-    summary: "Customer return"
+    summary: 'Customer return'
     x-erp-permissions: [sales.read]
     security: *read
     parameters: [*id]
     responses:
-      '200': { description: "The return.", content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturn' } } } }
+      '200':
+        {
+          description: 'The return.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturn' } } },
+        }
       '400': *e400
       '401': *e401
       '403': *e403

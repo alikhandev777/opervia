@@ -71,6 +71,48 @@
       "when": 1795970459309,
       "tag": "0009_phase4_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795970459310,
+      "tag": "0010_pos_cash_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795970459311,
+      "tag": "0011_sales_document_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795977361926,
+      "tag": "0012_phase4_void_exchange_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796032179929,
+      "tag": "0013_phase5_treasury",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796034960177,
+      "tag": "0014_phase6_hr_commission_payroll",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796037249575,
+      "tag": "0015_phase7_reports",
+      "breakpoints": true
     }
   ]
 }

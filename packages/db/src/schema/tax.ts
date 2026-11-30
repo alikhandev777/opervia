@@ -66,7 +66,10 @@ export const taxComponents = pgTable(
       'tax_components_basis_applies_chk',
       sql`(${t.basis} <> 'SALE_NET' or ${t.appliesTo} = 'SALE') and (${t.basis} <> 'PURCHASE_NET' or ${t.appliesTo} = 'PURCHASE')`,
     ),
-    check('tax_components_recoverable_chk', sql`not ${t.recoverable} or ${t.appliesTo} = 'PURCHASE'`),
+    check(
+      'tax_components_recoverable_chk',
+      sql`not ${t.recoverable} or ${t.appliesTo} = 'PURCHASE'`,
+    ),
   ],
 );
 

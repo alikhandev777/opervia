@@ -5,8 +5,10 @@ x-anchors:
   version: &version { $ref: '../../shared/schemas.yaml#/Version' }
   name: &name { $ref: '../../shared/schemas.yaml#/Name' }
   money: &money { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
-  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
-  nullableQty: &nullableQty { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableMoney:
+    &nullableMoney { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableQty:
+    &nullableQty { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
   masterCode: &masterCode { type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,31}$' }
   date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
   ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
@@ -92,7 +94,13 @@ Unit:
     id: *uuid
     code: *masterCode
     name: { type: string }
-    decimals: { type: integer, minimum: 0, maximum: 6, description: 'Allowed quantity fraction digits (0 = whole units only).' }
+    decimals:
+      {
+        type: integer,
+        minimum: 0,
+        maximum: 6,
+        description: 'Allowed quantity fraction digits (0 = whole units only).',
+      }
     status: *status
     version: *version
 UnitList:
@@ -155,7 +163,20 @@ ProductVariant:
   type: object
   additionalProperties: false
   required:
-    [id, sku, name, attributes, isDefault, status, costsVisible, referenceCost, lastPurchaseCost, barcodes, currentPrices, version]
+    [
+      id,
+      sku,
+      name,
+      attributes,
+      isDefault,
+      status,
+      costsVisible,
+      referenceCost,
+      lastPurchaseCost,
+      barcodes,
+      currentPrices,
+      version,
+    ]
   properties:
     id: *uuid
     sku: { $ref: '#/Sku' }
@@ -166,7 +187,11 @@ ProductVariant:
       description: Variant attributes such as size or colour.
     isDefault: { type: boolean }
     status: *status
-    costsVisible: { type: boolean, description: 'False when the caller lacks catalog.cost.read; cost fields are then null.' }
+    costsVisible:
+      {
+        type: boolean,
+        description: 'False when the caller lacks catalog.cost.read; cost fields are then null.',
+      }
     referenceCost: *nullableMoney
     lastPurchaseCost: *nullableMoney
     barcodes: { type: array, items: { $ref: '#/ProductBarcode' } }
@@ -197,7 +222,33 @@ Product:
   type: object
   additionalProperties: false
   required:
-    [id, name, alternateName, description, productType, categoryId, brandId, baseUnitId, purchaseUnitId, saleUnitId, saleTaxGroupId, purchaseTaxGroupId, trackLots, trackExpiry, shelfLifeDays, reorderLevel, reorderQuantity, minStock, commissionEligible, status, variants, unitConversions, images, createdAt, version]
+    [
+      id,
+      name,
+      alternateName,
+      description,
+      productType,
+      categoryId,
+      brandId,
+      baseUnitId,
+      purchaseUnitId,
+      saleUnitId,
+      saleTaxGroupId,
+      purchaseTaxGroupId,
+      trackLots,
+      trackExpiry,
+      shelfLifeDays,
+      reorderLevel,
+      reorderQuantity,
+      minStock,
+      commissionEligible,
+      status,
+      variants,
+      unitConversions,
+      images,
+      createdAt,
+      version,
+    ]
   properties:
     id: *uuid
     name: { type: string }
@@ -227,7 +278,19 @@ Product:
 ProductSummary:
   type: object
   additionalProperties: false
-  required: [id, name, productType, categoryId, brandId, status, defaultSku, variantCount, retailPrice, primaryImageUrl]
+  required:
+    [
+      id,
+      name,
+      productType,
+      categoryId,
+      brandId,
+      status,
+      defaultSku,
+      variantCount,
+      retailPrice,
+      primaryImageUrl,
+    ]
   properties:
     id: *uuid
     name: { type: string }
@@ -328,7 +391,8 @@ CreateVariantRequest:
   properties:
     sku: { $ref: '#/Sku' }
     name: *name
-    attributes: { type: object, additionalProperties: { type: string, maxLength: 60 }, maxProperties: 10 }
+    attributes:
+      { type: object, additionalProperties: { type: string, maxLength: 60 }, maxProperties: 10 }
     referenceCost: *money
     barcode: { $ref: '#/Barcode' }
 UpdateVariantRequest:
@@ -337,7 +401,8 @@ UpdateVariantRequest:
   required: [version]
   properties:
     name: *name
-    attributes: { type: object, additionalProperties: { type: string, maxLength: 60 }, maxProperties: 10 }
+    attributes:
+      { type: object, additionalProperties: { type: string, maxLength: 60 }, maxProperties: 10 }
     referenceCost: *nullableMoney
     status: *status
     version: *version
@@ -351,7 +416,23 @@ AddBarcodeRequest:
 BarcodeLookup:
   type: object
   additionalProperties: false
-  required: [code, matchedBy, productId, productName, productType, trackLots, trackExpiry, variantId, sku, variantName, unitId, unitFactor, retailPrice, saleTaxGroupId]
+  required:
+    [
+      code,
+      matchedBy,
+      productId,
+      productName,
+      productType,
+      trackLots,
+      trackExpiry,
+      variantId,
+      sku,
+      variantName,
+      unitId,
+      unitFactor,
+      retailPrice,
+      saleTaxGroupId,
+    ]
   properties:
     code: { type: string }
     matchedBy: { type: string, enum: [BARCODE, SKU] }
@@ -449,3 +530,29 @@ UpdateImageRequest:
     altText: { type: [string, 'null'], maxLength: 200 }
     isPrimary: { type: boolean }
     sortOrder: { type: integer, minimum: 0, maximum: 1000 }
+ImportProductsRequest:
+  type: object
+  additionalProperties: false
+  required: [rows]
+  properties:
+    dryRun: { type: boolean, default: true }
+    rows:
+      type: array
+      minItems: 1
+      maxItems: 2000
+      items:
+        type: object
+        additionalProperties: false
+        required: [sku, name, unitCode, retailPrice]
+        properties:
+          sku: { type: string, minLength: 1, maxLength: 64 }
+          name: { type: string, minLength: 1, maxLength: 200 }
+          unitCode: { type: string, minLength: 1, maxLength: 20 }
+          retailPrice: { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+          productType: { type: string, enum: [STOCK, SERVICE], default: STOCK }
+          barcode: { type: [string, 'null'], maxLength: 64 }
+          categoryCode: { type: [string, 'null'], maxLength: 40 }
+          trackLots: { type: boolean }
+          trackExpiry: { type: boolean }
+          reorderLevel: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+          priceEffectiveFrom: { type: [string, 'null'], format: date }

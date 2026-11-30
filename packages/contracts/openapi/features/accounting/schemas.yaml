@@ -499,7 +499,24 @@ OpenItem:
   type: object
   additionalProperties: false
   description: Subledger obligation. AP positive = owed to the vendor; negative = vendor credit.
-  required: [id, kind, partyId, partyCode, partyName, sourceType, sourceId, documentNumber, reference, documentDate, dueDate, originalAmount, settledAmount, outstandingAmount, status]
+  required:
+    [
+      id,
+      kind,
+      partyId,
+      partyCode,
+      partyName,
+      sourceType,
+      sourceId,
+      documentNumber,
+      reference,
+      documentDate,
+      dueDate,
+      originalAmount,
+      settledAmount,
+      outstandingAmount,
+      status,
+    ]
   properties:
     id:
       $ref: '../../shared/schemas.yaml#/Uuid'
@@ -551,3 +568,24 @@ OpenItemList:
     total:
       type: integer
       minimum: 0
+CreatePartyOpeningBalanceRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, partyId, amount, businessDate]
+  description: |
+    Posts once per party/kind/reference in the opening period against OPENING_BALANCE_EQUITY and
+    creates the subledger open item. AR positive = customer owes; AP positive = owed to vendor.
+    Negative amounts open a credit (advance) balance.
+  properties:
+    kind: { type: string, enum: [AR, AP] }
+    partyId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    amount: { $ref: '../../shared/schemas.yaml#/Money' }
+    businessDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    dueDate: { type: [string, 'null'], format: date }
+    reference: { type: [string, 'null'], maxLength: 80 }
+CloseFiscalYearRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason: { type: string, minLength: 3, maxLength: 300 }

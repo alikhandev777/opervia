@@ -57,13 +57,27 @@ const header = () => ({
 
 type H = { orgId: never; vendorId: never; branchId: never };
 const headerFks = (prefix: string, t: H) => [
-  foreignKey({ name: `${prefix}_vendor_fk`, columns: [t.orgId, t.vendorId], foreignColumns: [parties.orgId, parties.id] }).onDelete('restrict'),
-  foreignKey({ name: `${prefix}_branch_fk`, columns: [t.orgId, t.branchId], foreignColumns: [branches.orgId, branches.id] }).onDelete('restrict'),
+  foreignKey({
+    name: `${prefix}_vendor_fk`,
+    columns: [t.orgId, t.vendorId],
+    foreignColumns: [parties.orgId, parties.id],
+  }).onDelete('restrict'),
+  foreignKey({
+    name: `${prefix}_branch_fk`,
+    columns: [t.orgId, t.branchId],
+    foreignColumns: [branches.orgId, branches.id],
+  }).onDelete('restrict'),
 ];
 const variantFk = (name: string, orgId: never, variantId: never) =>
-  foreignKey({ name, columns: [orgId, variantId], foreignColumns: [productVariants.orgId, productVariants.id] }).onDelete('restrict');
+  foreignKey({
+    name,
+    columns: [orgId, variantId],
+    foreignColumns: [productVariants.orgId, productVariants.id],
+  }).onDelete('restrict');
 const unitFk = (name: string, orgId: never, unitId: never) =>
-  foreignKey({ name, columns: [orgId, unitId], foreignColumns: [units.orgId, units.id] }).onDelete('restrict');
+  foreignKey({ name, columns: [orgId, unitId], foreignColumns: [units.orgId, units.id] }).onDelete(
+    'restrict',
+  );
 
 /**
  * Purchase order (spec §9.2): DRAFT -> APPROVED -> PARTIALLY_RECEIVED -> RECEIVED, or CLOSED
@@ -82,11 +96,16 @@ export const purchaseOrders = pgTable(
     unique('purchase_orders_org_id_uq').on(t.orgId, t.id),
     unique('purchase_orders_number_uq').on(t.orgId, t.documentNumber),
     ...headerFks('purchase_orders', t as never),
-    foreignKey({ name: 'purchase_orders_warehouse_fk', columns: [t.orgId, t.warehouseId], foreignColumns: [warehouses.orgId, warehouses.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'purchase_orders_warehouse_fk',
+      columns: [t.orgId, t.warehouseId],
+      foreignColumns: [warehouses.orgId, warehouses.id],
+    }).onDelete('restrict'),
     index('purchase_orders_vendor_idx').on(t.orgId, t.vendorId, t.status),
-    check('purchase_orders_status_chk', sql`${t.status} in ('DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED')`),
+    check(
+      'purchase_orders_status_chk',
+      sql`${t.status} in ('DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED')`,
+    ),
   ],
 );
 
@@ -118,9 +137,11 @@ export const purchaseOrderLines = pgTable(
     }).onDelete('cascade'),
     variantFk('purchase_order_lines_variant_fk', t.orgId as never, t.variantId as never),
     unitFk('purchase_order_lines_unit_fk', t.orgId as never, t.unitId as never),
-    foreignKey({ name: 'purchase_order_lines_tax_fk', columns: [t.orgId, t.taxGroupId], foreignColumns: [taxGroups.orgId, taxGroups.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'purchase_order_lines_tax_fk',
+      columns: [t.orgId, t.taxGroupId],
+      foreignColumns: [taxGroups.orgId, taxGroups.id],
+    }).onDelete('restrict'),
     check(
       'purchase_order_lines_qty_chk',
       sql`${t.orderedQuantity} > 0 and ${t.receivedQuantity} >= 0 and ${t.unitFactor} > 0 and ${t.unitPrice} >= 0 and ${t.discount} >= 0`,
@@ -144,9 +165,11 @@ export const goodsReceipts = pgTable(
     unique('goods_receipts_org_id_uq').on(t.orgId, t.id),
     unique('goods_receipts_number_uq').on(t.orgId, t.documentNumber),
     ...headerFks('goods_receipts', t as never),
-    foreignKey({ name: 'goods_receipts_warehouse_fk', columns: [t.orgId, t.warehouseId], foreignColumns: [warehouses.orgId, warehouses.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'goods_receipts_warehouse_fk',
+      columns: [t.orgId, t.warehouseId],
+      foreignColumns: [warehouses.orgId, warehouses.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'goods_receipts_po_fk',
       columns: [t.orgId, t.purchaseOrderId],
@@ -211,12 +234,16 @@ export const goodsReceiptLines = pgTable(
     }).onDelete('restrict'),
     variantFk('goods_receipt_lines_variant_fk', t.orgId as never, t.variantId as never),
     unitFk('goods_receipt_lines_unit_fk', t.orgId as never, t.unitId as never),
-    foreignKey({ name: 'goods_receipt_lines_tax_fk', columns: [t.orgId, t.taxGroupId], foreignColumns: [taxGroups.orgId, taxGroups.id] }).onDelete(
-      'restrict',
-    ),
-    foreignKey({ name: 'goods_receipt_lines_lot_fk', columns: [t.orgId, t.lotId], foreignColumns: [inventoryLots.orgId, inventoryLots.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'goods_receipt_lines_tax_fk',
+      columns: [t.orgId, t.taxGroupId],
+      foreignColumns: [taxGroups.orgId, taxGroups.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'goods_receipt_lines_lot_fk',
+      columns: [t.orgId, t.lotId],
+      foreignColumns: [inventoryLots.orgId, inventoryLots.id],
+    }).onDelete('restrict'),
     check(
       'goods_receipt_lines_qty_chk',
       sql`${t.receivedQuantity} > 0 and ${t.acceptedQuantity} >= 0 and ${t.rejectedQuantity} >= 0 and ${t.bonusQuantity} >= 0
@@ -308,9 +335,11 @@ export const purchaseInvoiceLines = pgTable(
       foreignColumns: [goodsReceiptLines.orgId, goodsReceiptLines.id],
     }).onDelete('restrict'),
     variantFk('purchase_invoice_lines_variant_fk', t.orgId as never, t.variantId as never),
-    foreignKey({ name: 'purchase_invoice_lines_tax_fk', columns: [t.orgId, t.taxGroupId], foreignColumns: [taxGroups.orgId, taxGroups.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'purchase_invoice_lines_tax_fk',
+      columns: [t.orgId, t.taxGroupId],
+      foreignColumns: [taxGroups.orgId, taxGroups.id],
+    }).onDelete('restrict'),
     index('purchase_invoice_lines_grn_line_idx').on(t.orgId, t.goodsReceiptLineId),
     check(
       'purchase_invoice_lines_qty_chk',

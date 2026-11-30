@@ -1,0 +1,151 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  money: &money { $ref: '../../shared/schemas.yaml#/Money' }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  text: &text { type: [string, 'null'] }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+
+CommissionBasis:
+  type: string
+  description: Percent of net revenue (after discounts, excluding tax), percent of gross profit (never negative), or a fixed amount per base unit.
+  enum: [NET_REVENUE, GROSS_PROFIT, FIXED_PER_UNIT]
+CommissionRule:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      name,
+      employeeId,
+      employeeName,
+      branchId,
+      categoryId,
+      productId,
+      basis,
+      rate,
+      fixedPerUnit,
+      effectiveFrom,
+      status,
+      version,
+    ]
+  properties:
+    id: *uuid
+    name: { type: string }
+    employeeId: *nullableUuid
+    employeeName: *text
+    branchId: *nullableUuid
+    categoryId: *nullableUuid
+    productId: *nullableUuid
+    basis: { $ref: '#/CommissionBasis' }
+    rate: *text
+    fixedPerUnit: *text
+    effectiveFrom: *date
+    status: { type: string, enum: [ACTIVE, INACTIVE] }
+    version: { type: integer, minimum: 1 }
+CommissionRuleList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/CommissionRule' } }
+CreateCommissionRuleRequest:
+  type: object
+  additionalProperties: false
+  required: [name, basis, effectiveFrom]
+  description: |
+    Optional scope fields narrow the rule. The most specific active version effective on the sale
+    date wins (product > category > employee > branch), then the latest effective date. A version
+    with the same scope and date already existing is rejected.
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    employeeId: *nullableUuid
+    branchId: *nullableUuid
+    categoryId: *nullableUuid
+    productId: *nullableUuid
+    basis: { $ref: '#/CommissionBasis' }
+    rate:
+      {
+        type: [string, 'null'],
+        pattern: '^(0|[1-9][0-9]?|100)(\.[0-9]{1,4})?$',
+        description: 'Percent for NET_REVENUE / GROSS_PROFIT.',
+      }
+    fixedPerUnit: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+    effectiveFrom: *date
+RetireCommissionRuleRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    version: { type: integer, minimum: 1 }
+
+CommissionEvent:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      employeeId,
+      employeeName,
+      kind,
+      sourceType,
+      sourceId,
+      documentNumber,
+      businessDate,
+      basis,
+      basisAmount,
+      rate,
+      amount,
+      settled,
+      ruleId,
+    ]
+  properties:
+    id: *uuid
+    employeeId: *uuid
+    employeeName: { type: string }
+    kind: { type: string, enum: [EARNED, REVERSED] }
+    sourceType: { type: string, enum: [sales_invoice, sales_return] }
+    sourceId: *uuid
+    documentNumber: { type: string }
+    businessDate: *date
+    basis: { $ref: '#/CommissionBasis' }
+    basisAmount: *money
+    rate: *text
+    amount: *money
+    settled: { type: boolean }
+    ruleId: *uuid
+CommissionEventList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/CommissionEvent' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CommissionBalance:
+  type: object
+  additionalProperties: false
+  required: [employeeId, employeeCode, employeeName, earned, reversed, settled, outstanding]
+  properties:
+    employeeId: *uuid
+    employeeCode: { type: string }
+    employeeName: { type: string }
+    earned: *money
+    reversed: *money
+    settled: *money
+    outstanding:
+      {
+        $ref: '../../shared/schemas.yaml#/Money',
+        description: 'Commission payable not yet settled through payroll (negative = recoverable).',
+      }
+CommissionBalanceList:
+  type: object
+  additionalProperties: false
+  required: [fromDate, toDate, items]
+  properties:
+    fromDate: *date
+    toDate: *date
+    items: { type: array, items: { $ref: '#/CommissionBalance' } }

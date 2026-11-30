@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type {
   AddBarcodeRequest,
@@ -28,6 +28,8 @@ import type {
   CreateUnitRequest,
   CreateVariantRequest,
   ForbiddenResponse,
+  ImportProductsRequest,
+  ImportResult,
   InternalErrorResponse,
   ListBrandsParams,
   ListCategoriesParams,
@@ -2567,4 +2569,79 @@ export const useSetPriceListItem = <TError = ErrorType<BadRequestResponse | Unau
         TContext
       > => {
       return useMutation(getSetPriceListItemMutationOptions(options), queryClient);
+    }
+    export const getImportProductsUrl = () => {
+
+
+
+
+  return `/imports/products`
+}
+
+/**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import products from spreadsheet rows
+ */
+export const importProducts = async (importProductsRequest: ImportProductsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResult> => {
+
+  return apiFetch<ImportResult>(getImportProductsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(importProductsRequest)
+  }
+);}
+
+
+
+
+
+export const getImportProductsMutationKey = () => ['importProducts'] as const;
+
+export const getImportProductsMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProducts>>, TError,ImportProductsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importProducts>>, TError,ImportProductsMutationVariables, TContext> => {
+
+const mutationKey = getImportProductsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importProducts>>, ImportProductsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importProducts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportProductsMutationResult = NonNullable<Awaited<ReturnType<typeof importProducts>>>
+    export type ImportProductsMutationBody = ImportProductsRequest
+    export type ImportProductsMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type ImportProductsMutationVariables = {data: ImportProductsRequest}
+
+    /**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import products from spreadsheet rows
+ */
+export const useImportProducts = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProducts>>, TError,ImportProductsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importProducts>>,
+        TError,
+        ImportProductsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportProductsMutationOptions(options), queryClient);
     }

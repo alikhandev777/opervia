@@ -11,9 +11,11 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { BusinessDate } from './businessDate.ts';
+import type { ListSalesInvoicesChannel } from './listSalesInvoicesChannel.ts';
+import type { ListSalesInvoicesTenderMethod } from './listSalesInvoicesTenderMethod.ts';
 import type { PageParameter } from './pageParameter.ts';
 import type { PageSizeParameter } from './pageSizeParameter.ts';
 import type { Uuid } from './uuid.ts';
@@ -36,6 +38,10 @@ export type ListSalesInvoicesParams = {
   q?: string;
   customerId?: Uuid;
   shiftId?: Uuid;
+  salespersonUserId?: Uuid;
+  channel?: ListSalesInvoicesChannel;
+  variantId?: Uuid;
+  tenderMethod?: ListSalesInvoicesTenderMethod;
   fromDate?: BusinessDate;
   toDate?: BusinessDate;
 };

@@ -1,4 +1,10 @@
-import { useCreateProduct, useListBrands, useListCategories, useListProducts, useListUnits } from '@erp/api-client';
+import {
+  useCreateProduct,
+  useListBrands,
+  useListCategories,
+  useListProducts,
+  useListUnits,
+} from '@erp/api-client';
 import type { ProductSummary } from '@erp/contracts';
 import {
   Button,
@@ -102,14 +108,20 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
     );
   };
 
-  const categoryName = (id: string | null) => categories.data?.items.find((c) => c.id === id)?.name ?? '—';
+  const categoryName = (id: string | null) =>
+    categories.data?.items.find((c) => c.id === id)?.name ?? '—';
   const columns: DataTableColumn<ProductSummary>[] = [
     {
       id: 'image',
       header: '',
       cell: (p) =>
         p.primaryImageUrl ? (
-          <img src={p.primaryImageUrl} alt="" className="size-9 rounded object-cover" loading="lazy" />
+          <img
+            src={p.primaryImageUrl}
+            alt=""
+            className="size-9 rounded object-cover"
+            loading="lazy"
+          />
         ) : (
           <span className="flex size-9 items-center justify-center rounded bg-muted text-muted-foreground">
             <ImageOff className="size-4" aria-hidden="true" />
@@ -117,11 +129,20 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
         ),
     },
     { id: 'name', header: 'Product', cell: (p) => <span className="font-medium">{p.name}</span> },
-    { id: 'sku', header: 'SKU', cell: (p) => <span className="font-mono text-xs">{p.defaultSku ?? '—'}</span> },
+    {
+      id: 'sku',
+      header: 'SKU',
+      cell: (p) => <span className="font-mono text-xs">{p.defaultSku ?? '—'}</span>,
+    },
     { id: 'type', header: 'Type', cell: (p) => p.productType.replace('_', ' ').toLowerCase() },
     { id: 'category', header: 'Category', cell: (p) => categoryName(p.categoryId) },
     { id: 'variants', header: 'Variants', align: 'right', cell: (p) => p.variantCount },
-    { id: 'price', header: 'Retail', align: 'right', cell: (p) => <span className="tabular-nums">{p.retailPrice ?? '—'}</span> },
+    {
+      id: 'price',
+      header: 'Retail',
+      align: 'right',
+      cell: (p) => <span className="tabular-nums">{p.retailPrice ?? '—'}</span>,
+    },
     { id: 'status', header: 'Status', cell: (p) => <StatusPill status={p.status} /> },
   ];
 
@@ -132,7 +153,9 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
         description="Items you buy, stock and sell. Search by name, SKU or barcode."
         actions={
           canManage ? (
-            <Button onClick={() => setDraft({ ...EMPTY, baseUnitId: units.data?.items[0]?.id ?? '' })}>
+            <Button
+              onClick={() => setDraft({ ...EMPTY, baseUnitId: units.data?.items[0]?.id ?? '' })}
+            >
               <Plus aria-hidden="true" /> New product
             </Button>
           ) : null
@@ -148,7 +171,11 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
             setPage(1);
           }}
         />
-        <NativeSelect aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <NativeSelect
+          aria-label="Category"
+          value={categoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
+        >
           <option value="">All categories</option>
           {categories.data?.items.map((c) => (
             <option key={c.id} value={c.id}>
@@ -156,7 +183,11 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+        <NativeSelect
+          aria-label="Status"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as typeof status)}
+        >
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
           <option value="">All</option>
@@ -173,7 +204,9 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
           loading={list.isPending}
           onRowClick={(p) => onOpen(p.id)}
           emptyMessage="No products match."
-          {...(list.data ? { pagination: { page, pageSize: 25, total: list.data.total, onPageChange: setPage } } : {})}
+          {...(list.data
+            ? { pagination: { page, pageSize: 25, total: list.data.total, onPageChange: setPage } }
+            : {})}
         />
       )}
       <EditorDialog open={draft !== null} onClose={() => setDraft(null)} title="New product" wide>
@@ -181,14 +214,22 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
           <div className="flex flex-col gap-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <FormField label="Name" className="sm:col-span-2">
-                {(c) => <Input {...c} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />}
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  />
+                )}
               </FormField>
               <FormField label="Type">
                 {(c) => (
                   <NativeSelect
                     {...c}
                     value={draft.productType}
-                    onChange={(e) => setDraft({ ...draft, productType: e.target.value as ProductType })}
+                    onChange={(e) =>
+                      setDraft({ ...draft, productType: e.target.value as ProductType })
+                    }
                   >
                     <option value="STOCK">Stock item</option>
                     <option value="SERVICE">Service</option>
@@ -198,7 +239,11 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
               </FormField>
               <FormField label="Base unit">
                 {(c) => (
-                  <NativeSelect {...c} value={draft.baseUnitId} onChange={(e) => setDraft({ ...draft, baseUnitId: e.target.value })}>
+                  <NativeSelect
+                    {...c}
+                    value={draft.baseUnitId}
+                    onChange={(e) => setDraft({ ...draft, baseUnitId: e.target.value })}
+                  >
                     <option value="">Select…</option>
                     {units.data?.items.map((u) => (
                       <option key={u.id} value={u.id}>
@@ -210,7 +255,11 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
               </FormField>
               <FormField label="Category">
                 {(c) => (
-                  <NativeSelect {...c} value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
+                  <NativeSelect
+                    {...c}
+                    value={draft.categoryId}
+                    onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}
+                  >
                     <option value="">None</option>
                     {categories.data?.items.map((x) => (
                       <option key={x.id} value={x.id}>
@@ -222,7 +271,11 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
               </FormField>
               <FormField label="Brand">
                 {(c) => (
-                  <NativeSelect {...c} value={draft.brandId} onChange={(e) => setDraft({ ...draft, brandId: e.target.value })}>
+                  <NativeSelect
+                    {...c}
+                    value={draft.brandId}
+                    onChange={(e) => setDraft({ ...draft, brandId: e.target.value })}
+                  >
                     <option value="">None</option>
                     {brands.data?.items.map((x) => (
                       <option key={x.id} value={x.id}>
@@ -233,18 +286,42 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
                 )}
               </FormField>
               <FormField label="SKU" hint="Leave empty to auto-number">
-                {(c) => <Input {...c} value={draft.sku} onChange={(e) => setDraft({ ...draft, sku: e.target.value })} />}
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={draft.sku}
+                    onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
+                  />
+                )}
               </FormField>
               <FormField label="Barcode">
-                {(c) => <Input {...c} value={draft.barcode} onChange={(e) => setDraft({ ...draft, barcode: e.target.value })} />}
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={draft.barcode}
+                    onChange={(e) => setDraft({ ...draft, barcode: e.target.value })}
+                  />
+                )}
               </FormField>
               {canPrice ? (
                 <>
                   <FormField label="Retail price">
-                    {(c) => <MoneyInput {...c} value={draft.retailPrice} onValueChange={(v) => setDraft({ ...draft, retailPrice: v })} />}
+                    {(c) => (
+                      <MoneyInput
+                        {...c}
+                        value={draft.retailPrice}
+                        onValueChange={(v) => setDraft({ ...draft, retailPrice: v })}
+                      />
+                    )}
                   </FormField>
                   <FormField label="MRP (optional)">
-                    {(c) => <MoneyInput {...c} value={draft.mrp} onValueChange={(v) => setDraft({ ...draft, mrp: v })} />}
+                    {(c) => (
+                      <MoneyInput
+                        {...c}
+                        value={draft.mrp}
+                        onValueChange={(v) => setDraft({ ...draft, mrp: v })}
+                      />
+                    )}
                   </FormField>
                 </>
               ) : null}
@@ -255,7 +332,13 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
                   <input
                     type="checkbox"
                     checked={draft.trackLots}
-                    onChange={(e) => setDraft({ ...draft, trackLots: e.target.checked, trackExpiry: e.target.checked && draft.trackExpiry })}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        trackLots: e.target.checked,
+                        trackExpiry: e.target.checked && draft.trackExpiry,
+                      })
+                    }
                   />
                   Track lots / batches
                 </label>
@@ -271,7 +354,10 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
               </div>
             ) : null}
             <div className="flex justify-end">
-              <Button onClick={save} disabled={create.isPending || !draft.name.trim() || !draft.baseUnitId}>
+              <Button
+                onClick={save}
+                disabled={create.isPending || !draft.name.trim() || !draft.baseUnitId}
+              >
                 Create product
               </Button>
             </div>

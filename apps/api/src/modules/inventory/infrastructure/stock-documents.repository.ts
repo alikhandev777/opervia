@@ -11,7 +11,18 @@ import {
   type Database,
   type TransactionContext,
 } from '@erp/db';
-import { and, type AnyColumn, asc, count, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  type AnyColumn,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
 type Db = Database | TransactionContext;
@@ -33,11 +44,17 @@ export class StockDocumentsRepository {
       f.warehouseId ? eq(stockAdjustments.warehouseId, f.warehouseId) : undefined,
       f.branchId ? eq(warehouses.branchId, f.branchId) : undefined,
     );
-    const lineCount = sql<number>`(select count(*)::int from stock_adjustment_lines l where l.org_id = ${stockAdjustments.orgId} and l.adjustment_id = ${stockAdjustments.id})`;
+    const lineCount = sql<number>`(select count(*)::int from stock_adjustment_lines l where l.org_id = "stock_adjustments"."org_id" and l.adjustment_id = "stock_adjustments"."id")`;
     const rows = await db
       .select({ doc: stockAdjustments, lineCount })
       .from(stockAdjustments)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, stockAdjustments.orgId), eq(warehouses.id, stockAdjustments.warehouseId)))
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, stockAdjustments.orgId),
+          eq(warehouses.id, stockAdjustments.warehouseId),
+        ),
+      )
       .where(where)
       .orderBy(desc(stockAdjustments.createdAt), desc(stockAdjustments.id))
       .limit(page.pageSize)
@@ -45,13 +62,22 @@ export class StockDocumentsRepository {
     const [total] = await db
       .select({ n: count() })
       .from(stockAdjustments)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, stockAdjustments.orgId), eq(warehouses.id, stockAdjustments.warehouseId)))
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, stockAdjustments.orgId),
+          eq(warehouses.id, stockAdjustments.warehouseId),
+        ),
+      )
       .where(where);
     return { rows, total: Number(total?.n ?? 0) };
   }
 
   async getAdjustment(db: Db, orgId: string, id: string, lock = false) {
-    const q = db.select().from(stockAdjustments).where(and(eq(stockAdjustments.orgId, orgId), eq(stockAdjustments.id, id)));
+    const q = db
+      .select()
+      .from(stockAdjustments)
+      .where(and(eq(stockAdjustments.orgId, orgId), eq(stockAdjustments.id, id)));
     const [doc] = await (lock ? q.for('update') : q);
     if (!doc) return null;
     const lines = await db
@@ -78,27 +104,57 @@ export class StockDocumentsRepository {
     adjustmentId: string,
     lines: Omit<typeof stockAdjustmentLines.$inferInsert, 'orgId' | 'adjustmentId' | 'lineNo'>[],
   ) {
-    await tx.delete(stockAdjustmentLines).where(and(eq(stockAdjustmentLines.orgId, orgId), eq(stockAdjustmentLines.adjustmentId, adjustmentId)));
+    await tx
+      .delete(stockAdjustmentLines)
+      .where(
+        and(
+          eq(stockAdjustmentLines.orgId, orgId),
+          eq(stockAdjustmentLines.adjustmentId, adjustmentId),
+        ),
+      );
     if (lines.length) {
-      await tx.insert(stockAdjustmentLines).values(lines.map((l, i) => ({ ...l, orgId, adjustmentId, lineNo: i + 1 })));
+      await tx
+        .insert(stockAdjustmentLines)
+        .values(lines.map((l, i) => ({ ...l, orgId, adjustmentId, lineNo: i + 1 })));
     }
   }
 
-  async updateAdjustment(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof stockAdjustments.$inferInsert>) {
+  async updateAdjustment(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof stockAdjustments.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(stockAdjustments)
       .set({ ...patch, updatedAt: new Date(), version: bump(stockAdjustments.version) })
-      .where(and(eq(stockAdjustments.orgId, orgId), eq(stockAdjustments.id, id), eq(stockAdjustments.version, version)))
+      .where(
+        and(
+          eq(stockAdjustments.orgId, orgId),
+          eq(stockAdjustments.id, id),
+          eq(stockAdjustments.version, version),
+        ),
+      )
       .returning();
     return row ?? null;
   }
 
-  async setAdjustmentLinePosting(tx: TransactionContext, lineId: string, values: { lotId: string | null; postedValue: string }) {
+  async setAdjustmentLinePosting(
+    tx: TransactionContext,
+    lineId: string,
+    values: { lotId: string | null; postedValue: string },
+  ) {
     await tx.update(stockAdjustmentLines).set(values).where(eq(stockAdjustmentLines.id, lineId));
   }
 
   // --- Transfers ----------------------------------------------------------------------------------
-  async listTransfers(db: Db, orgId: string, f: { status?: string; warehouseId?: string; branchId?: string | null }, page: PageRequest) {
+  async listTransfers(
+    db: Db,
+    orgId: string,
+    f: { status?: string; warehouseId?: string; branchId?: string | null },
+    page: PageRequest,
+  ) {
     const branchWarehouses = f.branchId
       ? sql`(${stockTransfers.fromWarehouseId} in (select id from warehouses where org_id = ${orgId} and branch_id = ${f.branchId})
            or ${stockTransfers.toWarehouseId} in (select id from warehouses where org_id = ${orgId} and branch_id = ${f.branchId}))`
@@ -106,10 +162,15 @@ export class StockDocumentsRepository {
     const where = and(
       eq(stockTransfers.orgId, orgId),
       f.status ? eq(stockTransfers.status, f.status) : undefined,
-      f.warehouseId ? or(eq(stockTransfers.fromWarehouseId, f.warehouseId), eq(stockTransfers.toWarehouseId, f.warehouseId)) : undefined,
+      f.warehouseId
+        ? or(
+            eq(stockTransfers.fromWarehouseId, f.warehouseId),
+            eq(stockTransfers.toWarehouseId, f.warehouseId),
+          )
+        : undefined,
       branchWarehouses,
     );
-    const lineCount = sql<number>`(select count(*)::int from stock_transfer_lines l where l.org_id = ${stockTransfers.orgId} and l.transfer_id = ${stockTransfers.id})`;
+    const lineCount = sql<number>`(select count(*)::int from stock_transfer_lines l where l.org_id = "stock_transfers"."org_id" and l.transfer_id = "stock_transfers"."id")`;
     const rows = await db
       .select({ doc: stockTransfers, lineCount })
       .from(stockTransfers)
@@ -122,7 +183,10 @@ export class StockDocumentsRepository {
   }
 
   async getTransfer(db: Db, orgId: string, id: string, lock = false) {
-    const q = db.select().from(stockTransfers).where(and(eq(stockTransfers.orgId, orgId), eq(stockTransfers.id, id)));
+    const q = db
+      .select()
+      .from(stockTransfers)
+      .where(and(eq(stockTransfers.orgId, orgId), eq(stockTransfers.id, id)));
     const [doc] = await (lock ? q.for('update') : q);
     if (!doc) return null;
     const lines = await db
@@ -134,8 +198,19 @@ export class StockDocumentsRepository {
       ? await db
           .select()
           .from(stockTransferAllocations)
-          .where(and(eq(stockTransferAllocations.orgId, orgId), inArray(stockTransferAllocations.transferLineId, lines.map((l) => l.id))))
-          .orderBy(asc(stockTransferAllocations.transferLineId), asc(stockTransferAllocations.allocationIndex))
+          .where(
+            and(
+              eq(stockTransferAllocations.orgId, orgId),
+              inArray(
+                stockTransferAllocations.transferLineId,
+                lines.map((l) => l.id),
+              ),
+            ),
+          )
+          .orderBy(
+            asc(stockTransferAllocations.transferLineId),
+            asc(stockTransferAllocations.allocationIndex),
+          )
       : [];
     return { doc, lines, allocations };
   }
@@ -156,39 +231,68 @@ export class StockDocumentsRepository {
     transferId: string,
     lines: Omit<typeof stockTransferLines.$inferInsert, 'orgId' | 'transferId' | 'lineNo'>[],
   ) {
-    await tx.delete(stockTransferLines).where(and(eq(stockTransferLines.orgId, orgId), eq(stockTransferLines.transferId, transferId)));
+    await tx
+      .delete(stockTransferLines)
+      .where(
+        and(eq(stockTransferLines.orgId, orgId), eq(stockTransferLines.transferId, transferId)),
+      );
     if (lines.length) {
-      await tx.insert(stockTransferLines).values(lines.map((l, i) => ({ ...l, orgId, transferId, lineNo: i + 1 })));
+      await tx
+        .insert(stockTransferLines)
+        .values(lines.map((l, i) => ({ ...l, orgId, transferId, lineNo: i + 1 })));
     }
   }
 
-  async updateTransfer(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof stockTransfers.$inferInsert>) {
+  async updateTransfer(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof stockTransfers.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(stockTransfers)
       .set({ ...patch, updatedAt: new Date(), version: bump(stockTransfers.version) })
-      .where(and(eq(stockTransfers.orgId, orgId), eq(stockTransfers.id, id), eq(stockTransfers.version, version)))
+      .where(
+        and(
+          eq(stockTransfers.orgId, orgId),
+          eq(stockTransfers.id, id),
+          eq(stockTransfers.version, version),
+        ),
+      )
       .returning();
     return row ?? null;
   }
 
-  async insertTransferAllocations(tx: TransactionContext, rows: (typeof stockTransferAllocations.$inferInsert)[]) {
+  async insertTransferAllocations(
+    tx: TransactionContext,
+    rows: (typeof stockTransferAllocations.$inferInsert)[],
+  ) {
     if (rows.length) await tx.insert(stockTransferAllocations).values(rows);
   }
 
   // --- Counts ------------------------------------------------------------------------------------
-  async listCounts(db: Db, orgId: string, f: { status?: string; warehouseId?: string; branchId?: string | null }, page: PageRequest) {
+  async listCounts(
+    db: Db,
+    orgId: string,
+    f: { status?: string; warehouseId?: string; branchId?: string | null },
+    page: PageRequest,
+  ) {
     const where = and(
       eq(stockCounts.orgId, orgId),
       f.status ? eq(stockCounts.status, f.status) : undefined,
       f.warehouseId ? eq(stockCounts.warehouseId, f.warehouseId) : undefined,
       f.branchId ? eq(warehouses.branchId, f.branchId) : undefined,
     );
-    const lineCount = sql<number>`(select count(*)::int from stock_count_lines l where l.org_id = ${stockCounts.orgId} and l.count_id = ${stockCounts.id})`;
-    const countedLines = sql<number>`(select count(*)::int from stock_count_lines l where l.org_id = ${stockCounts.orgId} and l.count_id = ${stockCounts.id} and l.counted_quantity is not null)`;
+    const lineCount = sql<number>`(select count(*)::int from stock_count_lines l where l.org_id = "stock_counts"."org_id" and l.count_id = "stock_counts"."id")`;
+    const countedLines = sql<number>`(select count(*)::int from stock_count_lines l where l.org_id = "stock_counts"."org_id" and l.count_id = "stock_counts"."id" and l.counted_quantity is not null)`;
     const rows = await db
       .select({ doc: stockCounts, lineCount, countedLines })
       .from(stockCounts)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, stockCounts.orgId), eq(warehouses.id, stockCounts.warehouseId)))
+      .innerJoin(
+        warehouses,
+        and(eq(warehouses.orgId, stockCounts.orgId), eq(warehouses.id, stockCounts.warehouseId)),
+      )
       .where(where)
       .orderBy(desc(stockCounts.createdAt), desc(stockCounts.id))
       .limit(page.pageSize)
@@ -196,13 +300,19 @@ export class StockDocumentsRepository {
     const [total] = await db
       .select({ n: count() })
       .from(stockCounts)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, stockCounts.orgId), eq(warehouses.id, stockCounts.warehouseId)))
+      .innerJoin(
+        warehouses,
+        and(eq(warehouses.orgId, stockCounts.orgId), eq(warehouses.id, stockCounts.warehouseId)),
+      )
       .where(where);
     return { rows, total: Number(total?.n ?? 0) };
   }
 
   async getCount(db: Db, orgId: string, id: string, lock = false) {
-    const q = db.select().from(stockCounts).where(and(eq(stockCounts.orgId, orgId), eq(stockCounts.id, id)));
+    const q = db
+      .select()
+      .from(stockCounts)
+      .where(and(eq(stockCounts.orgId, orgId), eq(stockCounts.id, id)));
     const [doc] = await (lock ? q.for('update') : q);
     if (!doc) return null;
     const lines = await db
@@ -234,11 +344,23 @@ export class StockDocumentsRepository {
       });
   }
 
-  async setCounted(tx: TransactionContext, orgId: string, countId: string, lineId: string, countedQuantity: string | null) {
+  async setCounted(
+    tx: TransactionContext,
+    orgId: string,
+    countId: string,
+    lineId: string,
+    countedQuantity: string | null,
+  ) {
     const [row] = await tx
       .update(stockCountLines)
       .set({ countedQuantity })
-      .where(and(eq(stockCountLines.orgId, orgId), eq(stockCountLines.countId, countId), eq(stockCountLines.id, lineId)))
+      .where(
+        and(
+          eq(stockCountLines.orgId, orgId),
+          eq(stockCountLines.countId, countId),
+          eq(stockCountLines.id, lineId),
+        ),
+      )
       .returning({ id: stockCountLines.id });
     return Boolean(row);
   }
@@ -247,15 +369,29 @@ export class StockDocumentsRepository {
     const [row] = await db
       .select({ n: count() })
       .from(stockCountLines)
-      .where(and(eq(stockCountLines.orgId, orgId), eq(stockCountLines.countId, countId), isNotNull(stockCountLines.countedQuantity)));
+      .where(
+        and(
+          eq(stockCountLines.orgId, orgId),
+          eq(stockCountLines.countId, countId),
+          isNotNull(stockCountLines.countedQuantity),
+        ),
+      );
     return Number(row?.n ?? 0);
   }
 
-  async updateCount(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof stockCounts.$inferInsert>) {
+  async updateCount(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof stockCounts.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(stockCounts)
       .set({ ...patch, updatedAt: new Date(), version: bump(stockCounts.version) })
-      .where(and(eq(stockCounts.orgId, orgId), eq(stockCounts.id, id), eq(stockCounts.version, version)))
+      .where(
+        and(eq(stockCounts.orgId, orgId), eq(stockCounts.id, id), eq(stockCounts.version, version)),
+      )
       .returning();
     return row ?? null;
   }

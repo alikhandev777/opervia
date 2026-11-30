@@ -2,9 +2,15 @@ x-anchors:
   uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
   nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
   qty: &qty { $ref: '../../shared/schemas.yaml#/Quantity' }
-  posQty: &posQty { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Non-negative decimal.' }
+  posQty:
+    &posQty {
+      type: string,
+      pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+      description: 'Non-negative decimal.',
+    }
   money: &money { $ref: '../../shared/schemas.yaml#/Money' }
-  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableMoney:
+    &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
   date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
   ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
   pageInt: &pageInt { type: integer, minimum: 1 }
@@ -44,10 +50,25 @@ SaleLineInput:
   required: [variantId, quantity]
   properties:
     variantId: *uuid
-    unitId: { type: [string, 'null'], format: uuid, description: 'Default: the product sale unit, else the base unit.' }
+    unitId:
+      {
+        type: [string, 'null'],
+        format: uuid,
+        description: 'Default: the product sale unit, else the base unit.',
+      }
     quantity: *posQty
-    unitPrice: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Price override per unit (pos.price_override). Default: customer price list, else retail.' }
-    discount: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Line discount amount (pos.discount).' }
+    unitPrice:
+      {
+        type: [string, 'null'],
+        pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+        description: 'Price override per unit (pos.price_override). Default: customer price list, else retail.',
+      }
+    discount:
+      {
+        type: [string, 'null'],
+        pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+        description: 'Line discount amount (pos.discount).',
+      }
 SaleTotals:
   type: object
   additionalProperties: false
@@ -69,7 +90,26 @@ SaleLot:
 SalesInvoiceLine:
   type: object
   additionalProperties: false
-  required: [id, lineNo, variantId, sku, description, unitId, unitCode, quantity, unitPrice, discount, orderDiscountShare, net, tax, gross, cogs, returnedQuantity, lots]
+  required:
+    [
+      id,
+      lineNo,
+      variantId,
+      sku,
+      description,
+      unitId,
+      unitCode,
+      quantity,
+      unitPrice,
+      discount,
+      orderDiscountShare,
+      net,
+      tax,
+      gross,
+      cogs,
+      returnedQuantity,
+      lots,
+    ]
   properties:
     id: *uuid
     lineNo: { type: integer, minimum: 1 }
@@ -92,7 +132,38 @@ SalesInvoice:
   type: object
   additionalProperties: false
   required:
-    [id, documentNumber, channel, branchId, warehouseId, registerId, shiftId, customerId, customerName, isWalkIn, businessDate, status, currency, lines, tenders, totals, paidTotal, creditAmount, changeGiven, cogsTotal, returnStatus, salespersonUserId, notes, journalEntryId, postedAt]
+    [
+      id,
+      documentNumber,
+      channel,
+      branchId,
+      warehouseId,
+      registerId,
+      shiftId,
+      customerId,
+      customerName,
+      isWalkIn,
+      businessDate,
+      status,
+      currency,
+      lines,
+      tenders,
+      totals,
+      paidTotal,
+      creditAmount,
+      changeGiven,
+      cogsTotal,
+      returnStatus,
+      voided,
+      salespersonUserId,
+      salespersonName,
+      exchangeReturnId,
+      exchangeReturnNumber,
+      header,
+      notes,
+      journalEntryId,
+      postedAt,
+    ]
   properties:
     id: *uuid
     documentNumber: { type: string }
@@ -115,14 +186,70 @@ SalesInvoice:
     changeGiven: *money
     cogsTotal: *nullableMoney
     returnStatus: { type: string, enum: [NONE, PARTIAL, FULL] }
+    voided: { type: boolean, description: 'A VOID reversal was posted against this invoice.' }
     salespersonUserId: *nullableUuid
+    salespersonName: *text
+    exchangeReturnId: *nullableUuid
+    exchangeReturnNumber: *text
+    header: { $ref: '#/ReceiptHeader' }
     notes: *text
     journalEntryId: *uuid
     postedAt: *ts
+ReceiptHeader:
+  type: object
+  additionalProperties: false
+  description: 'Snapshot captured at posting; receipts never reflect later master-data edits.'
+  required:
+    [
+      organizationName,
+      branchCode,
+      branchName,
+      customerName,
+      customerLegalName,
+      customerTaxRegistrationNo,
+      customerAddress,
+      cashierName,
+    ]
+  properties:
+    organizationName: { type: string }
+    branchCode: { type: string }
+    branchName: { type: string }
+    customerName: { type: string }
+    customerLegalName: *text
+    customerTaxRegistrationNo: *text
+    customerAddress: *text
+    cashierName: { type: string }
+Salesperson:
+  type: object
+  additionalProperties: false
+  required: [id, displayName]
+  properties:
+    id: *uuid
+    displayName: { type: string }
+SalespersonList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/Salesperson' } }
 SalesInvoiceSummary:
   type: object
   additionalProperties: false
-  required: [id, documentNumber, channel, customerId, customerName, businessDate, grossTotal, paidTotal, creditAmount, shiftId]
+  required:
+    [
+      id,
+      documentNumber,
+      channel,
+      customerId,
+      customerName,
+      businessDate,
+      grossTotal,
+      paidTotal,
+      creditAmount,
+      shiftId,
+      salespersonName,
+      returnStatus,
+    ]
   properties:
     id: *uuid
     documentNumber: { type: string }
@@ -134,6 +261,8 @@ SalesInvoiceSummary:
     paidTotal: *money
     creditAmount: *money
     shiftId: *nullableUuid
+    salespersonName: *text
+    returnStatus: { type: string, enum: [NONE, PARTIAL, FULL] }
 SalesInvoiceList:
   type: object
   additionalProperties: false
@@ -146,15 +275,23 @@ SalesInvoiceList:
 CreateSalesInvoiceRequest:
   type: object
   additionalProperties: false
-  required: [warehouseId, businessDate, lines]
+  required: [warehouseId, businessDate, lines, clientCommandId]
   description: Back-office sale posted immediately. Cash tenders belong to POS shifts and are rejected here.
   properties:
     warehouseId: *uuid
+    clientCommandId: { type: string, format: uuid, description: 'Must equal Idempotency-Key.' }
     businessDate: *date
     customerId: *nullableUuid
     salespersonUserId: *nullableUuid
+    exchangeReturnId:
+      {
+        type: [string, 'null'],
+        format: uuid,
+        description: 'Link this sale as the replacement side of an exchange (same customer and branch).',
+      }
     orderDiscount: *posQty
     notes: { type: [string, 'null'], maxLength: 500 }
+    overrideReason: { type: [string, 'null'], minLength: 3, maxLength: 300 }
     lines: { type: array, minItems: 1, maxItems: 300, items: { $ref: '#/SaleLineInput' } }
     tenders: { type: array, maxItems: 10, items: { $ref: '#/TenderInput' } }
 
@@ -162,7 +299,21 @@ CreateSalesInvoiceRequest:
 SalesReturnLine:
   type: object
   additionalProperties: false
-  required: [id, lineNo, invoiceLineId, variantId, sku, description, quantity, restock, net, tax, gross, cogs]
+  required:
+    [
+      id,
+      lineNo,
+      invoiceLineId,
+      variantId,
+      sku,
+      description,
+      quantity,
+      restock,
+      net,
+      tax,
+      gross,
+      cogs,
+    ]
   properties:
     id: *uuid
     lineNo: { type: integer, minimum: 1 }
@@ -179,7 +330,29 @@ SalesReturnLine:
 SalesReturn:
   type: object
   additionalProperties: false
-  required: [id, documentNumber, invoiceId, invoiceNumber, customerId, customerName, shiftId, businessDate, reason, lines, totals, arReduction, refundTotal, customerCredit, refunds, journalEntryId, createdAt]
+  required:
+    [
+      id,
+      documentNumber,
+      invoiceId,
+      invoiceNumber,
+      customerId,
+      customerName,
+      shiftId,
+      kind,
+      exchangeInvoiceId,
+      exchangeInvoiceNumber,
+      businessDate,
+      reason,
+      lines,
+      totals,
+      arReduction,
+      refundTotal,
+      customerCredit,
+      refunds,
+      journalEntryId,
+      createdAt,
+    ]
   properties:
     id: *uuid
     documentNumber: { type: string }
@@ -188,10 +361,19 @@ SalesReturn:
     customerId: *uuid
     customerName: { type: string }
     shiftId: *nullableUuid
+    kind: { type: string, enum: [RETURN, VOID] }
+    exchangeInvoiceId: *nullableUuid
+    exchangeInvoiceNumber: *text
     businessDate: *date
     reason: { type: string }
     lines: { type: array, items: { $ref: '#/SalesReturnLine' } }
-    totals: { type: object, additionalProperties: false, required: [net, tax, gross], properties: { net: *money, tax: *money, gross: *money } }
+    totals:
+      {
+        type: object,
+        additionalProperties: false,
+        required: [net, tax, gross],
+        properties: { net: *money, tax: *money, gross: *money },
+      }
     arReduction: *money
     refundTotal: *money
     customerCredit: *money
@@ -201,7 +383,18 @@ SalesReturn:
 SalesReturnSummary:
   type: object
   additionalProperties: false
-  required: [id, documentNumber, invoiceId, invoiceNumber, customerName, businessDate, grossTotal, refundTotal]
+  required:
+    [
+      id,
+      documentNumber,
+      invoiceId,
+      invoiceNumber,
+      customerName,
+      businessDate,
+      grossTotal,
+      refundTotal,
+      kind,
+    ]
   properties:
     id: *uuid
     documentNumber: { type: string }
@@ -211,6 +404,7 @@ SalesReturnSummary:
     businessDate: *date
     grossTotal: *money
     refundTotal: *money
+    kind: { type: string, enum: [RETURN, VOID] }
 SalesReturnList:
   type: object
   additionalProperties: false
@@ -223,13 +417,14 @@ SalesReturnList:
 CreateSalesReturnRequest:
   type: object
   additionalProperties: false
-  required: [invoiceId, reason, lines]
+  required: [invoiceId, reason, lines, clientCommandId]
   description: |
     Credit first reduces the invoice's open receivable; the rest is refunded with `refunds` or kept
     as customer credit (walk-in customers must be refunded in full). Cash refunds need the caller's
     open shift (`shiftId`); without a shift the business date defaults to today.
   properties:
     invoiceId: *uuid
+    clientCommandId: { type: string, format: uuid, description: 'Must equal Idempotency-Key.' }
     shiftId: *nullableUuid
     businessDate: { type: [string, 'null'], format: date }
     reason: { type: string, minLength: 1, maxLength: 300 }
@@ -244,5 +439,23 @@ CreateSalesReturnRequest:
         properties:
           invoiceLineId: *uuid
           quantity: *posQty
-          restock: { type: boolean, description: 'Resaleable: back into stock at the original cost. Otherwise written off.' }
+          restock:
+            {
+              type: boolean,
+              description: 'Resaleable: back into stock at the original cost. Otherwise written off.',
+            }
+    refunds: { type: array, maxItems: 10, items: { $ref: '#/TenderInput' } }
+VoidSalesInvoiceRequest:
+  type: object
+  additionalProperties: false
+  required: [reason, clientCommandId]
+  description: |
+    Full reversal of every line not yet returned. Cash refunds need the caller's open shift; card,
+    bank and wallet refunds need a reference. Unrefunded credit stays as customer credit (walk-in
+    sales must be refunded in full).
+  properties:
+    clientCommandId: { type: string, format: uuid, description: 'Must equal Idempotency-Key.' }
+    shiftId: *nullableUuid
+    businessDate: { type: [string, 'null'], format: date }
+    reason: { type: string, minLength: 3, maxLength: 300 }
     refunds: { type: array, maxItems: 10, items: { $ref: '#/TenderInput' } }

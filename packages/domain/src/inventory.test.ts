@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ExactDecimal } from './decimal.ts';
-import { allocateFefo, applyReceipt, InventoryError, issueCost, proportionalRelief, splitValue } from './inventory.ts';
+import {
+  allocateFefo,
+  applyReceipt,
+  InventoryError,
+  issueCost,
+  proportionalRelief,
+  splitValue,
+} from './inventory.ts';
 
 const d = (v: string | number) => new ExactDecimal(v);
 
@@ -35,7 +42,9 @@ describe('FEFO allocation', () => {
     { lotId: 'x', quantity: d(5), expiryDate: '2026-01-01', receivedDate: '2025-01-01' },
   ];
   it('picks the earliest expiry first and skips expired stock when selling', () => {
-    expect(allocateFefo(lots, d(7), '2026-06-01').map((a) => [a.lotId, a.quantity.toFixed()])).toEqual([
+    expect(
+      allocateFefo(lots, d(7), '2026-06-01').map((a) => [a.lotId, a.quantity.toFixed()]),
+    ).toEqual([
       ['a', '5'],
       ['b', '2'],
     ]);
@@ -47,7 +56,11 @@ describe('FEFO allocation', () => {
 
 describe('value splitting', () => {
   it('keeps exact totals', () => {
-    expect(splitValue(d(10), [d(1), d(1), d(1)], 2).map((v) => v.toFixed(2))).toEqual(['3.33', '3.33', '3.34']);
+    expect(splitValue(d(10), [d(1), d(1), d(1)], 2).map((v) => v.toFixed(2))).toEqual([
+      '3.33',
+      '3.33',
+      '3.34',
+    ]);
   });
   it('relieves the remainder on the final match', () => {
     const first = proportionalRelief(d(10), d(3), d(0), d(0), d(1), 2);

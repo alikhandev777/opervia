@@ -10,7 +10,22 @@ import {
   type Database,
   type TransactionContext,
 } from '@erp/db';
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, max, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lte,
+  max,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { likePattern, offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
 type Db = Database | TransactionContext;
@@ -19,7 +34,10 @@ type Db = Database | TransactionContext;
 @Injectable()
 export class InventoryRepository {
   async warehouse(db: Db, orgId: string, id: string) {
-    const [row] = await db.select().from(warehouses).where(and(eq(warehouses.orgId, orgId), eq(warehouses.id, id)));
+    const [row] = await db
+      .select()
+      .from(warehouses)
+      .where(and(eq(warehouses.orgId, orgId), eq(warehouses.id, id)));
     return row ?? null;
   }
 
@@ -37,19 +55,37 @@ export class InventoryRepository {
   async ensureLot(
     tx: TransactionContext,
     orgId: string,
-    values: { variantId: string; lotNumber: string; expiryDate: string | null; manufactureDate: string | null; receivedDate: string },
+    values: {
+      variantId: string;
+      lotNumber: string;
+      expiryDate: string | null;
+      manufactureDate: string | null;
+      receivedDate: string;
+    },
   ) {
-    await tx.insert(inventoryLots).values({ orgId, ...values }).onConflictDoNothing();
+    await tx
+      .insert(inventoryLots)
+      .values({ orgId, ...values })
+      .onConflictDoNothing();
     const [row] = await tx
       .select()
       .from(inventoryLots)
-      .where(and(eq(inventoryLots.orgId, orgId), eq(inventoryLots.variantId, values.variantId), eq(inventoryLots.lotNumber, values.lotNumber)));
+      .where(
+        and(
+          eq(inventoryLots.orgId, orgId),
+          eq(inventoryLots.variantId, values.variantId),
+          eq(inventoryLots.lotNumber, values.lotNumber),
+        ),
+      );
     return row!;
   }
 
   async lotsByIds(db: Db, orgId: string, ids: string[]) {
     if (!ids.length) return new Map<string, typeof inventoryLots.$inferSelect>();
-    const rows = await db.select().from(inventoryLots).where(and(eq(inventoryLots.orgId, orgId), inArray(inventoryLots.id, ids)));
+    const rows = await db
+      .select()
+      .from(inventoryLots)
+      .where(and(eq(inventoryLots.orgId, orgId), inArray(inventoryLots.id, ids)));
     return new Map(rows.map((r) => [r.id, r]));
   }
 
@@ -57,24 +93,53 @@ export class InventoryRepository {
     const [row] = await db
       .select()
       .from(inventoryLots)
-      .where(and(eq(inventoryLots.orgId, orgId), eq(inventoryLots.variantId, variantId), eq(inventoryLots.lotNumber, lotNumber)));
+      .where(
+        and(
+          eq(inventoryLots.orgId, orgId),
+          eq(inventoryLots.variantId, variantId),
+          eq(inventoryLots.lotNumber, lotNumber),
+        ),
+      );
     return row ?? null;
   }
 
   // --- Balances (locked) --------------------------------------------------------------------------
   /** Creates the valuation row if missing, then locks it (spec §7: upsert before lock). */
-  async lockValuation(tx: TransactionContext, orgId: string, warehouseId: string, variantId: string) {
-    await tx.insert(valuationBalances).values({ orgId, warehouseId, variantId }).onConflictDoNothing();
+  async lockValuation(
+    tx: TransactionContext,
+    orgId: string,
+    warehouseId: string,
+    variantId: string,
+  ) {
+    await tx
+      .insert(valuationBalances)
+      .values({ orgId, warehouseId, variantId })
+      .onConflictDoNothing();
     const [row] = await tx
       .select()
       .from(valuationBalances)
-      .where(and(eq(valuationBalances.orgId, orgId), eq(valuationBalances.warehouseId, warehouseId), eq(valuationBalances.variantId, variantId)))
+      .where(
+        and(
+          eq(valuationBalances.orgId, orgId),
+          eq(valuationBalances.warehouseId, warehouseId),
+          eq(valuationBalances.variantId, variantId),
+        ),
+      )
       .for('update');
     return row!;
   }
 
-  async lockStock(tx: TransactionContext, orgId: string, warehouseId: string, variantId: string, lotId: string | null) {
-    await tx.insert(stockBalances).values({ orgId, warehouseId, variantId, lotId }).onConflictDoNothing();
+  async lockStock(
+    tx: TransactionContext,
+    orgId: string,
+    warehouseId: string,
+    variantId: string,
+    lotId: string | null,
+  ) {
+    await tx
+      .insert(stockBalances)
+      .values({ orgId, warehouseId, variantId, lotId })
+      .onConflictDoNothing();
     const [row] = await tx
       .select()
       .from(stockBalances)
@@ -91,7 +156,12 @@ export class InventoryRepository {
   }
 
   /** All positive stock rows of a warehouse/variant with lot facts, locked in lot-id order. */
-  async lockAllStock(tx: TransactionContext, orgId: string, warehouseId: string, variantId: string) {
+  async lockAllStock(
+    tx: TransactionContext,
+    orgId: string,
+    warehouseId: string,
+    variantId: string,
+  ) {
     return tx
       .select({
         id: stockBalances.id,
@@ -102,7 +172,13 @@ export class InventoryRepository {
         lotStatus: inventoryLots.status,
       })
       .from(stockBalances)
-      .leftJoin(inventoryLots, and(eq(inventoryLots.orgId, stockBalances.orgId), eq(inventoryLots.id, stockBalances.lotId)))
+      .leftJoin(
+        inventoryLots,
+        and(
+          eq(inventoryLots.orgId, stockBalances.orgId),
+          eq(inventoryLots.id, stockBalances.lotId),
+        ),
+      )
       .where(
         and(
           eq(stockBalances.orgId, orgId),
@@ -116,18 +192,35 @@ export class InventoryRepository {
   }
 
   async setValuation(tx: TransactionContext, id: string, quantity: string, value: string) {
-    await tx.update(valuationBalances).set({ quantity, value, updatedAt: new Date() }).where(eq(valuationBalances.id, id));
+    await tx
+      .update(valuationBalances)
+      .set({ quantity, value, updatedAt: new Date() })
+      .where(eq(valuationBalances.id, id));
   }
 
   async setStock(tx: TransactionContext, id: string, quantity: string) {
-    await tx.update(stockBalances).set({ quantity, updatedAt: new Date() }).where(eq(stockBalances.id, id));
+    await tx
+      .update(stockBalances)
+      .set({ quantity, updatedAt: new Date() })
+      .where(eq(stockBalances.id, id));
   }
 
-  async latestMovementDate(tx: TransactionContext, orgId: string, warehouseId: string, variantId: string): Promise<string | null> {
+  async latestMovementDate(
+    tx: TransactionContext,
+    orgId: string,
+    warehouseId: string,
+    variantId: string,
+  ): Promise<string | null> {
     const [row] = await tx
       .select({ d: max(stockMovements.businessDate) })
       .from(stockMovements)
-      .where(and(eq(stockMovements.orgId, orgId), eq(stockMovements.warehouseId, warehouseId), eq(stockMovements.variantId, variantId)));
+      .where(
+        and(
+          eq(stockMovements.orgId, orgId),
+          eq(stockMovements.warehouseId, warehouseId),
+          eq(stockMovements.variantId, variantId),
+        ),
+      );
     return row?.d ?? null;
   }
 
@@ -137,7 +230,13 @@ export class InventoryRepository {
   }
 
   /** Latest movement per warehouse/variant pair since a timestamp (count staleness check). */
-  async movedSince(tx: TransactionContext, orgId: string, warehouseId: string, variantIds: string[], since: Date) {
+  async movedSince(
+    tx: TransactionContext,
+    orgId: string,
+    warehouseId: string,
+    variantIds: string[],
+    since: Date,
+  ) {
     if (!variantIds.length) return [];
     return tx
       .selectDistinct({ variantId: stockMovements.variantId })
@@ -155,25 +254,39 @@ export class InventoryRepository {
   /** Current per-lot stock of a warehouse (count snapshot). */
   stockInWarehouse(db: Db, orgId: string, warehouseId: string, variantIds?: string[]) {
     return db
-      .select({ variantId: stockBalances.variantId, lotId: stockBalances.lotId, quantity: stockBalances.quantity })
+      .select({
+        variantId: stockBalances.variantId,
+        lotId: stockBalances.lotId,
+        quantity: stockBalances.quantity,
+      })
       .from(stockBalances)
       .where(
         and(
           eq(stockBalances.orgId, orgId),
           eq(stockBalances.warehouseId, warehouseId),
-          variantIds?.length ? inArray(stockBalances.variantId, variantIds) : gt(stockBalances.quantity, '0'),
+          variantIds?.length
+            ? inArray(stockBalances.variantId, variantIds)
+            : gt(stockBalances.quantity, '0'),
         ),
       );
   }
 
   // --- Queries --------------------------------------------------------------------------------------
-  async listItems(db: Db, orgId: string, filters: { warehouseId?: string; q?: string; branchId?: string | null }, page: PageRequest) {
+  async listItems(
+    db: Db,
+    orgId: string,
+    filters: { warehouseId?: string; q?: string; branchId?: string | null },
+    page: PageRequest,
+  ) {
     const where = and(
       eq(valuationBalances.orgId, orgId),
       filters.warehouseId ? eq(valuationBalances.warehouseId, filters.warehouseId) : undefined,
       filters.branchId ? eq(warehouses.branchId, filters.branchId) : undefined,
       filters.q
-        ? or(ilike(products.name, likePattern(filters.q, 'contains')), ilike(productVariants.sku, likePattern(filters.q.toUpperCase(), 'prefix')))
+        ? or(
+            ilike(products.name, likePattern(filters.q, 'contains')),
+            ilike(productVariants.sku, likePattern(filters.q.toUpperCase(), 'prefix')),
+          )
         : undefined,
     );
     const base = db
@@ -190,9 +303,24 @@ export class InventoryRepository {
         value: valuationBalances.value,
       })
       .from(valuationBalances)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, valuationBalances.orgId), eq(warehouses.id, valuationBalances.warehouseId)))
-      .innerJoin(productVariants, and(eq(productVariants.orgId, valuationBalances.orgId), eq(productVariants.id, valuationBalances.variantId)))
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)));
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, valuationBalances.orgId),
+          eq(warehouses.id, valuationBalances.warehouseId),
+        ),
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(productVariants.orgId, valuationBalances.orgId),
+          eq(productVariants.id, valuationBalances.variantId),
+        ),
+      )
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      );
     const rows = await base
       .where(where)
       .orderBy(asc(products.name), asc(productVariants.sku), asc(warehouses.code))
@@ -201,9 +329,24 @@ export class InventoryRepository {
     const [total] = await db
       .select({ n: count() })
       .from(valuationBalances)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, valuationBalances.orgId), eq(warehouses.id, valuationBalances.warehouseId)))
-      .innerJoin(productVariants, and(eq(productVariants.orgId, valuationBalances.orgId), eq(productVariants.id, valuationBalances.variantId)))
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)))
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, valuationBalances.orgId),
+          eq(warehouses.id, valuationBalances.warehouseId),
+        ),
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(productVariants.orgId, valuationBalances.orgId),
+          eq(productVariants.id, valuationBalances.variantId),
+        ),
+      )
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
       .where(where);
     return { rows, total: Number(total?.n ?? 0) };
   }
@@ -221,15 +364,41 @@ export class InventoryRepository {
         quantity: stockBalances.quantity,
       })
       .from(stockBalances)
-      .innerJoin(inventoryLots, and(eq(inventoryLots.orgId, stockBalances.orgId), eq(inventoryLots.id, stockBalances.lotId)))
-      .where(and(eq(stockBalances.orgId, orgId), or(...pairs.map((p) => and(eq(stockBalances.warehouseId, p.warehouseId), eq(stockBalances.variantId, p.variantId)))), gt(stockBalances.quantity, '0')))
+      .innerJoin(
+        inventoryLots,
+        and(
+          eq(inventoryLots.orgId, stockBalances.orgId),
+          eq(inventoryLots.id, stockBalances.lotId),
+        ),
+      )
+      .where(
+        and(
+          eq(stockBalances.orgId, orgId),
+          or(
+            ...pairs.map((p) =>
+              and(
+                eq(stockBalances.warehouseId, p.warehouseId),
+                eq(stockBalances.variantId, p.variantId),
+              ),
+            ),
+          ),
+          gt(stockBalances.quantity, '0'),
+        ),
+      )
       .orderBy(sql`${inventoryLots.expiryDate} asc nulls last`, asc(inventoryLots.receivedDate));
   }
 
   async listMovements(
     db: Db,
     orgId: string,
-    f: { warehouseId?: string; variantId?: string; movementType?: string; fromDate?: string; toDate?: string; branchId?: string | null },
+    f: {
+      warehouseId?: string;
+      variantId?: string;
+      movementType?: string;
+      fromDate?: string;
+      toDate?: string;
+      branchId?: string | null;
+    },
     page: PageRequest,
   ) {
     const where = and(
@@ -250,10 +419,31 @@ export class InventoryRepository {
         lotNumber: inventoryLots.lotNumber,
       })
       .from(stockMovements)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, stockMovements.orgId), eq(warehouses.id, stockMovements.warehouseId)))
-      .innerJoin(productVariants, and(eq(productVariants.orgId, stockMovements.orgId), eq(productVariants.id, stockMovements.variantId)))
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)))
-      .leftJoin(inventoryLots, and(eq(inventoryLots.orgId, stockMovements.orgId), eq(inventoryLots.id, stockMovements.lotId)))
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, stockMovements.orgId),
+          eq(warehouses.id, stockMovements.warehouseId),
+        ),
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(productVariants.orgId, stockMovements.orgId),
+          eq(productVariants.id, stockMovements.variantId),
+        ),
+      )
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
+      .leftJoin(
+        inventoryLots,
+        and(
+          eq(inventoryLots.orgId, stockMovements.orgId),
+          eq(inventoryLots.id, stockMovements.lotId),
+        ),
+      )
       .where(where)
       .orderBy(desc(stockMovements.createdAt), desc(stockMovements.id))
       .limit(page.pageSize)
@@ -261,12 +451,24 @@ export class InventoryRepository {
     const [total] = await db
       .select({ n: count() })
       .from(stockMovements)
-      .innerJoin(warehouses, and(eq(warehouses.orgId, stockMovements.orgId), eq(warehouses.id, stockMovements.warehouseId)))
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, stockMovements.orgId),
+          eq(warehouses.id, stockMovements.warehouseId),
+        ),
+      )
       .where(where);
     return { rows, total: Number(total?.n ?? 0) };
   }
 
-  expiringLots(db: Db, orgId: string, before: string, warehouseId?: string, branchId?: string | null) {
+  expiringLots(
+    db: Db,
+    orgId: string,
+    before: string,
+    warehouseId?: string,
+    branchId?: string | null,
+  ) {
     return db
       .select({
         lotId: inventoryLots.id,
@@ -281,10 +483,31 @@ export class InventoryRepository {
         quantity: stockBalances.quantity,
       })
       .from(stockBalances)
-      .innerJoin(inventoryLots, and(eq(inventoryLots.orgId, stockBalances.orgId), eq(inventoryLots.id, stockBalances.lotId)))
-      .innerJoin(warehouses, and(eq(warehouses.orgId, stockBalances.orgId), eq(warehouses.id, stockBalances.warehouseId)))
-      .innerJoin(productVariants, and(eq(productVariants.orgId, stockBalances.orgId), eq(productVariants.id, stockBalances.variantId)))
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)))
+      .innerJoin(
+        inventoryLots,
+        and(
+          eq(inventoryLots.orgId, stockBalances.orgId),
+          eq(inventoryLots.id, stockBalances.lotId),
+        ),
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, stockBalances.orgId),
+          eq(warehouses.id, stockBalances.warehouseId),
+        ),
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(productVariants.orgId, stockBalances.orgId),
+          eq(productVariants.id, stockBalances.variantId),
+        ),
+      )
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
       .where(
         and(
           eq(stockBalances.orgId, orgId),
@@ -302,18 +525,41 @@ export class InventoryRepository {
   async sellable(db: Db, orgId: string, warehouseId: string, variantIds: string[], date: string) {
     if (!variantIds.length) return new Map<string, string>();
     const rows = await db
-      .select({ variantId: stockBalances.variantId, quantity: sql<string>`coalesce(sum(${stockBalances.quantity}), 0)` })
+      .select({
+        variantId: stockBalances.variantId,
+        quantity: sql<string>`coalesce(sum(${stockBalances.quantity}), 0)`,
+      })
       .from(stockBalances)
-      .leftJoin(inventoryLots, and(eq(inventoryLots.orgId, stockBalances.orgId), eq(inventoryLots.id, stockBalances.lotId)))
+      .leftJoin(
+        inventoryLots,
+        and(
+          eq(inventoryLots.orgId, stockBalances.orgId),
+          eq(inventoryLots.id, stockBalances.lotId),
+        ),
+      )
       .where(
         and(
           eq(stockBalances.orgId, orgId),
           eq(stockBalances.warehouseId, warehouseId),
           inArray(stockBalances.variantId, variantIds),
-          or(isNull(stockBalances.lotId), and(eq(inventoryLots.status, 'ACTIVE'), or(isNull(inventoryLots.expiryDate), gte(inventoryLots.expiryDate, date)))),
+          or(
+            isNull(stockBalances.lotId),
+            and(
+              eq(inventoryLots.status, 'ACTIVE'),
+              or(isNull(inventoryLots.expiryDate), gte(inventoryLots.expiryDate, date)),
+            ),
+          ),
         ),
       )
       .groupBy(stockBalances.variantId);
     return new Map(rows.map((r) => [r.variantId, r.quantity]));
+  }
+
+  async totalValue(db: Database | TransactionContext, orgId: string): Promise<string> {
+    const [row] = await db
+      .select({ value: sql<string>`coalesce(sum(${valuationBalances.value}), 0)::text` })
+      .from(valuationBalances)
+      .where(eq(valuationBalances.orgId, orgId));
+    return row?.value ?? '0';
   }
 }

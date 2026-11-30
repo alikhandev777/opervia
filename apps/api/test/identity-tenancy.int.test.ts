@@ -380,14 +380,14 @@ describe('role-based access control', () => {
     expect(bad.status).toBe(422);
     expect(bad.body.code).toBe('UNKNOWN_PERMISSION');
     const created = await ownerA.post<Json>('/roles', {
-      code: 'cashier',
-      name: 'Cashier',
+      code: 'floor_staff',
+      name: 'Floor staff',
       permissions: ['organization.read'],
     });
     expect(created.status).toBe(201);
     const dup = await ownerA.post<Json>('/roles', {
-      code: 'cashier',
-      name: 'Cashier 2',
+      code: 'floor_staff',
+      name: 'Floor staff 2',
       permissions: [],
     });
     expect(dup.status).toBe(409);

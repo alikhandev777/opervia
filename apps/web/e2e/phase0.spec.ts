@@ -1,5 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { signIn } from './sign-in.ts';
+
+/** The E2E database is reset with every committed migration, so the journal is the expected count. */
+const MIGRATION_COUNT = (
+  JSON.parse(
+    readFileSync(
+      new URL('../../../packages/db/migrations/meta/_journal.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { entries: unknown[] }
+).entries.length;
 
 test.describe('Phase 0 vertical slice (real API + PostgreSQL)', () => {
   test.beforeEach(async ({ page }) => {
@@ -9,11 +20,11 @@ test.describe('Phase 0 vertical slice (real API + PostgreSQL)', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'System status' })).toBeVisible();
     await expect(page.getByText('Database up')).toBeVisible();
-    await expect(page.getByText('Operational')).toBeVisible();
+    await expect(page.getByText('Operational', { exact: true })).toBeVisible();
     const migrations = page
       .locator('dt', { hasText: 'Applied migrations' })
       .locator('xpath=following-sibling::dd[1]');
-    await expect(migrations).toHaveText('8');
+    await expect(migrations).toHaveText(String(MIGRATION_COUNT));
   });
 
   test('contract probe: CSRF cookie flow and exact server-side decimals', async ({

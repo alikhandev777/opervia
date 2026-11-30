@@ -1,4 +1,10 @@
-import { lookupBarcode, useCreatePriceList, useListPriceListItems, useListPriceLists, useSetPriceListItem } from '@erp/api-client';
+import {
+  lookupBarcode,
+  useCreatePriceList,
+  useListPriceListItems,
+  useListPriceLists,
+  useSetPriceListItem,
+} from '@erp/api-client';
 import type { PriceList } from '@erp/contracts';
 import {
   Button,
@@ -45,7 +51,10 @@ export function PriceListsPage() {
       />
       <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
         {lists.isError ? (
-          <ErrorState title="Could not load price lists" description={problemMessage(lists.error)} />
+          <ErrorState
+            title="Could not load price lists"
+            description={problemMessage(lists.error)}
+          />
         ) : (
           <DataTable
             label="Price lists"
@@ -54,13 +63,25 @@ export function PriceListsPage() {
             loading={lists.isPending}
             onRowClick={setSelected}
             columns={[
-              { id: 'code', header: 'Code', cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
-              { id: 'name', header: 'Name', cell: (r) => <span className={r.id === selected?.id ? 'font-semibold' : ''}>{r.name}</span> },
+              {
+                id: 'code',
+                header: 'Code',
+                cell: (r) => <span className="font-mono text-xs">{r.code}</span>,
+              },
+              {
+                id: 'name',
+                header: 'Name',
+                cell: (r) => (
+                  <span className={r.id === selected?.id ? 'font-semibold' : ''}>{r.name}</span>
+                ),
+              },
               { id: 'status', header: '', cell: (r) => <StatusPill status={r.status} /> },
             ]}
           />
         )}
-        {selected ? <PriceListItems key={selected.id} list={selected} canPrice={canPrice} /> : (
+        {selected ? (
+          <PriceListItems key={selected.id} list={selected} canPrice={canPrice} />
+        ) : (
           <p className="text-sm text-muted-foreground">Select a price list to see its prices.</p>
         )}
       </div>
@@ -68,10 +89,22 @@ export function PriceListsPage() {
         {draft ? (
           <div className="flex flex-col gap-3">
             <FormField label="Code">
-              {(c) => <Input {...c} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={draft.code}
+                  onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+                />
+              )}
             </FormField>
             <FormField label="Name">
-              {(c) => <Input {...c} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              )}
             </FormField>
             <div className="flex justify-end">
               <Button
@@ -114,7 +147,14 @@ function PriceListItems({ list, canPrice }: { list: PriceList; canPrice: boolean
     try {
       const match = await lookupBarcode({ code: form.code.trim() });
       setItem.mutate(
-        { id: list.id, data: { variantId: match.variantId, price: form.price, effectiveFrom: form.effectiveFrom } },
+        {
+          id: list.id,
+          data: {
+            variantId: match.variantId,
+            price: form.price,
+            effectiveFrom: form.effectiveFrom,
+          },
+        },
         {
           onSuccess: () => {
             toast.success(`Price set for ${match.sku}`);
@@ -140,15 +180,37 @@ function PriceListItems({ list, canPrice }: { list: PriceList; canPrice: boolean
         {canPrice ? (
           <div className="grid items-end gap-3 sm:grid-cols-[1fr_9rem_10rem_auto]">
             <FormField label="SKU or barcode">
-              {(c) => <Input {...c} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={form.code}
+                  onChange={(e) => setForm({ ...form, code: e.target.value })}
+                />
+              )}
             </FormField>
             <FormField label="Price">
-              {(c) => <MoneyInput {...c} value={form.price} onValueChange={(v) => setForm({ ...form, price: v })} />}
+              {(c) => (
+                <MoneyInput
+                  {...c}
+                  value={form.price}
+                  onValueChange={(v) => setForm({ ...form, price: v })}
+                />
+              )}
             </FormField>
             <FormField label="Effective from">
-              {(c) => <Input {...c} type="date" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  type="date"
+                  value={form.effectiveFrom}
+                  onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })}
+                />
+              )}
             </FormField>
-            <Button disabled={busy || setItem.isPending || !form.code.trim() || !form.price} onClick={() => void add()}>
+            <Button
+              disabled={busy || setItem.isPending || !form.code.trim() || !form.price}
+              onClick={() => void add()}
+            >
               Set price
             </Button>
           </div>
@@ -162,11 +224,29 @@ function PriceListItems({ list, canPrice }: { list: PriceList; canPrice: boolean
             getRowId={(r) => r.id}
             loading={items.isPending}
             emptyMessage="No prices in this list yet."
-            {...(items.data ? { pagination: { page, pageSize: 50, total: items.data.total, onPageChange: setPage } } : {})}
+            {...(items.data
+              ? {
+                  pagination: {
+                    page,
+                    pageSize: 50,
+                    total: items.data.total,
+                    onPageChange: setPage,
+                  },
+                }
+              : {})}
             columns={[
-              { id: 'sku', header: 'SKU', cell: (r) => <span className="font-mono text-xs">{r.sku}</span> },
+              {
+                id: 'sku',
+                header: 'SKU',
+                cell: (r) => <span className="font-mono text-xs">{r.sku}</span>,
+              },
               { id: 'name', header: 'Variant', cell: (r) => r.variantName },
-              { id: 'price', header: 'Price', align: 'right', cell: (r) => <span className="tabular-nums">{r.price}</span> },
+              {
+                id: 'price',
+                header: 'Price',
+                align: 'right',
+                cell: (r) => <span className="tabular-nums">{r.price}</span>,
+              },
               { id: 'from', header: 'From', cell: (r) => r.effectiveFrom },
               { id: 'to', header: 'To', cell: (r) => r.effectiveTo ?? 'open' },
             ]}

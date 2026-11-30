@@ -29,7 +29,9 @@ export const EMPTY_CONTACT: ContactDraft = {
 const nul = (v: string) => (v.trim() === '' ? null : v.trim());
 
 export const contactFrom = (p: Partial<Record<keyof ContactDraft, string | null>>): ContactDraft =>
-  Object.fromEntries(Object.keys(EMPTY_CONTACT).map((k) => [k, p[k as keyof ContactDraft] ?? ''])) as unknown as ContactDraft;
+  Object.fromEntries(
+    Object.keys(EMPTY_CONTACT).map((k) => [k, p[k as keyof ContactDraft] ?? '']),
+  ) as unknown as ContactDraft;
 
 export const contactPayload = (d: ContactDraft) => ({
   name: d.name.trim(),
@@ -44,10 +46,31 @@ export const contactPayload = (d: ContactDraft) => ({
   notes: nul(d.notes),
 });
 
-export function ContactFields({ value, onChange }: { value: ContactDraft; onChange: (v: ContactDraft) => void }) {
-  const field = (key: keyof ContactDraft, label: string, extra: { className?: string; hint?: string; type?: string } = {}) => (
-    <FormField label={label} {...(extra.className ? { className: extra.className } : {})} {...(extra.hint ? { hint: extra.hint } : {})}>
-      {(c) => <Input {...c} type={extra.type ?? 'text'} value={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />}
+export function ContactFields({
+  value,
+  onChange,
+}: {
+  value: ContactDraft;
+  onChange: (v: ContactDraft) => void;
+}) {
+  const field = (
+    key: keyof ContactDraft,
+    label: string,
+    extra: { className?: string; hint?: string; type?: string } = {},
+  ) => (
+    <FormField
+      label={label}
+      {...(extra.className ? { className: extra.className } : {})}
+      {...(extra.hint ? { hint: extra.hint } : {})}
+    >
+      {(c) => (
+        <Input
+          {...c}
+          type={extra.type ?? 'text'}
+          value={value[key]}
+          onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+        />
+      )}
     </FormField>
   );
   return (
@@ -62,7 +85,14 @@ export function ContactFields({ value, onChange }: { value: ContactDraft; onChan
       {field('city', 'City')}
       {field('country', 'Country', { hint: 'Two-letter code, e.g. PK' })}
       <FormField label="Notes" className="sm:col-span-2">
-        {(c) => <Textarea {...c} rows={2} value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />}
+        {(c) => (
+          <Textarea
+            {...c}
+            rows={2}
+            value={value.notes}
+            onChange={(e) => onChange({ ...value, notes: e.target.value })}
+          />
+        )}
       </FormField>
     </div>
   );

@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  PosQuote,
+  PosShift,
+  Product,
+  SalesInvoice,
+  StockAdjustment,
+  UnitList,
+} from '@erp/contracts';
+import { ExactDecimal } from '@erp/domain';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  idem,
+  ownerSession,
+  provisionTenant,
+  type ApiResponse,
+  type ApiSession,
+  type Tenant,
+} from './helpers/session.ts';
+import { startTestApp, type TestApp } from './helpers/test-app.ts';
+
+function ok<T>(res: ApiResponse<T>): T {
+  expect(res.status, JSON.stringify(res.body)).toBeGreaterThanOrEqual(200);
+  expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  return res.body;
+}
+
+describe('POS checkout on real PostgreSQL', () => {
+  let t: TestApp;
+  let owner: ApiSession;
+  let other: ApiSession;
+  let tenant: Tenant;
+  beforeAll(async () => {
+    t = await startTestApp();
+    tenant = await provisionTenant(t.app, 'CHECKOUT');
+    owner = await ownerSession(t.app, tenant);
+    other = await ownerSession(t.app, await provisionTenant(t.app, 'CHECKOTHER'));
+  });
+  afterAll(async () => {
+    await t?.close();
+  });
+  it('rejects stale quotes and walk-in credit, posts a split sale once, and serializes overselling', async () => {
+    const shift = ok(
+      await owner.post<PosShift>('/pos/shifts', {
+        registerId: tenant.registerId,
+        openingFloat: '0',
+      }),
+    );
+    const unit = ok(await owner.get<UnitList>('/units')).items.find((u) => u.decimals === 0)!;
+    const day = new Date(`${shift.businessDate}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - 1);
+    const variantId = ok(
+      await owner.post<Product>('/products', {
+        name: 'Checkout stock',
+        productType: 'STOCK',
+        baseUnitId: unit.id,
+        defaultVariant: { retailPrice: '100', priceEffectiveFrom: day.toISOString().slice(0, 10) },
+      }),
+    ).variants[0]!.id;
+    const opening = ok(
+      await owner.post<StockAdjustment>('/stock-adjustments', {
+        kind: 'OPENING',
+        warehouseId: tenant.warehouseId,
+        businessDate: shift.businessDate,
+        reason: 'Checkout test',
+        lines: [{ variantId, quantity: '3', unitCost: '40' }],
+      }),
+    );
+    ok(
+      await owner.post(
+        `/stock-adjustments/${opening.id}/post`,
+        { version: opening.version },
+        idem(),
+      ),
+    );
+    const input = { shiftId: shift.id, lines: [{ variantId, quantity: '1' }] };
+    const quote = ok(await owner.post<PosQuote>('/pos/quotes', input));
+    const command = (
+      quoteVersion: string,
+      tenders: { method: string; amount: string; tendered?: string; reference?: string }[],
+    ) => ({ ...input, quoteVersion, clientCommandId: randomUUID(), tenders });
+    const submit = (data: ReturnType<typeof command>, session = owner) =>
+      session.post<SalesInvoice>('/pos/checkouts', data, {
+        'Idempotency-Key': data.clientCommandId,
+      });
+    expect(
+      (await submit(command('0'.repeat(64), [{ method: 'CASH', amount: '100' }]))).status,
+    ).toBe(409);
+    expect((await submit(command(quote.quoteVersion, []))).status).toBe(422);
+    const sale = command(quote.quoteVersion, [
+      { method: 'CASH', amount: '40', tendered: '50' },
+      { method: 'CARD', amount: '60', reference: 'CHECKOUT-REF-1' },
+    ]);
+    expect((await submit(sale, other)).status).toBe(404);
+    const results = await Promise.all([submit(sale), submit(sale)]);
+    const invoice = ok(results[0]!);
+    expect(ok(results[1]!).id).toBe(invoice.id);
+    expect(new ExactDecimal(invoice.changeGiven).eq('10')).toBe(true);
+    expect(new ExactDecimal(invoice.cogsTotal ?? '0').eq('40')).toBe(true);
+    expect((await submit({ ...sale, tenders: [{ method: 'CASH', amount: '100' }] })).status).toBe(
+      409,
+    );
+    const cart2 = { ...input, lines: [{ variantId, quantity: '2' }] };
+    const quote2 = ok(await owner.post<PosQuote>('/pos/quotes', cart2));
+    const next = () => ({
+      ...command(quote2.quoteVersion, [{ method: 'CASH', amount: '200' }]),
+      ...cart2,
+    });
+    const race = await Promise.all([submit(next()), submit(next())]);
+    expect(race.map((r) => r.status).sort()).toEqual([201, 422]);
+    const counts = await t.database!.pool.query(
+      'select count(*)::int as n from sales_invoices where org_id=$1',
+      [tenant.orgId],
+    );
+    expect(counts.rows[0].n).toBe(2);
+    const balance = await t.database!.pool.query(
+      'select quantity, value from valuation_balances where org_id=$1 and variant_id=$2',
+      [tenant.orgId, variantId],
+    );
+    expect(new ExactDecimal(balance.rows[0].quantity).isZero()).toBe(true);
+    expect(new ExactDecimal(balance.rows[0].value).isZero()).toBe(true);
+    const updated = ok(await owner.get<PosShift>(`/pos/shifts/${shift.id}`));
+    expect(new ExactDecimal(updated.expectedCash).eq('240')).toBe(true);
+    ok(
+      await owner.post(
+        `/pos/shifts/${shift.id}/close`,
+        { version: updated.version, countedCash: '240' },
+        idem(),
+      ),
+    );
+    expect(ok(await submit(sale)).id).toBe(invoice.id);
+  });
+});

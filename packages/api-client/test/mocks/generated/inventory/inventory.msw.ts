@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import {
   AdjustmentKind,
@@ -24,6 +24,8 @@ import {
 import type {
   CreateStockCountRequest,
   ExpiringLotList,
+  ImportOpeningStockRequest,
+  ImportResult,
   InventoryItemList,
   ReceiveStockTransferRequest,
   RecordStockCountRequest,
@@ -101,6 +103,8 @@ export const getSubmitStockCountResponseMock = (overrideResponse: Partial<Extrac
 export const getPostStockCountResponseMock = (overrideResponse: Partial<Extract<StockCount, object>> = {}): StockCount => ({id: faker.string.uuid(), documentNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), warehouseId: faker.string.uuid(), businessDate: faker.date.past().toISOString().slice(0, 10), status: faker.helpers.arrayElement(Object.values(CountStatus)), snapshotAt: faker.date.past().toISOString().slice(0, 19) + 'Z', notes: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), variantId: faker.string.uuid(), sku: faker.string.alpha({length: {min: 10, max: 20}}), productName: faker.string.alpha({length: {min: 10, max: 20}}), lotId: faker.helpers.arrayElement([faker.string.uuid(), null]), lotNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), expectedQuantity: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), countedQuantity: faker.helpers.arrayElement([faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), null])})), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', version: faker.number.int({min: 1}), ...overrideResponse})
 
 export const getCancelStockCountResponseMock = (overrideResponse: Partial<Extract<StockCount, object>> = {}): StockCount => ({id: faker.string.uuid(), documentNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), warehouseId: faker.string.uuid(), businessDate: faker.date.past().toISOString().slice(0, 10), status: faker.helpers.arrayElement(Object.values(CountStatus)), snapshotAt: faker.date.past().toISOString().slice(0, 19) + 'Z', notes: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), variantId: faker.string.uuid(), sku: faker.string.alpha({length: {min: 10, max: 20}}), productName: faker.string.alpha({length: {min: 10, max: 20}}), lotId: faker.helpers.arrayElement([faker.string.uuid(), null]), lotNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), expectedQuantity: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), countedQuantity: faker.helpers.arrayElement([faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), null])})), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', version: faker.number.int({min: 1}), ...overrideResponse})
+
+export const getImportOpeningStockResponseMock = (overrideResponse: Partial<Extract<ImportResult, object>> = {}): ImportResult => ({dryRun: faker.datatype.boolean(), created: faker.number.int({min: 0}), skipped: faker.number.int({min: 0}), failed: faker.number.int({min: 0}), documentId: faker.helpers.arrayElement([faker.string.uuid(), null]), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({row: faker.number.int({min: 1}), status: faker.helpers.arrayElement(['VALID','CREATED','EXISTS','INVALID'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.helpers.arrayElement([faker.string.uuid(), null])})), ...overrideResponse})
 
 
 export const getListInventoryItemsMockHandler = (overrideResponse?: InventoryItemList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<InventoryItemList> | InventoryItemList), options?: RequestHandlerOptions) => {
@@ -390,6 +394,18 @@ export const getCancelStockCountMockHandler = (overrideResponse?: StockCount | (
       })
   }, options)
 }
+
+export const getImportOpeningStockMockHandler = (overrideResponse?: ImportResult | ((info: Parameters<HttpResponseResolver<PathParams, ImportOpeningStockRequest>>[0]) => Promise<ImportResult> | ImportResult), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ImportOpeningStockRequest>('/api/v1/imports/opening-stock', async (info: Parameters<HttpResponseResolver<PathParams, ImportOpeningStockRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportOpeningStockResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getInventoryMock = () => [
   getListInventoryItemsMockHandler(),
   getListStockMovementsMockHandler(),
@@ -414,5 +430,6 @@ export const getInventoryMock = () => [
   getRefreshStockCountMockHandler(),
   getSubmitStockCountMockHandler(),
   getPostStockCountMockHandler(),
-  getCancelStockCountMockHandler()
+  getCancelStockCountMockHandler(),
+  getImportOpeningStockMockHandler()
 ]

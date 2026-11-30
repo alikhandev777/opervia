@@ -13,6 +13,48 @@ export interface MappingDefinition {
 
 export const MAPPING_CATALOG: readonly MappingDefinition[] = [
   {
+    key: 'SALARY_EXPENSE',
+    description: 'Salary and wage expense',
+    expectedAccountType: 'EXPENSE',
+    defaultAccountCode: '6000',
+  },
+  {
+    key: 'SALARY_PAYABLE',
+    description: 'Net salary payable',
+    expectedAccountType: 'LIABILITY',
+    defaultAccountCode: '2200',
+  },
+  {
+    key: 'COMMISSION_EXPENSE',
+    description: 'Sales commission expense',
+    expectedAccountType: 'EXPENSE',
+    defaultAccountCode: '6100',
+  },
+  {
+    key: 'COMMISSION_PAYABLE',
+    description: 'Commission payable',
+    expectedAccountType: 'LIABILITY',
+    defaultAccountCode: '2210',
+  },
+  {
+    key: 'PAYROLL_DEDUCTIONS_PAYABLE',
+    description: 'Payroll deductions and employer contributions payable',
+    expectedAccountType: 'LIABILITY',
+    defaultAccountCode: '2250',
+  },
+  {
+    key: 'EMPLOYEE_ADVANCES',
+    description: 'Employee advances receivable',
+    expectedAccountType: 'ASSET',
+    defaultAccountCode: '1150',
+  },
+  {
+    key: 'BANK_CHARGES',
+    description: 'Merchant fees and bank charges (settlement and transfer fees)',
+    expectedAccountType: 'EXPENSE',
+    defaultAccountCode: '6200',
+  },
+  {
     key: 'CASH_ON_HAND',
     description: 'Default cash (drawer/safe)',
     expectedAccountType: 'ASSET',

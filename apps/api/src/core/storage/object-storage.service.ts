@@ -13,9 +13,11 @@ export class ObjectStorageService {
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   private pathFor(key: string): string {
-    if (!/^[a-z0-9/_.-]{10,200}$/.test(key) || key.includes('..')) throw new Error('invalid storage key');
+    if (!/^[a-z0-9/_.-]{10,200}$/.test(key) || key.includes('..'))
+      throw new Error('invalid storage key');
     const full = normalize(join(this.config.mediaStorageDir, key));
-    if (!full.startsWith(normalize(this.config.mediaStorageDir) + sep)) throw new Error('invalid storage key');
+    if (!full.startsWith(normalize(this.config.mediaStorageDir) + sep))
+      throw new Error('invalid storage key');
     return full;
   }
 
@@ -38,20 +40,32 @@ export class ObjectStorageService {
 
 /** Detects the real image type from magic bytes (never trust the declared header alone). */
 export function sniffImageType(bytes: Buffer): 'image/png' | 'image/jpeg' | 'image/webp' | null {
-  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+  if (
+    bytes.length >= 8 &&
+    bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
     return 'image/png';
   }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
-  if (bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+    return 'image/jpeg';
+  if (
+    bytes.length >= 12 &&
+    bytes.toString('ascii', 0, 4) === 'RIFF' &&
+    bytes.toString('ascii', 8, 12) === 'WEBP'
+  ) {
     return 'image/webp';
   }
   return null;
 }
 
 /** Reads pixel dimensions for PNG/JPEG/WebP headers (no decoding); null if unknown. */
-export function imageDimensions(bytes: Buffer, type: string): { width: number; height: number } | null {
+export function imageDimensions(
+  bytes: Buffer,
+  type: string,
+): { width: number; height: number } | null {
   try {
-    if (type === 'image/png') return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+    if (type === 'image/png')
+      return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
     if (type === 'image/webp' && bytes.toString('ascii', 12, 16) === 'VP8X') {
       return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3) };
     }

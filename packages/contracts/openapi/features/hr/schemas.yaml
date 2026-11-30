@@ -1,0 +1,304 @@
+x-anchors:
+  uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
+  nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
+  money: &money { $ref: '../../shared/schemas.yaml#/Money' }
+  posMoney:
+    &posMoney {
+      type: string,
+      pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+      description: 'Non-negative exact decimal.',
+    }
+  date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+  nullableDate: &nullableDate { type: [string, 'null'], format: date }
+  ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
+  text: &text { type: [string, 'null'] }
+  code: &code { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,19}$' }
+  status: &status { type: string, enum: [ACTIVE, INACTIVE] }
+  version: &version { type: integer, minimum: 1 }
+  pageInt: &pageInt { type: integer, minimum: 1 }
+  totalInt: &totalInt { type: integer, minimum: 0 }
+
+Department:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, status]
+  properties:
+    id: *uuid
+    code: { type: string }
+    name: { type: string }
+    status: *status
+DepartmentList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/Department' } }
+CreateDepartmentRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name]
+  properties:
+    code: *code
+    name: { type: string, minLength: 1, maxLength: 120 }
+
+Employee:
+  type: object
+  additionalProperties: false
+  description: Bank account number is masked unless the caller has hr.bank.read.
+  required:
+    [
+      id,
+      code,
+      fullName,
+      email,
+      phone,
+      designation,
+      departmentId,
+      departmentName,
+      branchId,
+      userId,
+      hireDate,
+      terminationDate,
+      payBasis,
+      status,
+      bankName,
+      bankAccountTitle,
+      bankAccountNumber,
+      currentBasicSalary,
+      version,
+    ]
+  properties:
+    id: *uuid
+    code: { type: string }
+    fullName: { type: string }
+    email: *text
+    phone: *text
+    designation: *text
+    departmentId: *nullableUuid
+    departmentName: *text
+    branchId: *nullableUuid
+    userId: *nullableUuid
+    hireDate: *date
+    terminationDate: *nullableDate
+    payBasis: { type: string, enum: [MONTHLY] }
+    status: *status
+    bankName: *text
+    bankAccountTitle: *text
+    bankAccountNumber: *text
+    currentBasicSalary: { type: [string, 'null'] }
+    version: *version
+EmployeeList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/Employee' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateEmployeeRequest:
+  type: object
+  additionalProperties: false
+  required: [code, fullName, hireDate]
+  properties:
+    code: *code
+    fullName: { type: string, minLength: 1, maxLength: 160 }
+    email: { type: [string, 'null'], maxLength: 200 }
+    phone: { type: [string, 'null'], maxLength: 40 }
+    designation: { type: [string, 'null'], maxLength: 120 }
+    departmentId: *nullableUuid
+    branchId: *nullableUuid
+    userId:
+      {
+        type: [string, 'null'],
+        format: uuid,
+        description: 'Optional login of an active organization member (POS salesperson attribution).',
+      }
+    hireDate: *date
+    bankName: { type: [string, 'null'], maxLength: 120 }
+    bankAccountTitle: { type: [string, 'null'], maxLength: 120 }
+    bankAccountNumber: { type: [string, 'null'], maxLength: 40 }
+UpdateEmployeeRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    version: *version
+    fullName: { type: string, minLength: 1, maxLength: 160 }
+    email: { type: [string, 'null'], maxLength: 200 }
+    phone: { type: [string, 'null'], maxLength: 40 }
+    designation: { type: [string, 'null'], maxLength: 120 }
+    departmentId: *nullableUuid
+    branchId: *nullableUuid
+    userId: *nullableUuid
+    terminationDate: *nullableDate
+    status: *status
+    bankName: { type: [string, 'null'], maxLength: 120 }
+    bankAccountTitle: { type: [string, 'null'], maxLength: 120 }
+    bankAccountNumber: { type: [string, 'null'], maxLength: 40 }
+
+SalaryComponent:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, kind, calculation, status]
+  properties:
+    id: *uuid
+    code: { type: string }
+    name: { type: string }
+    kind: { type: string, enum: [EARNING, DEDUCTION, EMPLOYER_CONTRIBUTION] }
+    calculation: { type: string, enum: [FIXED, PERCENT_OF_BASIC] }
+    status: *status
+SalaryComponentList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/SalaryComponent' } }
+CreateSalaryComponentRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, kind, calculation]
+  properties:
+    code: *code
+    name: { type: string, minLength: 1, maxLength: 120 }
+    kind: { type: string, enum: [EARNING, DEDUCTION, EMPLOYER_CONTRIBUTION] }
+    calculation: { type: string, enum: [FIXED, PERCENT_OF_BASIC] }
+
+CompensationComponent:
+  type: object
+  additionalProperties: false
+  required: [componentId, value]
+  properties:
+    componentId: *uuid
+    value:
+      {
+        type: string,
+        pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+        description: 'Monthly amount (FIXED) or percent of basic (PERCENT_OF_BASIC).',
+      }
+Compensation:
+  type: object
+  additionalProperties: false
+  required: [id, employeeId, effectiveFrom, basicSalary, components, createdAt]
+  properties:
+    id: *uuid
+    employeeId: *uuid
+    effectiveFrom: *date
+    basicSalary: *money
+    components:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [componentId, code, name, kind, calculation, value]
+        properties:
+          componentId: *uuid
+          code: { type: string }
+          name: { type: string }
+          kind: { type: string, enum: [EARNING, DEDUCTION, EMPLOYER_CONTRIBUTION] }
+          calculation: { type: string, enum: [FIXED, PERCENT_OF_BASIC] }
+          value: { type: string }
+    createdAt: *ts
+CompensationList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/Compensation' } }
+CreateCompensationRequest:
+  type: object
+  additionalProperties: false
+  required: [effectiveFrom, basicSalary]
+  description: A new effective-dated version; earlier versions stay for historical payroll.
+  properties:
+    effectiveFrom: *date
+    basicSalary: *posMoney
+    components: { type: array, maxItems: 50, items: { $ref: '#/CompensationComponent' } }
+
+LeaveType:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, paid, annualEntitlementDays, status]
+  properties:
+    id: *uuid
+    code: { type: string }
+    name: { type: string }
+    paid: { type: boolean, description: 'Unpaid leave prorates payroll.' }
+    annualEntitlementDays: { type: [string, 'null'] }
+    status: *status
+LeaveTypeList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/LeaveType' } }
+CreateLeaveTypeRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, paid]
+  properties:
+    code: *code
+    name: { type: string, minLength: 1, maxLength: 120 }
+    paid: { type: boolean }
+    annualEntitlementDays:
+      { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,3})(\.[0-9]{1,2})?$' }
+
+LeaveRequest:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      employeeId,
+      employeeName,
+      leaveTypeId,
+      leaveTypeName,
+      paid,
+      startDate,
+      endDate,
+      days,
+      reason,
+      status,
+      decisionNote,
+      createdAt,
+    ]
+  properties:
+    id: *uuid
+    employeeId: *uuid
+    employeeName: { type: string }
+    leaveTypeId: *uuid
+    leaveTypeName: { type: string }
+    paid: { type: boolean }
+    startDate: *date
+    endDate: *date
+    days: { type: string }
+    reason: *text
+    status: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] }
+    decisionNote: *text
+    createdAt: *ts
+LeaveRequestList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/LeaveRequest' } }
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+CreateLeaveRequestRequest:
+  type: object
+  additionalProperties: false
+  required: [employeeId, leaveTypeId, startDate, endDate]
+  properties:
+    employeeId: *uuid
+    leaveTypeId: *uuid
+    startDate: *date
+    endDate: *date
+    reason: { type: [string, 'null'], maxLength: 300 }
+DecideLeaveRequestRequest:
+  type: object
+  additionalProperties: false
+  required: [decision]
+  properties:
+    decision: { type: string, enum: [APPROVED, REJECTED] }
+    note: { type: [string, 'null'], maxLength: 300 }

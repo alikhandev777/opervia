@@ -1,0 +1,404 @@
+# Generated from a compact operation table during Phase 5 authoring; edit freely (plain OpenAPI).
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  page: &page { $ref: '../../shared/parameters.yaml#/Page' }
+  pageSize: &pageSize { $ref: '../../shared/parameters.yaml#/PageSize' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  employeeId:
+    &employeeId {
+      name: employeeId,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+  q:
+    &q {
+      name: q,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 100 },
+    }
+  status:
+    &status {
+      name: status,
+      in: query,
+      required: false,
+      schema: { type: string, minLength: 1, maxLength: 20 },
+    }
+  fromDate:
+    &fromDate {
+      name: fromDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  toDate:
+    &toDate {
+      name: toDate,
+      in: query,
+      required: false,
+      schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' },
+    }
+  runEmployeeId:
+    &runEmployeeId {
+      name: employeeId,
+      in: path,
+      required: true,
+      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+    }
+
+departments:
+  get:
+    operationId: listDepartments
+    tags: [hr]
+    summary: 'Departments'
+    x-erp-permissions: [hr.read]
+    security: *read
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/DepartmentList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createDepartment
+    tags: [hr]
+    summary: 'Create a department'
+    x-erp-permissions: [hr.manage]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateDepartmentRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Department' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+employees:
+  get:
+    operationId: listEmployees
+    tags: [hr]
+    summary: 'Employees'
+    x-erp-permissions: [hr.read]
+    security: *read
+    parameters: [*page, *pageSize, *q, *status]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/EmployeeList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createEmployee
+    tags: [hr]
+    summary: 'Create an employee'
+    x-erp-permissions: [hr.manage]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateEmployeeRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Employee' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+employee:
+  get:
+    operationId: getEmployee
+    tags: [hr]
+    summary: 'Employee'
+    x-erp-permissions: [hr.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Employee' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  patch:
+    operationId: updateEmployee
+    tags: [hr]
+    summary: 'Update or deactivate an employee (history is preserved)'
+    x-erp-permissions: [hr.manage]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/UpdateEmployeeRequest' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Employee' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+employeeCompensation:
+  get:
+    operationId: listEmployeeCompensation
+    tags: [hr]
+    summary: 'Effective-dated compensation versions of an employee'
+    x-erp-permissions: [hr.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/CompensationList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createEmployeeCompensation
+    tags: [hr]
+    summary: 'Add a compensation version effective from a date'
+    x-erp-permissions: [hr.manage]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateCompensationRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/Compensation' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+salaryComponents:
+  get:
+    operationId: listSalaryComponents
+    tags: [hr]
+    summary: 'Salary components'
+    x-erp-permissions: [hr.read]
+    security: *read
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/SalaryComponentList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createSalaryComponent
+    tags: [hr]
+    summary: 'Create a fixed or percent-of-basic salary component'
+    x-erp-permissions: [hr.manage]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json: { schema: { $ref: './schemas.yaml#/CreateSalaryComponentRequest' } },
+          },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/SalaryComponent' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+leaveTypes:
+  get:
+    operationId: listLeaveTypes
+    tags: [hr]
+    summary: 'Leave types'
+    x-erp-permissions: [hr.read]
+    security: *read
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/LeaveTypeList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createLeaveType
+    tags: [hr]
+    summary: 'Create a leave type'
+    x-erp-permissions: [hr.manage]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateLeaveTypeRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/LeaveType' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+leaveRequests:
+  get:
+    operationId: listLeaveRequests
+    tags: [hr]
+    summary: 'Leave requests, newest first'
+    x-erp-permissions: [hr.read]
+    security: *read
+    parameters: [*page, *pageSize, *employeeId, *status]
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/LeaveRequestList' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  post:
+    operationId: createLeaveRequest
+    tags: [hr]
+    summary: 'Submit a leave request'
+    x-erp-permissions: [hr.leave.request]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CreateLeaveRequestRequest' } } },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/LeaveRequest' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+leaveRequestDecision:
+  post:
+    operationId: decideLeaveRequest
+    tags: [hr]
+    summary: 'Approve or reject a pending leave request'
+    x-erp-permissions: [hr.leave.approve]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/DecideLeaveRequestRequest' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/LeaveRequest' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500

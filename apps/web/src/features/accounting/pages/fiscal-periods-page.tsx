@@ -1,4 +1,10 @@
-import { useCloseFiscalPeriod, useCreateFiscalYear, useReopenFiscalPeriod } from '@erp/api-client';
+import {
+  useCloseFiscalPeriod,
+  useCloseFiscalYear,
+  useCreateFiscalYear,
+  useGetPeriodCloseChecklist,
+  useReopenFiscalPeriod,
+} from '@erp/api-client';
 import type { FiscalPeriod } from '@erp/contracts';
 import {
   Button,
@@ -40,6 +46,15 @@ export function FiscalPeriodsPage() {
   const [action, setAction] = useState<Action>(null);
   const [reason, setReason] = useState('');
   const [yearForm, setYearForm] = useState({ code: '', startDate: '' });
+  const canCloseYear = useCan('accounting.year_close');
+  const canReports = useCan('reports.financial.read');
+  const closeYear = useCloseFiscalYear();
+  const [yearClose, setYearClose] = useState<{ id: string; code: string } | null>(null);
+  const [checklistFor, setChecklistFor] = useState<FiscalPeriod | null>(null);
+  const checklist = useGetPeriodCloseChecklist(
+    { periodId: checklistFor?.id ?? '' },
+    { query: { enabled: !!checklistFor && canReports } },
+  );
 
   const submit = () => {
     if (!action) return;
@@ -86,6 +101,11 @@ export function FiscalPeriodsPage() {
       align: 'right',
       cell: (p) => (
         <div className="flex justify-end gap-1">
+          {canReports ? (
+            <Button variant="ghost" size="sm" onClick={() => setChecklistFor(p)}>
+              Checklist
+            </Button>
+          ) : null}
           {canClose && p.status === 'OPEN' ? (
             <Button
               variant="ghost"
@@ -188,8 +208,18 @@ export function FiscalPeriodsPage() {
               <h2 className="mb-2 font-semibold">
                 {y.code}{' '}
                 <span className="text-sm font-normal text-muted-foreground">
-                  ({y.startDate} – {y.endDate})
+                  ({y.startDate} – {y.endDate}) · {y.status}
                 </span>
+                {canCloseYear && y.status !== 'CLOSED' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-3"
+                    onClick={() => setYearClose({ id: y.id, code: y.code })}
+                  >
+                    Close year
+                  </Button>
+                ) : null}
               </h2>
               <DataTable
                 label={`Periods of ${y.code}`}
@@ -201,6 +231,78 @@ export function FiscalPeriodsPage() {
           ))}
         </div>
       )}
+      {checklistFor ? (
+        <Card className="mt-6" aria-label="Close checklist">
+          <CardHeader>
+            <CardTitle>
+              Close checklist · period {checklistFor.periodNo} ({checklistFor.startDate} –{' '}
+              {checklistFor.endDate})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {checklist.isPending ? (
+              <LoadingSkeleton rows={3} />
+            ) : checklist.isError ? (
+              <ErrorState
+                title="Checklist unavailable"
+                description={problemMessage(checklist.error)}
+              />
+            ) : (
+              <>
+                {checklist.data.checks.map((c) => (
+                  <div key={c.code} className="flex flex-wrap items-center gap-2">
+                    <StatusBadge
+                      status={
+                        c.status === 'PASS' ? 'ok' : c.status === 'WARN' ? 'warning' : 'error'
+                      }
+                    >
+                      {c.status}
+                    </StatusBadge>
+                    <strong>{c.label}</strong>
+                    <span className="text-sm text-muted-foreground">{c.detail}</span>
+                  </div>
+                ))}
+                <p role="status">
+                  {checklist.data.readyToClose
+                    ? 'No blocking issues. Review warnings before closing.'
+                    : 'Blocking issues remain. Resolve FAIL items before closing.'}
+                </p>
+              </>
+            )}
+            <Button variant="outline" className="w-fit" onClick={() => setChecklistFor(null)}>
+              Hide checklist
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+      <ConfirmDialog
+        open={yearClose !== null}
+        onOpenChange={(o) => !o && setYearClose(null)}
+        title={yearClose ? `Close fiscal year ${yearClose.code}` : ''}
+        description="Soft-close the year-end period and close every other period first. Net profit moves to retained earnings in one closing journal dated the year end."
+        confirmLabel="Close year"
+        destructive
+        pending={closeYear.isPending}
+        onConfirm={() => {
+          if (!yearClose) return;
+          closeYear.mutate(
+            { id: yearClose.id, data: { reason } },
+            {
+              onSuccess: () => {
+                toast.success(`Fiscal year ${yearClose.code} closed`);
+                setYearClose(null);
+                setReason('');
+                void invalidate();
+              },
+              onError: (error) => toast.error(problemMessage(error)),
+            },
+          );
+        }}
+      >
+        <FormField label="Reason" hint="At least 3 characters.">
+          {(c) => <Textarea {...c} value={reason} onChange={(e) => setReason(e.target.value)} />}
+        </FormField>
+      </ConfirmDialog>
       <ConfirmDialog
         open={action !== null}
         onOpenChange={(o) => !o && setAction(null)}

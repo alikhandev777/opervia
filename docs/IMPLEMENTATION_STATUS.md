@@ -1,16 +1,23 @@
 # Implementation status
 
-**Current phase:** Phase 3 — Inventory and purchasing. Gates passed locally on 2026-11-29. E2E tests were not run for Phases 2 and 3. The next milestone is Phase 4, sales and POS.
+**Current phase:** Phase 7 (Reports, imports & usability) built and all gates green as of 2026-11-30. Phases 0–6 are done. Deferrals are listed below and in [DECISIONS.md](DECISIONS.md). Next: Phase 8 (Hardening & release).
+
+## Phase 4A patch
+
+- Added POS API module, eight shift/cash/held-cart handlers, register shift screen and new tests.
+- Staged eight unimplemented sale/return/quote/checkout routes outside the active canonical root. Generated files must be regenerated; no generated files were manually edited. Existing migrations 0008–0009 retained.
+- Architecture and static syntax/route checks passed; pinned toolchain and real database unavailable, so generation, build, lint, typecheck, migration, integration and E2E are unverified.
+- Next: verify this slice, add direct-SQL immutability guards, then implement authoritative sales quote and checkout.
 
 ### Phase 2 + 3 verification on 2026-11-29
 
-| Check | Result |
-| --- | --- |
-| `pnpm typecheck` | 13 tasks passed |
-| `pnpm lint` | 7 tasks passed, including the architecture check |
-| `pnpm test` | 139 unit and component tests passed. The contract map test now allows binary request and response bodies to have no Zod schema |
+| Check                   | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`        | 13 tasks passed                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `pnpm lint`             | 7 tasks passed, including the architecture check                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `pnpm test`             | 139 unit and component tests passed. The contract map test now allows binary request and response bodies to have no Zod schema                                                                                                                                                                                                                                                                                                                           |
 | `pnpm test:integration` | 96 tests passed on real PostgreSQL (77 API, 19 DB) with migrations 0000–0007. Purchasing covers a partial PO receipt, idempotent posting, a duplicate supplier invoice, a concurrent invoice-match race, and a billed return reconciling GRNI, AP, stock and the trial balance. Inventory covers opening stock, two concurrent issues racing for the same stock, a transfer, a count loss, a stale-count refusal and a write-off reconciling stock to GL |
-| `pnpm test:e2e` | Not run for Phases 2–3 |
+| `pnpm test:e2e`         | Not run for Phases 2–3                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## Phase 3 implementation (2026-11-29, unverified)
 
@@ -161,3 +168,89 @@ Boundary rules were additionally verified by introducing deliberate violations (
 3. Opaque revocable cookie sessions (Argon2id), permission-code guards with scoped assignments, CSRF bound to session, login throttling.
 4. Posting engine (`PostingService.post(tx, …)`) with idempotency, period locking and reversal; manual journal UI; trial balance.
 5. Tests: tenant isolation by guessed IDs, balanced/unbalanced/closed-period journals, direct-SQL attempts against posted lines, concurrent posting vs period close.
+
+## Phase 4A — Patch 02 (database integrity)
+
+Source delivered; verification pending. Migration `0010_pos_cash_integrity` installs append-only cash-event guards, closed-shift immutability, exact drawer count/variance validation and matching posted journal checks, and rejects new shift-linked sales/returns/tenders on closed shifts. It adds no tables or columns. Direct SQL rejection cases extend `apps/api/test/pos-shifts.int.test.ts`. This migration does not repair or retroactively certify pre-existing data. Inspect any historical shifts and journals before applying to a nonempty database. Use a disposable PostgreSQL database first. No runtime, generation, typecheck, or SQL execution results are claimed here. See the patch delivery notes for remaining gates.
+
+## Phase 4B — Patch 03 (authoritative POS quote)
+
+Source delivered; verification pending. `POST /pos/quotes` is now the only newly active operation (157 canonical operations). `SalesModule` exposes the existing pricing engine through a public port; the POS application checks shift owner, organization, branch, location and business date. It resolves catalog/customer prices, configured sale tax, unit precision, and discounts including the allocated order discount and final minimum price; it returns scoped sellable availability and an economic snapshot fingerprint. Quotes are read-only, do not reserve stock and do not authorize checkout. Added HTTP/PostgreSQL integration test cases for taxes, minimum price, quantities, quote changes, no financial effects and cross-tenant/closed-shift rejection. Checkout and all sales/returns operations remain staged; the posting service is not registered. Generated contracts must be regenerated locally. No runtime verification claimed. Next: atomic checkout with quoteVersion comparison, permanent client command identity, credit/overdue policy, stock locks, accounting and tender reconciliation, receipt presenter and regression tests. Do not finalize Phase 4 yet.
+
+### Patch 04 — checkout posting (source delivered; acceptance pending)
+
+- Activates `finalizePosCheckout` with quote fingerprint and durable command UUID, scope-checked replay, held-cart consumption and shift version update in the posting transaction.
+- Reuses existing sales pricing, weighted-average issue/FEFO, journal and open-item services. Adds conservative overdue-credit rejection and exact cash tender precision.
+- Adds PostgreSQL HTTP integration test for split cash/card, stale quote, wrong tenant, duplicate request, changed request, competing stock issue and shift cash close.
+- Current limitations: existing immediate settlement representation uses one journal and open-item settled amount, not permanent payment allocation records; explicit allocation authority and per-component tax mapping remain gaps. No provider capture or commission is claimed. Only authenticated cashier attribution is enabled.
+- Generation, semantic typecheck and runtime tests must pass before deployment; no generated files edited.
+
+### Patch 05 — POS terminal (source delivered; acceptance pending)
+
+- Adds a permission-gated terminal with own shift selection, barcode/SKU lookup, product search, variant/unit selection, image preview, exact cart quantities, discounts, customer, quote and payment dialog, split cash/card/bank/wallet and credit.
+- Held drafts can be created, recalled, consumed atomically at checkout, or discarded. F1/F2/F3/F4/F8/F9/F10/F12 focus actions have visible alternatives. Uncertain checkout outcomes retain the exact command in component state; leaving the screen or a browser restart is not durable recovery.
+- Limitations: no complete scanner buffering/performance test, fullscreen shell, dual manager approval, durable provider recovery, or full keyboard-only acceptance. Vite route tree and generated API client need regeneration.
+
+### Patch 06 — posted sales, history and receipt (source delivered; acceptance pending)
+
+- Activates sales invoice list/get/direct back-office posting with scoped queries, durable source identity and existing posting engine; adds reason validation/audit for discounts and overrides.
+- Adds history screen and shared receipt view with 58/80 mm and A4 browser printing, duplicate marking on reprints. Current organization/customer names are display lookups rather than immutable legal receipt metadata; statutory invoice snapshots still needed.
+- Direct back-office posting is implemented at API level; draft lifecycle and back-office creation UI remain open. No separate treasury receipt entity or provider charging is claimed.
+
+### Patch 07 — original-sale returns (source delivered; acceptance pending)
+
+- Adds list/get/post return endpoints, serialized original line eligibility, cumulative original net/tax/COGS relief, original lot restoration, AR reduction, residual customer credit (negative AR), tender-method refund caps, drawer balance validation, and return history/editor. Non-restock returns never create sellable stock; original COGS is reclassified to inventory adjustment expense through a separate system journal.
+- Uses conservative same branch/warehouse and own open shift rules. Exchanges are currently two separately posted operations, not a persisted linked exchange. Refund confirmation is manual; original per-payment refund allocation, provider recovery, configurable return windows, approval separation, inactive customer handling, quarantine/physical disposition movement and tax-component/account snapshot mapping remain open.
+
+### Patch 08 — Phase 4 integrity and acceptance work (source delivered; phase remains OPEN)
+
+- Adds migration `0011_sales_document_integrity.sql` and migration metadata for immutable posted document snapshots, bounded return counters, tender linkage and deferred document/line/tender/journal consistency checks.
+- Adds exact partial-return rounding unit fixtures, real HTTP/PostgreSQL golden purchase-to-sale-to-return/close integration test cases and browser sale/refund workflow test source.
+- Static checks: 164 active canonical OpenAPI operation IDs match 164 handler annotations without duplicates; all OpenAPI YAML parsed. Architecture check passed (318 source files, 9 workspaces); TypeScript/JavaScript syntax-only scan reported no diagnostics (740 files). These checks are not semantic compilation or runtime conformance.
+- Pinned toolchain, dependencies, PostgreSQL and Docker unavailable in delivery environment; contract generation, semantic typecheck, lint/format, migration, build and all runtime tests remain unexecuted.
+- See `docs/PHASE4_ACCEPTANCE.md` for the complete open-requirement register. Do not mark Phase 4 complete or deploy based on this source delivery.
+
+### Patch 09 — void, exchange, attribution, receipt snapshot, history filters (verified 2026-11-29)
+
+- **Posted void** `POST /sales-invoices/{id}/void` (`sales.return` + new `sales.void`): a linked `VOID` return of every remaining line, restocked to the original lots at original cost, reversing revenue/tax, reducing open AR first, refunds capped per original tender. The original invoice is never altered; it reads `voided: true`, `returnStatus: FULL`. Second void → 409 `ALREADY_REVERSED`.
+- **Linked exchange**: `exchangeReturnId` on POS checkout and back-office sale. Same customer, same branch, `RETURN` kind, not before the return date, at most one sale per return (unique index + DB trigger `erp_sales_exchange_guard`). Return detail shows `exchangeInvoiceId/Number`.
+- **Salesperson attribution**: any active organization member (`GET /sales-salespeople`), defaulting to the operator. Phase 6 commission will use this attribution.
+- **Immutable receipt header** `header_snapshot` (organization, branch, customer legal name/tax no./address, cashier) captured at posting. Receipts print it, plus salesperson and VOIDED marking.
+- **History filters**: salesperson, channel, product variant, tender method (incl. CREDIT), product SKU/description text; list shows salesperson and return status.
+- **UI**: back-office sale form (non-cash receipts or credit), void flow, exchange buttons (POS `?exchange=` or back office), salesperson select in POS, denomination count on shift close.
+- Migration `0012_phase4_void_exchange_snapshot` (13 migrations). Permissions: 56. Contract 0.5.0-alpha.3, 166 operations.
+- Gates run: contracts:check OK (414 files), format OK, lint 7/7 + architecture OK, typecheck 13/13, unit 143, integration 102 (83 API incl. new `sales-void-exchange.int.test.ts`, 19 DB), E2E 7/7 (chrome channel).
+- **Still open, by design or deferred:** draft lifecycle for back-office invoices (posted directly), authenticated manager approval, integrated card/wallet providers, configurable return window, per-line salesperson split, tax-component account mapping. Phase 5 treasury covers payment allocations.
+
+## Phase 5 — Treasury & full accounting (verified 2026-11-30)
+
+- **Treasury module** (`apps/api/src/modules/treasury`): financial accounts (cash, bank, wallet, card/wallet clearing) with GL-derived balances and statements; customer receipts/refunds and vendor payments/refunds with open-item allocations and advances; credit allocations; fund transfers and merchant settlements with fees; bank statement CSV import, one-to-one matching, fee/interest adjustments, reconciliation preview and close.
+- **Accounting**: party opening balances (AR/AP) against opening equity; fiscal year close with retained-earnings transfer; open-item locking/get helpers; `BANK_CHARGES` mapping.
+- **Reports**: general ledger, customer/vendor statements, AR/AP aging, profit and loss, balance sheet (with current earnings), direct cash flow, tax summary, period close checklist (trial balance, AR/AP subledger, stock vs GL, GRNI, clearing, POS shifts, bank reconciliation).
+- **Web**: Treasury section (cash and bank accounts with statements, receipts and payments with auto-allocation, credit application, opening balances, transfers/settlements, bank reconciliation with CSV import and matching), a Financial reports page, and close checklist plus year close on Fiscal periods.
+- Migration `0013_phase5_treasury` (14 migrations); 7 new permissions (63 total); role templates updated (accountant, finance manager, branch manager). Contract 0.6.0-alpha.1, 195 operations.
+- New test `apps/api/test/treasury.int.test.ts`: receipts with allocation and advance, refund idempotency and tenant isolation, opening balances (duplicate rejected), credit allocation, vendor payment, cash overdraft rejection, card settlement with fee (golden steps 3 and 7 shapes), statement import/match/adjust/close and duplicate re-import, party statement and aging totals, P&L/balance sheet/cash flow/trial balance consistency, close checklist, fiscal-year close and retained earnings.
+- Gates run: contracts:check OK (500 files), format OK, lint 7/7 + architecture OK (344 files), typecheck 13/13, unit 143, integration 103 (84 API, 19 DB), E2E 7/7 (chrome channel).
+- **Deferred:** grouped bank matching, chargebacks/disputes, provider integrations, historical as-of aging, reopening a closed year, comparative-period statements, CSV/PDF export endpoints (browser print only), opening-balance wizard for full trial balance import.
+
+## Phase 6 — HR, commission & payroll (verified 2026-11-30)
+
+- **HR module**: departments, employees (optional login link, masked bank details), typed salary components, effective-dated compensation, leave types (defaults provisioned) and leave requests with approval.
+- **Commissions module**: effective-dated scoped rules; EARNED events and accrual journal inside the sale transaction; proportional REVERSED events on returns and voids; balances (earned, reversed, settled, outstanding) and event history.
+- **Payroll module**: regular/supplemental runs with deterministic calculation (`@erp/domain` payroll), adjustments, exceptions, approval posting (commission settled from payable, advances recovered once), partial/batch payments, payslips, audited bank sheet; employee advances.
+- **Web**: People and payroll section (Employees with compensation versions, Leave, HR setup, Commission, Payroll with run detail/adjustments/approval/payments/payslip/bank sheet CSV, Advances).
+- Migration `0014_phase6_hr_commission_payroll` (15 migrations) with immutability triggers; 12 new permissions (75 total); HR officer and payroll manager role templates; 6 new account mappings. Contract 0.7.0-alpha.1, 226 operations.
+- Tests: domain payroll/commission unit tests (golden 15 → 7.50 reversal, proration, percent components, advance recovery, negative net); `apps/api/test/payroll.int.test.ts` covering earn/reverse commission, payroll settling commission without a second expense, advance recovery, adjustments, stale-version rejection, duplicate regular run rejection, partial and final payout, payslip, bank sheet, negative commission carried forward, GL balances.
+- Gates run: contracts:check OK (595 files), format OK, lint 7/7 + architecture OK (379 files), typecheck 13/13, unit 151, integration 104 (85 API, 19 DB), E2E 7/7 (chrome channel).
+- **Deferred:** attendance/shifts/overtime calculation, daily/hourly pay, leave balances, commission tiers/slabs/team splits, payroll reversal of approved runs, preparer ≠ approver enforcement, stored payslip PDFs and XLSX payout files, employee self-service.
+
+## Phase 7 — Reports, imports & usability (verified 2026-11-30)
+
+- **Report catalog** (14 reports, one generic contract with CSV export): sales by period (day/month/hour), sales analysis (product/category/brand/customer/salesperson/branch/register with cost, profit, margin), tender summary, stock valuation as of date, expiry/near-expiry, low stock and reorder, dead stock, purchase order fulfilment, open GRNI, purchases by vendor, journal register, payroll register, employee roster, subledger reconciliations (inventory, AR, AP, salary payable, commission payable, employee advances).
+- **Dashboard** with permission-aware key figures, alerts (expired/near-expiry lots, low stock, stale shifts, overdue AR, pending leave, unpaid payroll) and a 14-day sales trend.
+- **Data import** for products, customers/vendors and opening stock (dry run, idempotent re-runs, draft opening adjustment).
+- **Web**: Dashboard, Operational reports (filters, paging, totals row, CSV export, print) and Data import pages. API client returns text for `text/*` responses.
+- Migration `0015_phase7_reports` (16 migrations): 2 permissions (77 total), report indexes. Contract 0.8.0-alpha.1, 233 operations.
+- Test `apps/api/test/reports.int.test.ts`: imports (dry run, invalid unit, create, idempotent re-run), opening stock draft and post, as-of valuation before/after a sale, detail/total parity across paging, invalid groupBy, all reconciliations MATCHED, every report runs, CSV headers/totals/formula neutralisation, dashboard figures, authorization (cashier 403; accountant 403 for sales report and CSV export).
+- Gates run: contracts:check OK (624 files), format OK, lint 7/7 + architecture OK (392 files), typecheck 13/13, unit 151, integration 105 (86 API, 19 DB), E2E 7/7 (chrome channel; status-page locator made exact).
+- **Deferred:** XLSX and async large exports, cached read models, historical as-of aging by allocation dates, hourly/brand dashboards and charts, audit/override reports, cash denomination Z-report export, attendance reports, import of opening balances and price lists.

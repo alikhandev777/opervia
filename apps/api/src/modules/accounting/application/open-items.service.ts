@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { OpenItem, OpenItemList } from '@erp/contracts';
 import { openItems, parties, type Database, type TransactionContext } from '@erp/db';
 import { ExactDecimal, toDecimalString } from '@erp/domain';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, lt, sql } from 'drizzle-orm';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
 import { offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
@@ -46,7 +46,9 @@ export class OpenItemsService {
         ...command,
         reference: command.reference ?? null,
         settledAmount: command.settledAmount ?? '0',
-        status: new ExactDecimal(command.settledAmount ?? '0').eq(command.originalAmount) ? 'CLOSED' : 'OPEN',
+        status: new ExactDecimal(command.settledAmount ?? '0').eq(command.originalAmount)
+          ? 'CLOSED'
+          : 'OPEN',
       })
       .returning();
     return row!;
@@ -55,10 +57,38 @@ export class OpenItemsService {
   /** Net outstanding of a party's open items (AR: positive = customer owes us). */
   async outstanding(tx: TransactionContext, orgId: string, kind: 'AR' | 'AP', partyId: string) {
     const [row] = await tx
-      .select({ total: sql<string>`coalesce(sum(${openItems.originalAmount} - ${openItems.settledAmount}), 0)` })
+      .select({
+        total: sql<string>`coalesce(sum(${openItems.originalAmount} - ${openItems.settledAmount}), 0)`,
+      })
       .from(openItems)
-      .where(and(eq(openItems.orgId, orgId), eq(openItems.kind, kind), eq(openItems.partyId, partyId), eq(openItems.status, 'OPEN')));
+      .where(
+        and(
+          eq(openItems.orgId, orgId),
+          eq(openItems.kind, kind),
+          eq(openItems.partyId, partyId),
+          eq(openItems.status, 'OPEN'),
+        ),
+      );
     return new ExactDecimal(row?.total ?? '0');
+  }
+
+  /** Initial conservative credit policy: positive overdue invoice balances block new credit. */
+  async hasOverdueReceivable(tx: TransactionContext, orgId: string, partyId: string, date: string) {
+    const [row] = await tx
+      .select({ id: openItems.id })
+      .from(openItems)
+      .where(
+        and(
+          eq(openItems.orgId, orgId),
+          eq(openItems.kind, 'AR'),
+          eq(openItems.partyId, partyId),
+          eq(openItems.status, 'OPEN'),
+          lt(openItems.dueDate, date),
+          sql`${openItems.originalAmount} > ${openItems.settledAmount}`,
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
   }
 
   /** Locks the open item of a source document. */
@@ -66,21 +96,61 @@ export class OpenItemsService {
     const [row] = await tx
       .select()
       .from(openItems)
-      .where(and(eq(openItems.orgId, orgId), eq(openItems.sourceType, sourceType), eq(openItems.sourceId, sourceId)))
+      .where(
+        and(
+          eq(openItems.orgId, orgId),
+          eq(openItems.sourceType, sourceType),
+          eq(openItems.sourceId, sourceId),
+        ),
+      )
       .for('update');
     return row ?? null;
   }
 
   /** Applies a settlement (same sign as the item) and closes the item when fully settled. */
   async settle(tx: TransactionContext, orgId: string, id: string, amount: string) {
-    const [row] = await tx.select().from(openItems).where(and(eq(openItems.orgId, orgId), eq(openItems.id, id))).for('update');
+    const [row] = await tx
+      .select()
+      .from(openItems)
+      .where(and(eq(openItems.orgId, orgId), eq(openItems.id, id)))
+      .for('update');
     if (!row) throw new Error('open item not found');
     const settled = new ExactDecimal(row.settledAmount).plus(amount);
-    if (settled.abs().gt(new ExactDecimal(row.originalAmount).abs())) throw new Error('settlement exceeds the open item');
+    if (settled.abs().gt(new ExactDecimal(row.originalAmount).abs()))
+      throw new Error('settlement exceeds the open item');
     await tx
       .update(openItems)
-      .set({ settledAmount: settled.toFixed(6), status: settled.eq(row.originalAmount) ? 'CLOSED' : 'OPEN', updatedAt: new Date() })
+      .set({
+        settledAmount: settled.toFixed(6),
+        status: settled.eq(row.originalAmount) ? 'CLOSED' : 'OPEN',
+        updatedAt: new Date(),
+      })
       .where(eq(openItems.id, id));
+  }
+
+  /** One open item in the public shape (after posting, inside the caller transaction). */
+  async get(db: Db, orgId: string, id: string): Promise<OpenItem | null> {
+    const settings = await this.tenant.get(db, orgId);
+    const [row] = await db
+      .select({ item: openItems, partyCode: parties.code, partyName: parties.name })
+      .from(openItems)
+      .innerJoin(
+        parties,
+        and(eq(parties.orgId, openItems.orgId), eq(parties.id, openItems.partyId)),
+      )
+      .where(and(eq(openItems.orgId, orgId), eq(openItems.id, id)));
+    return row ? presentOpenItem(row, settings.currencyMinorUnits) : null;
+  }
+
+  /** Locks open items in id order (allocation serialisation). */
+  async lockMany(tx: TransactionContext, orgId: string, ids: string[]) {
+    if (!ids.length) return [];
+    return tx
+      .select()
+      .from(openItems)
+      .where(and(eq(openItems.orgId, orgId), inArray(openItems.id, ids)))
+      .orderBy(asc(openItems.id))
+      .for('update');
   }
 
   async list(
@@ -100,33 +170,49 @@ export class OpenItemsService {
     const rows = await db
       .select({ item: openItems, partyCode: parties.code, partyName: parties.name })
       .from(openItems)
-      .innerJoin(parties, and(eq(parties.orgId, openItems.orgId), eq(parties.id, openItems.partyId)))
+      .innerJoin(
+        parties,
+        and(eq(parties.orgId, openItems.orgId), eq(parties.id, openItems.partyId)),
+      )
       .where(where)
       .orderBy(asc(openItems.dueDate), asc(openItems.id))
       .limit(page.pageSize)
       .offset(offsetOf(page));
     const [total] = await db.select({ n: count() }).from(openItems).where(where);
-    const fmt = (v: string) => toDecimalString(new ExactDecimal(v), settings.currencyMinorUnits);
     return {
-      items: rows.map(({ item, partyCode, partyName }): OpenItem => ({
-        id: item.id,
-        kind: item.kind as OpenItem['kind'],
-        partyId: item.partyId,
-        partyCode,
-        partyName,
-        sourceType: item.sourceType,
-        sourceId: item.sourceId,
-        documentNumber: item.documentNumber,
-        reference: item.reference,
-        documentDate: item.documentDate,
-        dueDate: item.dueDate,
-        originalAmount: fmt(item.originalAmount),
-        settledAmount: fmt(item.settledAmount),
-        outstandingAmount: fmt(new ExactDecimal(item.originalAmount).minus(item.settledAmount).toFixed(6)),
-        status: item.status as OpenItem['status'],
-      })),
+      items: rows.map((row) => presentOpenItem(row, settings.currencyMinorUnits)),
       ...page,
       total: Number(total?.n ?? 0),
     };
   }
+}
+
+function presentOpenItem(
+  {
+    item,
+    partyCode,
+    partyName,
+  }: { item: typeof openItems.$inferSelect; partyCode: string; partyName: string },
+  minor: number,
+): OpenItem {
+  const fmt = (v: string) => toDecimalString(new ExactDecimal(v), minor);
+  return {
+    id: item.id,
+    kind: item.kind as OpenItem['kind'],
+    partyId: item.partyId,
+    partyCode,
+    partyName,
+    sourceType: item.sourceType,
+    sourceId: item.sourceId,
+    documentNumber: item.documentNumber,
+    reference: item.reference,
+    documentDate: item.documentDate,
+    dueDate: item.dueDate,
+    originalAmount: fmt(item.originalAmount),
+    settledAmount: fmt(item.settledAmount),
+    outstandingAmount: fmt(
+      new ExactDecimal(item.originalAmount).minus(item.settledAmount).toFixed(6),
+    ),
+    status: item.status as OpenItem['status'],
+  };
 }

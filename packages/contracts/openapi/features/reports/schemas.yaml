@@ -74,3 +74,383 @@ TrialBalance:
       $ref: '#/TrialBalanceAmounts'
     isBalanced:
       type: boolean
+LedgerLine:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      journalLineId,
+      journalEntryId,
+      entryNumber,
+      businessDate,
+      description,
+      sourceType,
+      sourceId,
+      partyName,
+      debit,
+      credit,
+      balance,
+    ]
+  properties:
+    journalLineId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    journalEntryId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    entryNumber: { type: [string, 'null'] }
+    businessDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    description: { type: string }
+    sourceType: { type: [string, 'null'] }
+    sourceId: { type: [string, 'null'] }
+    partyName: { type: [string, 'null'] }
+    debit: { $ref: '../../shared/schemas.yaml#/Money' }
+    credit: { $ref: '../../shared/schemas.yaml#/Money' }
+    balance: { $ref: '../../shared/schemas.yaml#/Money' }
+GeneralLedger:
+  type: object
+  additionalProperties: false
+  description: Balances are debit minus credit (positive = debit balance).
+  required:
+    [
+      accountId,
+      accountCode,
+      accountName,
+      fromDate,
+      toDate,
+      openingBalance,
+      totalDebit,
+      totalCredit,
+      closingBalance,
+      lines,
+    ]
+  properties:
+    accountId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    accountCode: { type: string }
+    accountName: { type: string }
+    fromDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    toDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    openingBalance: { $ref: '../../shared/schemas.yaml#/Money' }
+    totalDebit: { $ref: '../../shared/schemas.yaml#/Money' }
+    totalCredit: { $ref: '../../shared/schemas.yaml#/Money' }
+    closingBalance: { $ref: '../../shared/schemas.yaml#/Money' }
+    lines: { type: array, items: { $ref: '#/LedgerLine' } }
+StatementOpenItem:
+  type: object
+  additionalProperties: false
+  required:
+    [id, documentNumber, documentDate, dueDate, originalAmount, outstandingAmount, daysOverdue]
+  properties:
+    id: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    documentNumber: { type: string }
+    documentDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    dueDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    originalAmount: { $ref: '../../shared/schemas.yaml#/Money' }
+    outstandingAmount: { $ref: '../../shared/schemas.yaml#/Money' }
+    daysOverdue: { type: integer }
+PartyStatement:
+  type: object
+  additionalProperties: false
+  description: |
+    From the AR/AP control account lines carrying the party dimension. Balance sign is the party's
+    obligation: AR positive = the customer owes us; AP positive = we owe the vendor. Negative =
+    credit/advance balance.
+  required:
+    [
+      partyId,
+      partyCode,
+      partyName,
+      kind,
+      fromDate,
+      toDate,
+      openingBalance,
+      closingBalance,
+      lines,
+      openItems,
+      subledgerOutstanding,
+    ]
+  properties:
+    partyId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    partyCode: { type: string }
+    partyName: { type: string }
+    kind: { type: string, enum: [AR, AP] }
+    fromDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    toDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    openingBalance: { $ref: '../../shared/schemas.yaml#/Money' }
+    closingBalance: { $ref: '../../shared/schemas.yaml#/Money' }
+    lines: { type: array, items: { $ref: '#/LedgerLine' } }
+    openItems: { type: array, items: { $ref: '#/StatementOpenItem' } }
+    subledgerOutstanding: { $ref: '../../shared/schemas.yaml#/Money' }
+AgingBuckets:
+  type: object
+  additionalProperties: false
+  required: [current, days1to30, days31to60, days61to90, over90, credit, total]
+  properties:
+    current: { $ref: '../../shared/schemas.yaml#/Money' }
+    days1to30: { $ref: '../../shared/schemas.yaml#/Money' }
+    days31to60: { $ref: '../../shared/schemas.yaml#/Money' }
+    days61to90: { $ref: '../../shared/schemas.yaml#/Money' }
+    over90: { $ref: '../../shared/schemas.yaml#/Money' }
+    credit:
+      {
+        $ref: '../../shared/schemas.yaml#/Money',
+        description: 'Unapplied credits/advances (negative items).',
+      }
+    total: { $ref: '../../shared/schemas.yaml#/Money' }
+AgingRow:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      partyId,
+      partyCode,
+      partyName,
+      current,
+      days1to30,
+      days31to60,
+      days61to90,
+      over90,
+      credit,
+      total,
+    ]
+  properties:
+    partyId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    partyCode: { type: string }
+    partyName: { type: string }
+    current: { $ref: '../../shared/schemas.yaml#/Money' }
+    days1to30: { $ref: '../../shared/schemas.yaml#/Money' }
+    days31to60: { $ref: '../../shared/schemas.yaml#/Money' }
+    days61to90: { $ref: '../../shared/schemas.yaml#/Money' }
+    over90: { $ref: '../../shared/schemas.yaml#/Money' }
+    credit: { $ref: '../../shared/schemas.yaml#/Money' }
+    total: { $ref: '../../shared/schemas.yaml#/Money' }
+AgingReport:
+  type: object
+  additionalProperties: false
+  description: Current open-item outstanding bucketed by days past due at asOf.
+  required: [kind, asOf, rows, totals]
+  properties:
+    kind: { type: string, enum: [AR, AP] }
+    asOf: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    rows: { type: array, items: { $ref: '#/AgingRow' } }
+    totals: { $ref: '#/AgingBuckets' }
+StatementAccount:
+  type: object
+  additionalProperties: false
+  required: [accountId, code, name, amount]
+  properties:
+    accountId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    code: { type: string }
+    name: { type: string }
+    amount: { $ref: '../../shared/schemas.yaml#/Money' }
+StatementSection:
+  type: object
+  additionalProperties: false
+  required: [key, label, accounts, total]
+  properties:
+    key: { type: string }
+    label: { type: string }
+    accounts: { type: array, items: { $ref: '#/StatementAccount' } }
+    total: { $ref: '../../shared/schemas.yaml#/Money' }
+ProfitAndLoss:
+  type: object
+  additionalProperties: false
+  description: |
+    From posted GL. Revenue = credit minus debit (sales returns reduce it); expenses = debit minus
+    credit. Cost of sales = expense accounts under the root account code 5 or subtype COST_OF_SALES.
+  required: [fromDate, toDate, revenue, costOfSales, grossProfit, expenses, netProfit]
+  properties:
+    fromDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    toDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    revenue: { $ref: '#/StatementSection' }
+    costOfSales: { $ref: '#/StatementSection' }
+    grossProfit: { $ref: '../../shared/schemas.yaml#/Money' }
+    expenses: { $ref: '#/StatementSection' }
+    netProfit: { $ref: '../../shared/schemas.yaml#/Money' }
+BalanceSheet:
+  type: object
+  additionalProperties: false
+  description: Assets = liabilities + equity + unclosed earnings (all revenue/expense to asOf).
+  required:
+    [asOf, assets, liabilities, equity, currentEarnings, totalLiabilitiesAndEquity, isBalanced]
+  properties:
+    asOf: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    assets: { $ref: '#/StatementSection' }
+    liabilities: { $ref: '#/StatementSection' }
+    equity: { $ref: '#/StatementSection' }
+    currentEarnings: { $ref: '../../shared/schemas.yaml#/Money' }
+    totalLiabilitiesAndEquity: { $ref: '../../shared/schemas.yaml#/Money' }
+    isBalanced: { type: boolean }
+CashFlowLine:
+  type: object
+  additionalProperties: false
+  required: [category, label, inflow, outflow, net]
+  properties:
+    category: { type: string, enum: [OPERATING, INVESTING, FINANCING] }
+    label: { type: string }
+    inflow: { $ref: '../../shared/schemas.yaml#/Money' }
+    outflow: { $ref: '../../shared/schemas.yaml#/Money' }
+    net: { $ref: '../../shared/schemas.yaml#/Money' }
+CashFlow:
+  type: object
+  additionalProperties: false
+  description: |
+    Direct method over cash-equivalent accounts (financial accounts of kind CASH, BANK, WALLET).
+    Transfers between cash-equivalent accounts are excluded; transfer fees count as operating.
+  required: [fromDate, toDate, openingCash, lines, netChange, closingCash, reconciles]
+  properties:
+    fromDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    toDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    openingCash: { $ref: '../../shared/schemas.yaml#/Money' }
+    lines: { type: array, items: { $ref: '#/CashFlowLine' } }
+    netChange: { $ref: '../../shared/schemas.yaml#/Money' }
+    closingCash: { $ref: '../../shared/schemas.yaml#/Money' }
+    reconciles: { type: boolean, description: 'openingCash + netChange = closingCash.' }
+TaxAccountSummary:
+  type: object
+  additionalProperties: false
+  required: [accountId, accountCode, accountName, debit, credit, net]
+  properties:
+    accountId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    accountCode: { type: string }
+    accountName: { type: string }
+    debit: { $ref: '../../shared/schemas.yaml#/Money' }
+    credit: { $ref: '../../shared/schemas.yaml#/Money' }
+    net: { $ref: '../../shared/schemas.yaml#/Money' }
+TaxSummary:
+  type: object
+  additionalProperties: false
+  description: Period movements of the OUTPUT_TAX and INPUT_TAX accounts. Not a certified filing.
+  required: [fromDate, toDate, outputTax, inputTax, netPayable]
+  properties:
+    fromDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    toDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    outputTax:
+      {
+        $ref: '#/TaxAccountSummary',
+        description: 'net = credit minus debit (tax collected less returns).',
+      }
+    inputTax:
+      { $ref: '#/TaxAccountSummary', description: 'net = debit minus credit (recoverable tax).' }
+    netPayable: { $ref: '../../shared/schemas.yaml#/Money' }
+CloseCheck:
+  type: object
+  additionalProperties: false
+  required: [code, label, status, detail]
+  properties:
+    code: { type: string }
+    label: { type: string }
+    status: { type: string, enum: [PASS, WARN, FAIL] }
+    detail: { type: string }
+CloseChecklist:
+  type: object
+  additionalProperties: false
+  required: [periodId, startDate, endDate, checks, readyToClose]
+  properties:
+    periodId: { $ref: '../../shared/schemas.yaml#/Uuid' }
+    startDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    endDate: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    checks: { type: array, items: { $ref: '#/CloseCheck' } }
+    readyToClose: { type: boolean, description: 'No FAIL checks.' }
+ReportId:
+  type: string
+  enum:
+    - sales-by-period
+    - sales-by-dimension
+    - tender-summary
+    - stock-valuation
+    - expiry
+    - low-stock
+    - dead-stock
+    - purchase-order-status
+    - grni-open
+    - purchases-by-vendor
+    - journal-register
+    - payroll-register
+    - employee-roster
+    - reconciliations
+ReportDefinition:
+  type: object
+  additionalProperties: false
+  required: [id, title, category, description, parameters, available]
+  properties:
+    id: { $ref: '#/ReportId' }
+    title: { type: string }
+    category:
+      { type: string, enum: [SALES, INVENTORY, PURCHASING, ACCOUNTING, PAYROLL, RECONCILIATION] }
+    description: { type: string }
+    parameters:
+      type: array
+      items: { type: string, enum: [fromDate, toDate, asOf, groupBy, warehouseId, days] }
+    groupByOptions: { type: array, items: { type: string } }
+    available: { type: boolean, description: 'The caller has the module permission it needs.' }
+ReportCatalog:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/ReportDefinition' } }
+ReportColumn:
+  type: object
+  additionalProperties: false
+  required: [key, label, type]
+  properties:
+    key: { type: string }
+    label: { type: string }
+    type: { type: string, enum: [text, date, integer, quantity, money, percent] }
+ReportTable:
+  type: object
+  additionalProperties: false
+  description: |
+    Tabular report. `totals` are computed over every row matching the filters (not just the page),
+    and equal the sum of the detail rows. Numeric cells are exact decimal strings. Cost and profit
+    columns are omitted without inventory.cost.read.
+  required: [reportId, title, scope, generatedAt, columns, rows, totals, page, pageSize, total]
+  properties:
+    reportId: { $ref: '#/ReportId' }
+    title: { type: string }
+    scope: { type: string, description: 'Cutoff, filters and data basis of the report.' }
+    generatedAt: { $ref: '../../shared/schemas.yaml#/Timestamp' }
+    columns: { type: array, items: { $ref: '#/ReportColumn' } }
+    rows:
+      type: array
+      items: { type: object, additionalProperties: { type: [string, 'null'] } }
+    totals: { type: object, additionalProperties: { type: [string, 'null'] } }
+    page: { type: integer, minimum: 1 }
+    pageSize: { type: integer, minimum: 1 }
+    total: { type: integer, minimum: 0 }
+DashboardMetric:
+  type: object
+  additionalProperties: false
+  required: [key, label, value, type, link]
+  properties:
+    key: { type: string }
+    label: { type: string }
+    value: { type: [string, 'null'] }
+    type: { type: string, enum: [money, integer, quantity, percent] }
+    link: { type: [string, 'null'] }
+DashboardAlert:
+  type: object
+  additionalProperties: false
+  required: [key, severity, message, link]
+  properties:
+    key: { type: string }
+    severity: { type: string, enum: [info, warning, critical] }
+    message: { type: string }
+    link: { type: [string, 'null'] }
+Dashboard:
+  type: object
+  additionalProperties: false
+  description: Live figures from posted data at generation time; sections the caller may not see are omitted.
+  required: [asOf, generatedAt, metrics, alerts, salesTrend]
+  properties:
+    asOf: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+    generatedAt: { $ref: '../../shared/schemas.yaml#/Timestamp' }
+    metrics: { type: array, items: { $ref: '#/DashboardMetric' } }
+    alerts: { type: array, items: { $ref: '#/DashboardAlert' } }
+    salesTrend:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [date, net, invoices]
+        properties:
+          date: { $ref: '../../shared/schemas.yaml#/BusinessDate' }
+          net: { $ref: '../../shared/schemas.yaml#/Money' }
+          invoices: { type: integer, minimum: 0 }

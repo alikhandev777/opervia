@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import {
   CustomerType,
@@ -25,6 +25,8 @@ import type {
   CreditTermList,
   Customer,
   CustomerList,
+  ImportPartiesRequest,
+  ImportResult,
   UpdateCustomerRequest,
   UpdateVendorRequest,
   Vendor,
@@ -65,6 +67,8 @@ export const getCreateVendorResponseMock = (overrideResponse: Partial<Extract<Ve
 export const getGetVendorResponseMock = (overrideResponse: Partial<Extract<Vendor, object>> = {}): Vendor => ({id: faker.string.uuid(), code: faker.helpers.fromRegExp("^[A-Z0-9][A-Z0-9_-]{0,31}$"), name: faker.string.alpha({length: {min: 10, max: 20}}), legalName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), taxRegistrationNo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), addressLine1: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), addressLine2: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), city: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), country: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), notes: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), status: faker.helpers.arrayElement(Object.values(EntityStatus)), isCustomer: faker.datatype.boolean(), creditTermId: faker.helpers.arrayElement([faker.string.uuid(), null]), bankDetailsVisible: faker.datatype.boolean(), bankName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), bankAccountTitle: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), bankAccountNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', version: faker.number.int({min: 1}), ...overrideResponse})
 
 export const getUpdateVendorResponseMock = (overrideResponse: Partial<Extract<Vendor, object>> = {}): Vendor => ({id: faker.string.uuid(), code: faker.helpers.fromRegExp("^[A-Z0-9][A-Z0-9_-]{0,31}$"), name: faker.string.alpha({length: {min: 10, max: 20}}), legalName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), taxRegistrationNo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), addressLine1: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), addressLine2: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), city: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), country: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), notes: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), status: faker.helpers.arrayElement(Object.values(EntityStatus)), isCustomer: faker.datatype.boolean(), creditTermId: faker.helpers.arrayElement([faker.string.uuid(), null]), bankDetailsVisible: faker.datatype.boolean(), bankName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), bankAccountTitle: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), bankAccountNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', version: faker.number.int({min: 1}), ...overrideResponse})
+
+export const getImportPartiesResponseMock = (overrideResponse: Partial<Extract<ImportResult, object>> = {}): ImportResult => ({dryRun: faker.datatype.boolean(), created: faker.number.int({min: 0}), skipped: faker.number.int({min: 0}), failed: faker.number.int({min: 0}), documentId: faker.helpers.arrayElement([faker.string.uuid(), null]), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({row: faker.number.int({min: 1}), status: faker.helpers.arrayElement(['VALID','CREATED','EXISTS','INVALID'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.helpers.arrayElement([faker.string.uuid(), null])})), ...overrideResponse})
 
 
 export const getListCreditTermsMockHandler = (overrideResponse?: CreditTermList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CreditTermList> | CreditTermList), options?: RequestHandlerOptions) => {
@@ -186,6 +190,18 @@ export const getUpdateVendorMockHandler = (overrideResponse?: Vendor | ((info: P
       })
   }, options)
 }
+
+export const getImportPartiesMockHandler = (overrideResponse?: ImportResult | ((info: Parameters<HttpResponseResolver<PathParams, ImportPartiesRequest>>[0]) => Promise<ImportResult> | ImportResult), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ImportPartiesRequest>('/api/v1/imports/parties', async (info: Parameters<HttpResponseResolver<PathParams, ImportPartiesRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportPartiesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getPartiesMock = () => [
   getListCreditTermsMockHandler(),
   getCreateCreditTermMockHandler(),
@@ -196,5 +212,6 @@ export const getPartiesMock = () => [
   getListVendorsMockHandler(),
   getCreateVendorMockHandler(),
   getGetVendorMockHandler(),
-  getUpdateVendorMockHandler()
+  getUpdateVendorMockHandler(),
+  getImportPartiesMockHandler()
 ]

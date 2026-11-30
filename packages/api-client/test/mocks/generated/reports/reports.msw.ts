@@ -11,9 +11,23 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
+import {
+  ReportId
+} from '@erp/contracts';
 import type {
+  AgingReport,
+  BalanceSheet,
+  CashFlow,
+  CloseChecklist,
+  Dashboard,
+  GeneralLedger,
+  PartyStatement,
+  ProfitAndLoss,
+  ReportCatalog,
+  ReportTable,
+  TaxSummary,
   TrialBalance
 } from '@erp/contracts';
 
@@ -33,6 +47,34 @@ import type {
 
 export const getGetTrialBalanceResponseMock = (overrideResponse: Partial<Extract<TrialBalance, object>> = {}): TrialBalance => ({fromDate: faker.date.past().toISOString().slice(0, 10), toDate: faker.date.past().toISOString().slice(0, 10), currency: faker.helpers.fromRegExp("^[A-Z]{3}$"), generatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({accountId: faker.string.uuid(), accountCode: faker.string.alpha({length: {min: 10, max: 20}}), accountName: faker.string.alpha({length: {min: 10, max: 20}}), accountType: faker.helpers.arrayElement(['ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE'] as const), openingDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), openingCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), periodDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), periodCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closingDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closingCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), totals: {openingDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), openingCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), periodDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), periodCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closingDebit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closingCredit: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, isBalanced: faker.datatype.boolean(), ...overrideResponse})
 
+export const getGetGeneralLedgerResponseMock = (overrideResponse: Partial<Extract<GeneralLedger, object>> = {}): GeneralLedger => ({accountId: faker.string.uuid(), accountCode: faker.string.alpha({length: {min: 10, max: 20}}), accountName: faker.string.alpha({length: {min: 10, max: 20}}), fromDate: faker.date.past().toISOString().slice(0, 10), toDate: faker.date.past().toISOString().slice(0, 10), openingBalance: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), totalDebit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), totalCredit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closingBalance: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({journalLineId: faker.string.uuid(), journalEntryId: faker.string.uuid(), entryNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), businessDate: faker.date.past().toISOString().slice(0, 10), description: faker.string.alpha({length: {min: 10, max: 20}}), sourceType: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), sourceId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), partyName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), debit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), balance: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), ...overrideResponse})
+
+export const getGetPartyStatementResponseMock = (overrideResponse: Partial<Extract<PartyStatement, object>> = {}): PartyStatement => ({partyId: faker.string.uuid(), partyCode: faker.string.alpha({length: {min: 10, max: 20}}), partyName: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['AR','AP'] as const), fromDate: faker.date.past().toISOString().slice(0, 10), toDate: faker.date.past().toISOString().slice(0, 10), openingBalance: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closingBalance: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({journalLineId: faker.string.uuid(), journalEntryId: faker.string.uuid(), entryNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), businessDate: faker.date.past().toISOString().slice(0, 10), description: faker.string.alpha({length: {min: 10, max: 20}}), sourceType: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), sourceId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), partyName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), debit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), balance: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), openItems: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), documentNumber: faker.string.alpha({length: {min: 10, max: 20}}), documentDate: faker.date.past().toISOString().slice(0, 10), dueDate: faker.date.past().toISOString().slice(0, 10), originalAmount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), outstandingAmount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), daysOverdue: faker.number.int()})), subledgerOutstanding: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), ...overrideResponse})
+
+export const getGetAgingReportResponseMock = (overrideResponse: Partial<Extract<AgingReport, object>> = {}): AgingReport => ({kind: faker.helpers.arrayElement(['AR','AP'] as const), asOf: faker.date.past().toISOString().slice(0, 10), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({partyId: faker.string.uuid(), partyCode: faker.string.alpha({length: {min: 10, max: 20}}), partyName: faker.string.alpha({length: {min: 10, max: 20}}), current: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), days1to30: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), days31to60: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), days61to90: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), over90: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), totals: {current: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), days1to30: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), days31to60: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), days61to90: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), over90: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, ...overrideResponse})
+
+export const getGetProfitAndLossResponseMock = (overrideResponse: Partial<Extract<ProfitAndLoss, object>> = {}): ProfitAndLoss => ({fromDate: faker.date.past().toISOString().slice(0, 10), toDate: faker.date.past().toISOString().slice(0, 10), revenue: {key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({accountId: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, costOfSales: {key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({accountId: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, grossProfit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), expenses: {key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({accountId: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, netProfit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), ...overrideResponse})
+
+export const getGetBalanceSheetResponseMock = (overrideResponse: Partial<Extract<BalanceSheet, object>> = {}): BalanceSheet => ({asOf: faker.date.past().toISOString().slice(0, 10), assets: {key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({accountId: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, liabilities: {key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({accountId: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, equity: {key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({accountId: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), total: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, currentEarnings: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), totalLiabilitiesAndEquity: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), isBalanced: faker.datatype.boolean(), ...overrideResponse})
+
+export const getGetCashFlowResponseMock = (overrideResponse: Partial<Extract<CashFlow, object>> = {}): CashFlow => ({fromDate: faker.date.past().toISOString().slice(0, 10), toDate: faker.date.past().toISOString().slice(0, 10), openingCash: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({category: faker.helpers.arrayElement(['OPERATING','INVESTING','FINANCING'] as const), label: faker.string.alpha({length: {min: 10, max: 20}}), inflow: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), outflow: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), net: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")})), netChange: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closingCash: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), reconciles: faker.datatype.boolean(), ...overrideResponse})
+
+export const getGetTaxSummaryResponseMock = (overrideResponse: Partial<Extract<TaxSummary, object>> = {}): TaxSummary => ({fromDate: faker.date.past().toISOString().slice(0, 10), toDate: faker.date.past().toISOString().slice(0, 10), outputTax: {accountId: faker.string.uuid(), accountCode: faker.string.alpha({length: {min: 10, max: 20}}), accountName: faker.string.alpha({length: {min: 10, max: 20}}), debit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), net: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, inputTax: {accountId: faker.string.uuid(), accountCode: faker.string.alpha({length: {min: 10, max: 20}}), accountName: faker.string.alpha({length: {min: 10, max: 20}}), debit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), net: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, netPayable: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), ...overrideResponse})
+
+export const getGetPeriodCloseChecklistResponseMock = (overrideResponse: Partial<Extract<CloseChecklist, object>> = {}): CloseChecklist => ({periodId: faker.string.uuid(), startDate: faker.date.past().toISOString().slice(0, 10), endDate: faker.date.past().toISOString().slice(0, 10), checks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({code: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['PASS','WARN','FAIL'] as const), detail: faker.string.alpha({length: {min: 10, max: 20}})})), readyToClose: faker.datatype.boolean(), ...overrideResponse})
+
+export const getListReportsResponseMock = (overrideResponse: Partial<Extract<ReportCatalog, object>> = {}): ReportCatalog => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.arrayElement(Object.values(ReportId)), title: faker.string.alpha({length: {min: 10, max: 20}}), category: faker.helpers.arrayElement(['SALES','INVENTORY','PURCHASING','ACCOUNTING','PAYROLL','RECONCILIATION'] as const), description: faker.string.alpha({length: {min: 10, max: 20}}), parameters: faker.helpers.arrayElements(['fromDate','toDate','asOf','groupBy','warehouseId','days'] as const), groupByOptions: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), available: faker.datatype.boolean()})), ...overrideResponse})
+
+export const getGetReportTableResponseMock = (overrideResponse: Partial<Extract<ReportTable, object>> = {}): ReportTable => ({reportId: faker.helpers.arrayElement(Object.values(ReportId)), title: faker.string.alpha({length: {min: 10, max: 20}}), scope: faker.string.alpha({length: {min: 10, max: 20}}), generatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', columns: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['text','date','integer','quantity','money','percent'] as const)})), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({
+        [faker.string.alphanumeric(5)]: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])
+      })), totals: {
+        [faker.string.alphanumeric(5)]: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])
+      }, page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
+
+export const getExportReportTableResponseMock = (): string => (faker.word.sample())
+
+export const getGetDashboardResponseMock = (overrideResponse: Partial<Extract<Dashboard, object>> = {}): Dashboard => ({asOf: faker.date.past().toISOString().slice(0, 10), generatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', metrics: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), type: faker.helpers.arrayElement(['money','integer','quantity','percent'] as const), link: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), alerts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), severity: faker.helpers.arrayElement(['info','warning','critical'] as const), message: faker.string.alpha({length: {min: 10, max: 20}}), link: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), salesTrend: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({date: faker.date.past().toISOString().slice(0, 10), net: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), invoices: faker.number.int({min: 0})})), ...overrideResponse})
+
 
 export const getGetTrialBalanceMockHandler = (overrideResponse?: TrialBalance | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TrialBalance> | TrialBalance), options?: RequestHandlerOptions) => {
   return http.get('/api/v1/reports/trial-balance', async (info: Parameters<HttpResponseResolver>[0]) => {
@@ -45,6 +87,163 @@ export const getGetTrialBalanceMockHandler = (overrideResponse?: TrialBalance | 
       })
   }, options)
 }
+
+export const getGetGeneralLedgerMockHandler = (overrideResponse?: GeneralLedger | ((info: Parameters<HttpResponseResolver>[0]) => Promise<GeneralLedger> | GeneralLedger), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/general-ledger', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetGeneralLedgerResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetPartyStatementMockHandler = (overrideResponse?: PartyStatement | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PartyStatement> | PartyStatement), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/party-statement', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetPartyStatementResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetAgingReportMockHandler = (overrideResponse?: AgingReport | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AgingReport> | AgingReport), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/aging', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAgingReportResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetProfitAndLossMockHandler = (overrideResponse?: ProfitAndLoss | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ProfitAndLoss> | ProfitAndLoss), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/profit-and-loss', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetProfitAndLossResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetBalanceSheetMockHandler = (overrideResponse?: BalanceSheet | ((info: Parameters<HttpResponseResolver>[0]) => Promise<BalanceSheet> | BalanceSheet), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/balance-sheet', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetBalanceSheetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetCashFlowMockHandler = (overrideResponse?: CashFlow | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CashFlow> | CashFlow), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/cash-flow', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetCashFlowResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetTaxSummaryMockHandler = (overrideResponse?: TaxSummary | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TaxSummary> | TaxSummary), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/tax-summary', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetTaxSummaryResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetPeriodCloseChecklistMockHandler = (overrideResponse?: CloseChecklist | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CloseChecklist> | CloseChecklist), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/close-checklist', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetPeriodCloseChecklistResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListReportsMockHandler = (overrideResponse?: ReportCatalog | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportCatalog> | ReportCatalog), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/catalog', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListReportsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportTableMockHandler = (overrideResponse?: ReportTable | ((info: Parameters<HttpResponseResolver<{ reportId: string }>>[0]) => Promise<ReportTable> | ReportTable), options?: RequestHandlerOptions) => {
+  return http.get<{ reportId: string }>('/api/v1/reports/tables/:reportId', async (info: Parameters<HttpResponseResolver<{ reportId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportTableResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getExportReportTableMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ reportId: string }>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+  return http.get<{ reportId: string }>('/api/v1/reports/tables/:reportId/csv', async (info: Parameters<HttpResponseResolver<{ reportId: string }>>[0]) => {
+
+  const resolvedBody = overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getExportReportTableResponseMock();
+    const textBody = typeof resolvedBody === 'string' ? resolvedBody : JSON.stringify(resolvedBody ?? null);
+    return HttpResponse.text(textBody,
+      { status: 200, headers: { 'Content-Type': 'text/csv' }
+      })
+  }, options)
+}
+
+export const getGetDashboardMockHandler = (overrideResponse?: Dashboard | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Dashboard> | Dashboard), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/reports/dashboard', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetDashboardResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getReportsMock = () => [
-  getGetTrialBalanceMockHandler()
+  getGetTrialBalanceMockHandler(),
+  getGetGeneralLedgerMockHandler(),
+  getGetPartyStatementMockHandler(),
+  getGetAgingReportMockHandler(),
+  getGetProfitAndLossMockHandler(),
+  getGetBalanceSheetMockHandler(),
+  getGetCashFlowMockHandler(),
+  getGetTaxSummaryMockHandler(),
+  getGetPeriodCloseChecklistMockHandler(),
+  getListReportsMockHandler(),
+  getGetReportTableMockHandler(),
+  getExportReportTableMockHandler(),
+  getGetDashboardMockHandler()
 ]

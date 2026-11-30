@@ -2,9 +2,15 @@ x-anchors:
   uuid: &uuid { $ref: '../../shared/schemas.yaml#/Uuid' }
   nullableUuid: &nullableUuid { type: [string, 'null'], format: uuid }
   qty: &qty { $ref: '../../shared/schemas.yaml#/Quantity' }
-  posQty: &posQty { type: string, pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$', description: 'Non-negative decimal.' }
+  posQty:
+    &posQty {
+      type: string,
+      pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$',
+      description: 'Non-negative decimal.',
+    }
   money: &money { $ref: '../../shared/schemas.yaml#/Money' }
-  nullableMoney: &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
+  nullableMoney:
+    &nullableMoney { type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
   date: &date { $ref: '../../shared/schemas.yaml#/BusinessDate' }
   ts: &ts { $ref: '../../shared/schemas.yaml#/Timestamp' }
   nullableTs: &nullableTs { type: [string, 'null'], format: date-time }
@@ -15,7 +21,20 @@ x-anchors:
 ShiftTotals:
   type: object
   additionalProperties: false
-  required: [salesCount, salesGross, cash, card, bank, wallet, credit, cashRefunds, otherRefunds, payIns, payOuts]
+  required:
+    [
+      salesCount,
+      salesGross,
+      cash,
+      card,
+      bank,
+      wallet,
+      credit,
+      cashRefunds,
+      otherRefunds,
+      payIns,
+      payOuts,
+    ]
   properties:
     salesCount: { type: integer, minimum: 0 }
     salesGross: *money
@@ -42,7 +61,28 @@ CashEvent:
 PosShift:
   type: object
   additionalProperties: false
-  required: [id, registerId, registerCode, branchId, warehouseId, cashierUserId, cashierName, status, businessDate, openedAt, openingFloat, closedAt, countedCash, expectedCash, variance, totals, cashEvents, notes, version]
+  required:
+    [
+      id,
+      registerId,
+      registerCode,
+      branchId,
+      warehouseId,
+      cashierUserId,
+      cashierName,
+      status,
+      businessDate,
+      openedAt,
+      openingFloat,
+      closedAt,
+      countedCash,
+      expectedCash,
+      variance,
+      totals,
+      cashEvents,
+      notes,
+      version,
+    ]
   properties:
     id: *uuid
     registerId: *uuid
@@ -57,7 +97,11 @@ PosShift:
     openingFloat: *money
     closedAt: *nullableTs
     countedCash: *nullableMoney
-    expectedCash: { type: string, description: 'Running expected drawer cash while open; snapshotted at close.' }
+    expectedCash:
+      {
+        type: string,
+        description: 'Running expected drawer cash while open; snapshotted at close.',
+      }
     variance: *nullableMoney
     totals: { $ref: '#/ShiftTotals' }
     cashEvents: { type: array, items: { $ref: '#/CashEvent' } }
@@ -66,7 +110,8 @@ PosShift:
 PosShiftSummary:
   type: object
   additionalProperties: false
-  required: [id, registerId, registerCode, cashierName, status, businessDate, openedAt, closedAt, variance]
+  required:
+    [id, registerId, registerCode, cashierName, status, businessDate, openedAt, closedAt, variance]
   properties:
     id: *uuid
     registerId: *uuid
@@ -109,21 +154,47 @@ CashEventRequest:
     type: { type: string, enum: [PAY_IN, PAY_OUT] }
     amount: *posQty
     reason: { type: string, minLength: 3, maxLength: 300 }
-    accountId: { $ref: '../../shared/schemas.yaml#/Uuid', description: 'Counter account (e.g. safe cash, petty expense).' }
+    accountId:
+      {
+        $ref: '../../shared/schemas.yaml#/Uuid',
+        description: 'Counter account (e.g. safe cash, petty expense).',
+      }
 
 PosQuoteRequest:
   type: object
   additionalProperties: false
-  required: [lines]
+  required: [shiftId, lines]
   properties:
-    shiftId: *nullableUuid
+    shiftId: *uuid
     customerId: *nullableUuid
     orderDiscount: *posQty
-    lines: { type: array, minItems: 1, maxItems: 300, items: { $ref: '../sales/schemas.yaml#/SaleLineInput' } }
+    lines:
+      {
+        type: array,
+        minItems: 1,
+        maxItems: 300,
+        items: { $ref: '../sales/schemas.yaml#/SaleLineInput' },
+      }
 PosQuoteLine:
   type: object
   additionalProperties: false
-  required: [variantId, sku, description, unitId, unitCode, quantity, listPrice, unitPrice, discount, orderDiscountShare, net, tax, gross, available]
+  required:
+    [
+      variantId,
+      sku,
+      description,
+      unitId,
+      unitCode,
+      quantity,
+      listPrice,
+      unitPrice,
+      discount,
+      orderDiscountShare,
+      net,
+      tax,
+      gross,
+      available,
+    ]
   properties:
     variantId: *uuid
     sku: { type: string }
@@ -138,20 +209,30 @@ PosQuoteLine:
     net: *money
     tax: *money
     gross: *money
-    available: { type: [string, 'null'], description: 'Sellable stock in the shift warehouse (base units); null for services.' }
+    available:
+      {
+        type: [string, 'null'],
+        description: 'Sellable stock in the shift warehouse (base units); null for services.',
+      }
 PosQuote:
   type: object
   additionalProperties: false
-  required: [currency, businessDate, lines, totals]
+  required: [currency, businessDate, quoteVersion, lines, totals]
   properties:
     currency: { $ref: '../../shared/schemas.yaml#/CurrencyCode' }
     businessDate: *date
+    quoteVersion:
+      {
+        type: string,
+        pattern: '^[a-f0-9]{64}$',
+        description: 'Economic snapshot fingerprint for later checkout revalidation; not an authorization token or stock reservation.',
+      }
     lines: { type: array, items: { $ref: '#/PosQuoteLine' } }
     totals: { $ref: '../sales/schemas.yaml#/SaleTotals' }
 PosCheckoutRequest:
   type: object
   additionalProperties: false
-  required: [shiftId, lines, tenders]
+  required: [shiftId, lines, tenders, quoteVersion, clientCommandId]
   description: |
     Server-side requote: prices, discounts, tax, stock and cost are recomputed; client totals are
     never trusted. Applied tenders + credit remainder = grand total; credit needs a non-walk-in
@@ -160,10 +241,30 @@ PosCheckoutRequest:
     shiftId: *uuid
     customerId: *nullableUuid
     salespersonUserId: *nullableUuid
+    exchangeReturnId:
+      {
+        type: [string, 'null'],
+        format: uuid,
+        description: 'Link this sale as the replacement side of an exchange (same customer and branch).',
+      }
     orderDiscount: *posQty
     notes: { type: [string, 'null'], maxLength: 500 }
+    overrideReason: { type: [string, 'null'], minLength: 3, maxLength: 300 }
+    clientCommandId:
+      {
+        type: string,
+        format: uuid,
+        description: 'Permanent client command identity; must equal Idempotency-Key.',
+      }
+    quoteVersion: { type: string, pattern: '^[a-f0-9]{64}$' }
     heldCartId: *nullableUuid
-    lines: { type: array, minItems: 1, maxItems: 300, items: { $ref: '../sales/schemas.yaml#/SaleLineInput' } }
+    lines:
+      {
+        type: array,
+        minItems: 1,
+        maxItems: 300,
+        items: { $ref: '../sales/schemas.yaml#/SaleLineInput' },
+      }
     tenders: { type: array, maxItems: 10, items: { $ref: '../sales/schemas.yaml#/TenderInput' } }
 
 HeldCart:
@@ -174,7 +275,7 @@ HeldCart:
     id: *uuid
     registerId: *uuid
     label: { type: string }
-    cart: { $ref: '../../shared/schemas.yaml#/JsonObject' }
+    cart: { $ref: '#/HeldCartPayload' }
     createdAt: *ts
 HeldCartList:
   type: object
@@ -189,4 +290,20 @@ HoldCartRequest:
   properties:
     registerId: *uuid
     label: { type: string, minLength: 1, maxLength: 100 }
-    cart: { $ref: '../../shared/schemas.yaml#/JsonObject' }
+    cart: { $ref: '#/HeldCartPayload' }
+
+HeldCartPayload:
+  type: object
+  additionalProperties: false
+  description: Draft sales inputs only; no tenders, card details, computed totals or stock reservations.
+  required: [lines]
+  properties:
+    customerId: *nullableUuid
+    orderDiscount: *posQty
+    lines:
+      {
+        type: array,
+        minItems: 1,
+        maxItems: 300,
+        items: { $ref: '../sales/schemas.yaml#/SaleLineInput' },
+      }

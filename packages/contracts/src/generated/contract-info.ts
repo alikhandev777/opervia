@@ -4,5 +4,5 @@
  */
 export const contractInfo = {
   title: "ERP API",
-  version: "0.5.0",
+  version: "0.8.0-alpha.1",
 } as const;

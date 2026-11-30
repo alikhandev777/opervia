@@ -2,7 +2,11 @@ import { Badge, Dialog, DialogContent } from '@erp/ui';
 import type { ReactNode } from 'react';
 
 export function StatusPill({ status }: { status: 'ACTIVE' | 'INACTIVE' }) {
-  return <Badge tone={status === 'ACTIVE' ? 'success' : 'neutral'}>{status === 'ACTIVE' ? 'Active' : 'Inactive'}</Badge>;
+  return (
+    <Badge tone={status === 'ACTIVE' ? 'success' : 'neutral'}>
+      {status === 'ACTIVE' ? 'Active' : 'Inactive'}
+    </Badge>
+  );
 }
 
 /** Small modal wrapper used by catalog editors. */

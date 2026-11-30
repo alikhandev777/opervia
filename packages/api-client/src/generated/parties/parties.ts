@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type {
   BadRequestResponse,
@@ -24,6 +24,8 @@ import type {
   Customer,
   CustomerList,
   ForbiddenResponse,
+  ImportPartiesRequest,
+  ImportResult,
   InternalErrorResponse,
   ListCustomersParams,
   ListVendorsParams,
@@ -973,4 +975,79 @@ export const useUpdateVendor = <TError = ErrorType<BadRequestResponse | Unauthor
         TContext
       > => {
       return useMutation(getUpdateVendorMutationOptions(options), queryClient);
+    }
+    export const getImportPartiesUrl = () => {
+
+
+
+
+  return `/imports/parties`
+}
+
+/**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import customers and vendors from spreadsheet rows
+ */
+export const importParties = async (importPartiesRequest: ImportPartiesRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResult> => {
+
+  return apiFetch<ImportResult>(getImportPartiesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(importPartiesRequest)
+  }
+);}
+
+
+
+
+
+export const getImportPartiesMutationKey = () => ['importParties'] as const;
+
+export const getImportPartiesMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importParties>>, TError,ImportPartiesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importParties>>, TError,ImportPartiesMutationVariables, TContext> => {
+
+const mutationKey = getImportPartiesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importParties>>, ImportPartiesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importParties(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportPartiesMutationResult = NonNullable<Awaited<ReturnType<typeof importParties>>>
+    export type ImportPartiesMutationBody = ImportPartiesRequest
+    export type ImportPartiesMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type ImportPartiesMutationVariables = {data: ImportPartiesRequest}
+
+    /**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import customers and vendors from spreadsheet rows
+ */
+export const useImportParties = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importParties>>, TError,ImportPartiesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importParties>>,
+        TError,
+        ImportPartiesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportPartiesMutationOptions(options), queryClient);
     }

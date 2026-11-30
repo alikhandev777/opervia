@@ -7,11 +7,16 @@ import { AuditService } from '../../../core/platform/audit.service.ts';
 import { NumberingService } from '../../../core/platform/numbering.service.ts';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
 import { TenantSettingsService } from '../../../core/tenancy/tenant-settings.service.ts';
-import { OpenItemsService, PostingService, type SystemJournalLine } from '../../accounting/public.ts';
+import {
+  OpenItemsService,
+  PostingService,
+  type SystemJournalLine,
+} from '../../accounting/public.ts';
 import { InventoryEngine } from '../../inventory/public.ts';
 import { PartiesService } from '../../parties/public.ts';
+import { CommissionsService } from '../../commissions/public.ts';
 import { SalesRepository } from '../infrastructure/sales.repository.ts';
-import { SalePricingService, type SaleLineRequest } from './sale-pricing.service.ts';
+import { SalePricingService, quoteVersion, type SaleLineRequest } from './sale-pricing.service.ts';
 
 type D = InstanceType<typeof ExactDecimal>;
 const dec = (v: string | number) => new ExactDecimal(v);
@@ -30,6 +35,8 @@ export const TENDER_ACCOUNT: Record<TenderMethod, string> = {
 };
 
 export interface SaleCommand {
+  invoiceId: string;
+  expectedQuoteVersion?: string;
   channel: 'POS' | 'BACK_OFFICE';
   businessDate: string;
   branchId: string;
@@ -38,8 +45,10 @@ export interface SaleCommand {
   shiftId: string | null;
   customerId?: string | null;
   salespersonUserId?: string | null;
+  exchangeReturnId?: string | null;
   orderDiscount?: string | null;
   notes?: string | null;
+  overrideReason?: string | null;
   lines: SaleLineRequest[];
   tenders: TenderRequest[];
 }
@@ -52,24 +61,52 @@ export function validateTenders(tenders: TenderRequest[], allowCash: boolean, mi
     const n = i + 1;
     const amount = dec(t.amount);
     if (amount.lte(0) || amount.decimalPlaces() > minorUnits) {
-      throw AppError.unprocessable('INVALID_TENDER', `Tender ${n}: the amount must be positive with at most ${minorUnits} decimals.`);
+      throw AppError.unprocessable(
+        'INVALID_TENDER',
+        `Tender ${n}: the amount must be positive with at most ${minorUnits} decimals.`,
+      );
     }
-    if (t.method === 'CASH' && !allowCash) throw AppError.unprocessable('CASH_REQUIRES_SHIFT', 'Cash is taken only on an open register shift.');
+    if (t.method === 'CASH' && !allowCash)
+      throw AppError.unprocessable(
+        'CASH_REQUIRES_SHIFT',
+        'Cash is taken only on an open register shift.',
+      );
     let tendered: D | null = null;
     let lineChange = dec(0);
     if (t.method === 'CASH') {
       tendered = t.tendered ? dec(t.tendered) : amount;
-      if (tendered.lt(amount)) throw AppError.unprocessable('INVALID_TENDER', `Tender ${n}: cash received is less than the amount applied.`);
+      if (
+        tendered.decimalPlaces() > minorUnits ||
+        tendered.gte('100000000000000') ||
+        tendered.lt(amount)
+      )
+        throw AppError.unprocessable(
+          'INVALID_TENDER',
+          `Tender ${n}: cash received is less than the amount applied.`,
+        );
       lineChange = tendered.minus(amount);
     } else {
       if (t.tendered && !dec(t.tendered).eq(amount)) {
-        throw AppError.unprocessable('CHANGE_FROM_NON_CASH', `Tender ${n}: change can only come from cash.`);
+        throw AppError.unprocessable(
+          'CHANGE_FROM_NON_CASH',
+          `Tender ${n}: change can only come from cash.`,
+        );
       }
-      if (!t.reference?.trim()) throw AppError.unprocessable('REFERENCE_REQUIRED', `Tender ${n}: enter the ${t.method.toLowerCase()} transaction reference.`);
+      if (!t.reference?.trim())
+        throw AppError.unprocessable(
+          'REFERENCE_REQUIRED',
+          `Tender ${n}: enter the ${t.method.toLowerCase()} transaction reference.`,
+        );
     }
     applied = applied.plus(amount);
     change = change.plus(lineChange);
-    return { method: t.method, amount, tendered, change: lineChange, reference: t.reference?.trim() || null };
+    return {
+      method: t.method,
+      amount,
+      tendered,
+      change: lineChange,
+      reference: t.reference?.trim() || null,
+    };
   });
   return { tenders: normalized, applied, change };
 }
@@ -98,6 +135,7 @@ export class SalesPostingService {
     private readonly numbering: NumberingService,
     private readonly tenant: TenantSettingsService,
     private readonly audit: AuditService,
+    private readonly commissions: CommissionsService,
   ) {}
 
   async post(tx: TransactionContext, auth: OrgAuthContext, cmd: SaleCommand): Promise<string> {
@@ -106,6 +144,35 @@ export class SalesPostingService {
     const minor = settings.currencyMinorUnits;
     const customer = await this.parties.customerForSale(tx, orgId, cmd.customerId, true);
     await this.posting.assertPostingDate(tx, orgId, cmd.businessDate, auth);
+    const salespersonUserId = cmd.salespersonUserId ?? auth.userId;
+    if (
+      salespersonUserId !== auth.userId &&
+      !(await this.repository.salespeople(tx, orgId, salespersonUserId)).length
+    )
+      throw AppError.unprocessable(
+        'INVALID_SALESPERSON',
+        'The salesperson is not an active member of this organization.',
+      );
+    if (cmd.exchangeReturnId) {
+      const ex = await this.repository.exchangeCandidate(tx, orgId, cmd.exchangeReturnId);
+      if (!ex || ex.ret.branchId !== cmd.branchId) throw AppError.notFound('Sales return');
+      if (ex.ret.kind !== 'RETURN' || ex.ret.customerId !== customer.id)
+        throw AppError.unprocessable(
+          'INVALID_EXCHANGE',
+          'An exchange links a return of the same customer (voids cannot be exchanged).',
+        );
+      if (ex.linked)
+        throw AppError.conflict(
+          'EXCHANGE_ALREADY_LINKED',
+          'This return already has an exchange sale.',
+        );
+      if (cmd.businessDate < ex.ret.businessDate)
+        throw AppError.unprocessable(
+          'INVALID_EXCHANGE',
+          'Exchange sale cannot predate the return.',
+        );
+    }
+    const header = await this.repository.receiptHeader(tx, orgId, cmd.branchId, auth.userId);
     const priced = await this.pricing.price(tx, orgId, {
       businessDate: cmd.businessDate,
       priceListId: customer.priceListId,
@@ -113,14 +180,59 @@ export class SalesPostingService {
       lines: cmd.lines,
       permissions: auth.permissions,
       minorUnits: minor,
+      roundingMode: settings.roundingMode,
     });
+    if (
+      cmd.channel === 'POS' &&
+      (!cmd.shiftId ||
+        cmd.expectedQuoteVersion !==
+          quoteVersion(
+            { orgId, shiftId: cmd.shiftId, customerId: customer.id, date: cmd.businessDate },
+            priced,
+          ))
+    ) {
+      throw AppError.conflict(
+        'QUOTE_CHANGED',
+        'Prices or taxes changed. Request and review a new quote before payment.',
+      );
+    }
+    if (
+      (dec(priced.totals.discount).gt(0) ||
+        priced.lines.some((l) => !l.unitPrice.eq(l.listPrice))) &&
+      !cmd.overrideReason?.trim()
+    ) {
+      throw AppError.unprocessable(
+        'OVERRIDE_REASON_REQUIRED',
+        'Record the reason for the discount or price override.',
+      );
+    }
     const gross = dec(priced.totals.gross);
     const { tenders, applied, change } = validateTenders(cmd.tenders, cmd.channel === 'POS', minor);
-    if (applied.gt(gross)) throw AppError.unprocessable('TENDER_EXCEEDS_TOTAL', `Tenders ${applied.toFixed(minor)} exceed the total ${gross.toFixed(minor)}.`);
+    if (applied.gt(gross))
+      throw AppError.unprocessable(
+        'TENDER_EXCEEDS_TOTAL',
+        `Tenders ${applied.toFixed(minor)} exceed the total ${gross.toFixed(minor)}.`,
+      );
     const credit = gross.minus(applied);
     if (credit.gt(0)) {
-      if (!auth.permissions.has('sales.credit')) throw new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: sales.credit');
-      if (customer.isWalkIn) throw AppError.unprocessable('WALK_IN_NO_CREDIT', 'A walk-in customer must pay in full; select a credit customer.');
+      if (!auth.permissions.has('sales.credit'))
+        throw new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'Forbidden',
+          'Missing permission: sales.credit',
+        );
+      if (customer.isWalkIn)
+        throw AppError.unprocessable(
+          'WALK_IN_NO_CREDIT',
+          'A walk-in customer must pay in full; select a credit customer.',
+        );
+      if (await this.openItems.hasOverdueReceivable(tx, orgId, customer.id, cmd.businessDate)) {
+        throw AppError.unprocessable(
+          'OVERDUE_RECEIVABLE',
+          'Clear overdue customer invoices before extending new credit.',
+        );
+      }
       const outstanding = await this.openItems.outstanding(tx, orgId, 'AR', customer.id);
       if (outstanding.plus(credit).gt(customer.creditLimit)) {
         throw AppError.unprocessable(
@@ -130,7 +242,7 @@ export class SalesPostingService {
       }
     }
 
-    const invoiceId = newId();
+    const invoiceId = cmd.invoiceId;
     const documentNumber = await this.numbering.next(tx, {
       orgId,
       documentType: 'SALES_INVOICE',
@@ -138,8 +250,18 @@ export class SalesPostingService {
       periodKey: cmd.businessDate.slice(0, 4),
     });
     const lineIds = priced.lines.map(() => newId());
-    const cogsByLine = new Map<number, { cogs: D; allocations: { lotId: string | null; quantity: string; value: string; returned: string }[] }>();
-    const order = priced.lines.map((l, i) => i).sort((a, b) => priced.lines[a]!.variantId.localeCompare(priced.lines[b]!.variantId) || a - b);
+    const cogsByLine = new Map<
+      number,
+      {
+        cogs: D;
+        allocations: { lotId: string | null; quantity: string; value: string; returned: string }[];
+      }
+    >();
+    const order = priced.lines
+      .map((l, i) => i)
+      .sort(
+        (a, b) => priced.lines[a]!.variantId.localeCompare(priced.lines[b]!.variantId) || a - b,
+      );
     for (const i of order) {
       const line = priced.lines[i]!;
       if (line.productType !== 'STOCK') {
@@ -164,21 +286,42 @@ export class SalesPostingService {
       });
       cogsByLine.set(i, {
         cogs: issued.value,
-        allocations: issued.allocations.map((a) => ({ lotId: a.lotId, quantity: a.quantity.toFixed(6), value: a.value.toFixed(6), returned: '0' })),
+        allocations: issued.allocations.map((a) => ({
+          lotId: a.lotId,
+          quantity: a.quantity.toFixed(6),
+          value: a.value.toFixed(6),
+          returned: '0',
+        })),
       });
     }
     const cogsTotal = [...cogsByLine.values()].reduce((s, c) => s.plus(c.cogs), dec(0));
-    const byMethod = (m: TenderMethod) => tenders.filter((t) => t.method === m).reduce((s, t) => s.plus(t.amount), dec(0));
-    if (gross.isZero() && cogsTotal.isZero()) throw AppError.unprocessable('EMPTY_SALE', 'The sale has no value.');
+    const byMethod = (m: TenderMethod) =>
+      tenders.filter((t) => t.method === m).reduce((s, t) => s.plus(t.amount), dec(0));
+    if (gross.isZero() && cogsTotal.isZero())
+      throw AppError.unprocessable('EMPTY_SALE', 'The sale has no value.');
 
     const lines: SystemJournalLine[] = [
-      { mappingKey: 'ACCOUNTS_RECEIVABLE', amount: gross, partyId: customer.id, description: 'Sale' },
+      {
+        mappingKey: 'ACCOUNTS_RECEIVABLE',
+        amount: gross,
+        partyId: customer.id,
+        description: 'Sale',
+      },
       { mappingKey: 'SALES_REVENUE', amount: dec(priced.totals.net).negated() },
       { mappingKey: 'OUTPUT_TAX', amount: dec(priced.totals.tax).negated() },
       { mappingKey: 'COST_OF_GOODS_SOLD', amount: cogsTotal },
       { mappingKey: 'INVENTORY', amount: cogsTotal.negated() },
-      ...(['CASH', 'CARD', 'BANK', 'WALLET'] as const).map((m) => ({ mappingKey: TENDER_ACCOUNT[m], amount: byMethod(m), description: `${m.toLowerCase()} received` })),
-      { mappingKey: 'ACCOUNTS_RECEIVABLE', amount: applied.negated(), partyId: customer.id, description: 'Settled at sale' },
+      ...(['CASH', 'CARD', 'BANK', 'WALLET'] as const).map((m) => ({
+        mappingKey: TENDER_ACCOUNT[m],
+        amount: byMethod(m),
+        description: `${m.toLowerCase()} received`,
+      })),
+      {
+        mappingKey: 'ACCOUNTS_RECEIVABLE',
+        amount: applied.negated(),
+        partyId: customer.id,
+        description: 'Settled at sale',
+      },
     ];
     const journal = await this.posting.postSystem(
       tx,
@@ -207,7 +350,15 @@ export class SalesPostingService {
           registerId: cmd.registerId,
           shiftId: cmd.shiftId,
           customerId: customer.id,
-          salespersonUserId: cmd.salespersonUserId ?? null,
+          salespersonUserId,
+          exchangeReturnId: cmd.exchangeReturnId ?? null,
+          headerSnapshot: {
+            ...header,
+            customerName: customer.name,
+            customerLegalName: customer.legalName ?? null,
+            customerTaxRegistrationNo: customer.taxRegistrationNo ?? null,
+            customerAddress: customer.address ?? null,
+          },
           businessDate: cmd.businessDate,
           currency: priced.currency,
           lineAmountTotal: priced.totals.lineAmount,
@@ -261,8 +412,16 @@ export class SalesPostingService {
         })),
       );
     } catch (error) {
+      if (isPgError(error, PG.uniqueViolation, 'sales_invoices_exchange_uq'))
+        throw AppError.conflict(
+          'EXCHANGE_ALREADY_LINKED',
+          'This return already has an exchange sale.',
+        );
       if (isPgError(error, PG.uniqueViolation, 'sales_tenders_reference_uq')) {
-        throw AppError.conflict('DUPLICATE_TENDER_REFERENCE', 'This card, wallet or bank reference was already used.');
+        throw AppError.conflict(
+          'DUPLICATE_TENDER_REFERENCE',
+          'This card, wallet or bank reference was already used.',
+        );
       }
       throw error;
     }
@@ -286,6 +445,7 @@ export class SalesPostingService {
       branchId: cmd.branchId,
       actorUserId: auth.userId,
       action: 'sales_invoice.posted',
+      reason: cmd.overrideReason?.trim() || null,
       entityType: 'sales_invoice',
       entityId: invoiceId,
       correlationId: auth.requestId ?? null,
@@ -296,7 +456,24 @@ export class SalesPostingService {
         paid: applied.toFixed(minor),
         credit: credit.toFixed(minor),
         shiftId: cmd.shiftId,
+        salespersonUserId,
+        exchangeReturnId: cmd.exchangeReturnId ?? null,
       },
+    });
+    // Commission is earned atomically with the sale (spec §10.1/§10.3).
+    await this.commissions.accrueSale(tx, orgId, auth, {
+      invoiceId,
+      documentNumber,
+      businessDate: cmd.businessDate,
+      branchId: cmd.branchId,
+      salespersonUserId,
+      lines: priced.lines.map((l, i) => ({
+        lineId: lineIds[i]!,
+        variantId: l.variantId,
+        net: l.net,
+        cogs: cogsByLine.get(i)!.cogs.toFixed(6),
+        baseQuantity: l.baseQuantity.toFixed(6),
+      })),
     });
     return invoiceId;
   }

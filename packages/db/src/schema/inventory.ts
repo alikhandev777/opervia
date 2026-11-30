@@ -30,11 +30,17 @@ const orgRef = () =>
     .notNull()
     .references(() => organizations.id, { onDelete: 'restrict' });
 const variantFk = (name: string, t: { orgId: never; variantId: never }) =>
-  foreignKey({ name, columns: [t.orgId, t.variantId], foreignColumns: [productVariants.orgId, productVariants.id] }).onDelete(
-    'restrict',
-  );
+  foreignKey({
+    name,
+    columns: [t.orgId, t.variantId],
+    foreignColumns: [productVariants.orgId, productVariants.id],
+  }).onDelete('restrict');
 const warehouseFk = (name: string, orgId: never, warehouseId: never) =>
-  foreignKey({ name, columns: [orgId, warehouseId], foreignColumns: [warehouses.orgId, warehouses.id] }).onDelete('restrict');
+  foreignKey({
+    name,
+    columns: [orgId, warehouseId],
+    foreignColumns: [warehouses.orgId, warehouses.id],
+  }).onDelete('restrict');
 
 export const MOVEMENT_TYPES = [
   'OPENING',
@@ -75,7 +81,10 @@ export const inventoryLots = pgTable(
     index('inventory_lots_expiry_idx').on(t.orgId, t.expiryDate),
     check('inventory_lots_number_chk', sql`length(btrim(${t.lotNumber})) between 1 and 64`),
     check('inventory_lots_status_chk', sql`${t.status} in ('ACTIVE', 'QUARANTINE', 'BLOCKED')`),
-    check('inventory_lots_dates_chk', sql`${t.manufactureDate} is null or ${t.expiryDate} is null or ${t.expiryDate} >= ${t.manufactureDate}`),
+    check(
+      'inventory_lots_dates_chk',
+      sql`${t.manufactureDate} is null or ${t.expiryDate} is null or ${t.expiryDate} >= ${t.manufactureDate}`,
+    ),
   ],
 );
 
@@ -92,12 +101,16 @@ export const stockBalances = pgTable(
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    unique('stock_balances_key_uq').on(t.orgId, t.warehouseId, t.variantId, t.lotId).nullsNotDistinct(),
+    unique('stock_balances_key_uq')
+      .on(t.orgId, t.warehouseId, t.variantId, t.lotId)
+      .nullsNotDistinct(),
     warehouseFk('stock_balances_warehouse_fk', t.orgId as never, t.warehouseId as never),
     variantFk('stock_balances_variant_fk', t as never),
-    foreignKey({ name: 'stock_balances_lot_fk', columns: [t.orgId, t.lotId], foreignColumns: [inventoryLots.orgId, inventoryLots.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'stock_balances_lot_fk',
+      columns: [t.orgId, t.lotId],
+      foreignColumns: [inventoryLots.orgId, inventoryLots.id],
+    }).onDelete('restrict'),
     index('stock_balances_variant_idx').on(t.orgId, t.variantId),
     check('stock_balances_nonnegative_chk', sql`${t.quantity} >= 0`),
   ],
@@ -156,12 +169,21 @@ export const stockMovements = pgTable(
   },
   (t) => [
     unique('stock_movements_org_id_uq').on(t.orgId, t.id),
-    unique('stock_movements_source_uq').on(t.orgId, t.sourceType, t.sourceId, t.sourceLineId, t.allocationIndex, t.movementType),
+    unique('stock_movements_source_uq').on(
+      t.orgId,
+      t.sourceType,
+      t.sourceId,
+      t.sourceLineId,
+      t.allocationIndex,
+      t.movementType,
+    ),
     warehouseFk('stock_movements_warehouse_fk', t.orgId as never, t.warehouseId as never),
     variantFk('stock_movements_variant_fk', t as never),
-    foreignKey({ name: 'stock_movements_lot_fk', columns: [t.orgId, t.lotId], foreignColumns: [inventoryLots.orgId, inventoryLots.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'stock_movements_lot_fk',
+      columns: [t.orgId, t.lotId],
+      foreignColumns: [inventoryLots.orgId, inventoryLots.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'stock_movements_journal_fk',
       columns: [t.orgId, t.journalEntryId],
@@ -170,7 +192,10 @@ export const stockMovements = pgTable(
     index('stock_movements_item_idx').on(t.orgId, t.warehouseId, t.variantId, t.businessDate),
     index('stock_movements_date_idx').on(t.orgId, t.businessDate),
     index('stock_movements_source_idx').on(t.orgId, t.sourceType, t.sourceId),
-    check('stock_movements_type_chk', sql.raw(`movement_type in (${MOVEMENT_TYPES.map((m) => `'${m}'`).join(', ')})`)),
+    check(
+      'stock_movements_type_chk',
+      sql.raw(`movement_type in (${MOVEMENT_TYPES.map((m) => `'${m}'`).join(', ')})`),
+    ),
     check('stock_movements_alloc_chk', sql`${t.allocationIndex} >= 0`),
     check('stock_movements_cost_chk', sql`${t.unitCost} >= 0`),
     check(
@@ -227,7 +252,10 @@ export const stockAdjustments = pgTable(
     check('stock_adjustments_kind_chk', sql`${t.kind} in ('OPENING', 'ADJUSTMENT', 'WRITE_OFF')`),
     check('stock_adjustments_status_chk', sql`${t.status} in ('DRAFT', 'POSTED', 'CANCELLED')`),
     check('stock_adjustments_reason_chk', sql`length(btrim(${t.reason})) between 1 and 300`),
-    check('stock_adjustments_posted_chk', sql`${t.status} <> 'POSTED' or (${t.documentNumber} is not null and ${t.postedAt} is not null)`),
+    check(
+      'stock_adjustments_posted_chk',
+      sql`${t.status} <> 'POSTED' or (${t.documentNumber} is not null and ${t.postedAt} is not null)`,
+    ),
   ],
 );
 
@@ -257,9 +285,11 @@ export const stockAdjustmentLines = pgTable(
       foreignColumns: [stockAdjustments.orgId, stockAdjustments.id],
     }).onDelete('cascade'),
     variantFk('stock_adjustment_lines_variant_fk', t as never),
-    foreignKey({ name: 'stock_adjustment_lines_lot_fk', columns: [t.orgId, t.lotId], foreignColumns: [inventoryLots.orgId, inventoryLots.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'stock_adjustment_lines_lot_fk',
+      columns: [t.orgId, t.lotId],
+      foreignColumns: [inventoryLots.orgId, inventoryLots.id],
+    }).onDelete('restrict'),
     check('stock_adjustment_lines_qty_chk', sql`${t.quantity} <> 0`),
     check('stock_adjustment_lines_cost_chk', sql`${t.unitCost} is null or ${t.unitCost} >= 0`),
   ],
@@ -287,7 +317,10 @@ export const stockTransfers = pgTable(
     warehouseFk('stock_transfers_from_fk', t.orgId as never, t.fromWarehouseId as never),
     warehouseFk('stock_transfers_to_fk', t.orgId as never, t.toWarehouseId as never),
     index('stock_transfers_status_idx').on(t.orgId, t.status),
-    check('stock_transfers_status_chk', sql`${t.status} in ('DRAFT', 'DISPATCHED', 'RECEIVED', 'CANCELLED')`),
+    check(
+      'stock_transfers_status_chk',
+      sql`${t.status} in ('DRAFT', 'DISPATCHED', 'RECEIVED', 'CANCELLED')`,
+    ),
     check('stock_transfers_distinct_chk', sql`${t.fromWarehouseId} <> ${t.toWarehouseId}`),
   ],
 );
@@ -313,9 +346,11 @@ export const stockTransferLines = pgTable(
       foreignColumns: [stockTransfers.orgId, stockTransfers.id],
     }).onDelete('cascade'),
     variantFk('stock_transfer_lines_variant_fk', t as never),
-    foreignKey({ name: 'stock_transfer_lines_lot_fk', columns: [t.orgId, t.lotId], foreignColumns: [inventoryLots.orgId, inventoryLots.id] }).onDelete(
-      'restrict',
-    ),
+    foreignKey({
+      name: 'stock_transfer_lines_lot_fk',
+      columns: [t.orgId, t.lotId],
+      foreignColumns: [inventoryLots.orgId, inventoryLots.id],
+    }).onDelete('restrict'),
     check('stock_transfer_lines_qty_chk', sql`${t.quantity} > 0`),
   ],
 );
@@ -360,7 +395,10 @@ export const stockCounts = pgTable(
     unique('stock_counts_org_id_uq').on(t.orgId, t.id),
     unique('stock_counts_number_uq').on(t.orgId, t.documentNumber),
     warehouseFk('stock_counts_warehouse_fk', t.orgId as never, t.warehouseId as never),
-    check('stock_counts_status_chk', sql`${t.status} in ('DRAFT', 'SUBMITTED', 'POSTED', 'CANCELLED')`),
+    check(
+      'stock_counts_status_chk',
+      sql`${t.status} in ('DRAFT', 'SUBMITTED', 'POSTED', 'CANCELLED')`,
+    ),
   ],
 );
 
@@ -383,10 +421,15 @@ export const stockCountLines = pgTable(
       foreignColumns: [stockCounts.orgId, stockCounts.id],
     }).onDelete('cascade'),
     variantFk('stock_count_lines_variant_fk', t as never),
-    foreignKey({ name: 'stock_count_lines_lot_fk', columns: [t.orgId, t.lotId], foreignColumns: [inventoryLots.orgId, inventoryLots.id] }).onDelete(
-      'restrict',
+    foreignKey({
+      name: 'stock_count_lines_lot_fk',
+      columns: [t.orgId, t.lotId],
+      foreignColumns: [inventoryLots.orgId, inventoryLots.id],
+    }).onDelete('restrict'),
+    check(
+      'stock_count_lines_qty_chk',
+      sql`${t.expectedQuantity} >= 0 and (${t.countedQuantity} is null or ${t.countedQuantity} >= 0)`,
     ),
-    check('stock_count_lines_qty_chk', sql`${t.expectedQuantity} >= 0 and (${t.countedQuantity} is null or ${t.countedQuantity} >= 0)`),
   ],
 );
 

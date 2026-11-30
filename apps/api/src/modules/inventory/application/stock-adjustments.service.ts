@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { SaveStockAdjustmentRequest, StockAdjustment, StockAdjustmentList } from '@erp/contracts';
+import type {
+  SaveStockAdjustmentRequest,
+  StockAdjustment,
+  StockAdjustmentList,
+} from '@erp/contracts';
 import type { Database, TransactionContext } from '@erp/db';
 import { ExactDecimal } from '@erp/domain';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
@@ -18,7 +22,11 @@ import { InventoryEngine } from './inventory-engine.service.ts';
 type Db = Database | TransactionContext;
 type Kind = StockAdjustment['kind'];
 const PREFIX: Record<Kind, string> = { OPENING: 'OPN', ADJUSTMENT: 'ADJ', WRITE_OFF: 'WOF' };
-const OFFSET: Record<Kind, string> = { OPENING: 'OPENING_BALANCE_EQUITY', ADJUSTMENT: 'INVENTORY_ADJUSTMENT', WRITE_OFF: 'INVENTORY_ADJUSTMENT' };
+const OFFSET: Record<Kind, string> = {
+  OPENING: 'OPENING_BALANCE_EQUITY',
+  ADJUSTMENT: 'INVENTORY_ADJUSTMENT',
+  WRITE_OFF: 'INVENTORY_ADJUSTMENT',
+};
 const D = (v: string | number) => new ExactDecimal(v);
 
 /**
@@ -49,7 +57,12 @@ export class StockAdjustmentsService {
     if (!found) throw AppError.notFound('Stock adjustment');
     await this.context.warehouse(db, auth, found.doc.warehouseId, false);
     const settings = await this.tenant.get(db, auth.organizationId);
-    const labels = await this.context.labels(db, auth.organizationId, found.lines.map((l) => l.variantId), found.lines.map((l) => l.lotId));
+    const labels = await this.context.labels(
+      db,
+      auth.organizationId,
+      found.lines.map((l) => l.variantId),
+      found.lines.map((l) => l.lotId),
+    );
     const costs = this.costsVisible(auth);
     const { doc } = found;
     return {
@@ -84,7 +97,12 @@ export class StockAdjustmentsService {
     filters: { status?: string; kind?: string; warehouseId?: string },
     page: PageRequest,
   ): Promise<StockAdjustmentList> {
-    const { rows, total } = await this.documents.listAdjustments(this.uow.db, auth.organizationId, { ...filters, branchId: auth.branchId }, page);
+    const { rows, total } = await this.documents.listAdjustments(
+      this.uow.db,
+      auth.organizationId,
+      { ...filters, branchId: auth.branchId },
+      page,
+    );
     return {
       items: rows.map(({ doc, lineCount }) => ({
         id: doc.id,
@@ -105,29 +123,57 @@ export class StockAdjustmentsService {
     return this.present(this.uow.db, auth, id);
   }
 
-  private async validate(tx: TransactionContext, auth: OrgAuthContext, input: SaveStockAdjustmentRequest) {
+  private async validate(
+    tx: TransactionContext,
+    auth: OrgAuthContext,
+    input: SaveStockAdjustmentRequest,
+  ) {
     await this.context.warehouse(tx, auth, input.warehouseId);
     if (input.kind === 'OPENING' && !this.costsVisible(auth)) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: inventory.cost.read');
+      throw new AppError(
+        403,
+        'PERMISSION_DENIED',
+        'Forbidden',
+        'Missing permission: inventory.cost.read',
+      );
     }
-    const items = await this.context.stockItems(tx, auth.organizationId, input.lines.map((l) => l.variantId));
+    const items = await this.context.stockItems(
+      tx,
+      auth.organizationId,
+      input.lines.map((l) => l.variantId),
+    );
     return input.lines.map((line, i) => {
       const n = i + 1;
       const qty = D(line.quantity);
-      if (qty.isZero()) throw AppError.unprocessable('INVALID_QUANTITY', `Line ${n}: quantity cannot be zero.`);
+      if (qty.isZero())
+        throw AppError.unprocessable('INVALID_QUANTITY', `Line ${n}: quantity cannot be zero.`);
       if (input.kind === 'OPENING' && (qty.lt(0) || !line.unitCost)) {
-        throw AppError.unprocessable('OPENING_LINE_INVALID', `Line ${n}: opening stock needs a positive quantity and a unit cost.`);
+        throw AppError.unprocessable(
+          'OPENING_LINE_INVALID',
+          `Line ${n}: opening stock needs a positive quantity and a unit cost.`,
+        );
       }
       if (input.kind === 'WRITE_OFF' && qty.gt(0)) {
-        throw AppError.unprocessable('WRITE_OFF_LINE_INVALID', `Line ${n}: write-off quantities are negative.`);
+        throw AppError.unprocessable(
+          'WRITE_OFF_LINE_INVALID',
+          `Line ${n}: write-off quantities are negative.`,
+        );
       }
       if (line.unitCost && !this.costsVisible(auth)) {
-        throw new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: inventory.cost.read');
+        throw new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'Forbidden',
+          'Missing permission: inventory.cost.read',
+        );
       }
       const item = items.get(line.variantId)!;
       if (qty.gt(0)) this.context.assertInboundLot(item, line.lotNumber, line.expiryDate, n);
       else if (!item.trackLots && line.lotNumber) {
-        throw AppError.unprocessable('LOT_NOT_TRACKED', `Line ${n}: ${item.sku} is not lot-tracked.`);
+        throw AppError.unprocessable(
+          'LOT_NOT_TRACKED',
+          `Line ${n}: ${item.sku} is not lot-tracked.`,
+        );
       }
       return {
         variantId: line.variantId,
@@ -168,21 +214,37 @@ export class StockAdjustmentsService {
     });
   }
 
-  update(auth: OrgAuthContext, id: string, input: SaveStockAdjustmentRequest): Promise<StockAdjustment> {
-    if (!input.version) return Promise.reject(AppError.validation([{ field: 'body.version', code: 'required', message: 'Version is required' }]));
+  update(
+    auth: OrgAuthContext,
+    id: string,
+    input: SaveStockAdjustmentRequest,
+  ): Promise<StockAdjustment> {
+    if (!input.version)
+      return Promise.reject(
+        AppError.validation([
+          { field: 'body.version', code: 'required', message: 'Version is required' },
+        ]),
+      );
     return this.uow.run(async (tx) => {
       const found = await this.documents.getAdjustment(tx, auth.organizationId, id, true);
       if (!found) throw AppError.notFound('Stock adjustment');
       await this.context.warehouse(tx, auth, found.doc.warehouseId);
-      if (found.doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', 'Only draft adjustments can be changed.');
+      if (found.doc.status !== 'DRAFT')
+        throw AppError.conflict('INVALID_STATE', 'Only draft adjustments can be changed.');
       const lines = await this.validate(tx, auth, input);
-      const row = await this.documents.updateAdjustment(tx, auth.organizationId, id, input.version as number, {
-        kind: input.kind,
-        warehouseId: input.warehouseId,
-        businessDate: input.businessDate,
-        reason: input.reason.trim(),
-        notes: input.notes?.trim() || null,
-      });
+      const row = await this.documents.updateAdjustment(
+        tx,
+        auth.organizationId,
+        id,
+        input.version as number,
+        {
+          kind: input.kind,
+          warehouseId: input.warehouseId,
+          businessDate: input.businessDate,
+          reason: input.reason.trim(),
+          notes: input.notes?.trim() || null,
+        },
+      );
       if (!row) throw AppError.staleVersion();
       await this.documents.replaceAdjustmentLines(tx, auth.organizationId, id, lines);
       return this.present(tx, auth, id);
@@ -194,8 +256,14 @@ export class StockAdjustmentsService {
       const found = await this.documents.getAdjustment(tx, auth.organizationId, id, true);
       if (!found) throw AppError.notFound('Stock adjustment');
       await this.context.warehouse(tx, auth, found.doc.warehouseId, false);
-      if (found.doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', 'Only draft adjustments can be cancelled.');
-      if (!(await this.documents.updateAdjustment(tx, auth.organizationId, id, version, { status: 'CANCELLED' }))) throw AppError.staleVersion();
+      if (found.doc.status !== 'DRAFT')
+        throw AppError.conflict('INVALID_STATE', 'Only draft adjustments can be cancelled.');
+      if (
+        !(await this.documents.updateAdjustment(tx, auth.organizationId, id, version, {
+          status: 'CANCELLED',
+        }))
+      )
+        throw AppError.staleVersion();
       await this.audit.record(tx, {
         orgId: auth.organizationId,
         actorUserId: auth.userId,
@@ -208,7 +276,12 @@ export class StockAdjustmentsService {
     });
   }
 
-  post(auth: OrgAuthContext, id: string, version: number, idempotencyKey: string): Promise<StockAdjustment> {
+  post(
+    auth: OrgAuthContext,
+    id: string,
+    version: number,
+    idempotencyKey: string,
+  ): Promise<StockAdjustment> {
     return this.idempotency.execute(
       {
         orgId: auth.organizationId,
@@ -223,18 +296,36 @@ export class StockAdjustmentsService {
         if (!found) throw AppError.notFound('Stock adjustment');
         const { doc } = found;
         const warehouse = await this.context.warehouse(tx, auth, doc.warehouseId);
-        if (doc.status !== 'DRAFT') throw AppError.conflict('INVALID_STATE', `The adjustment is ${doc.status}.`);
+        if (doc.status !== 'DRAFT')
+          throw AppError.conflict('INVALID_STATE', `The adjustment is ${doc.status}.`);
         if (doc.version !== version) throw AppError.staleVersion();
         const kind = doc.kind as Kind;
         await this.posting.assertPostingDate(tx, orgId, doc.businessDate, auth);
         const settings = await this.tenant.get(tx, orgId, true);
-        const items = await this.context.stockItems(tx, orgId, found.lines.map((l) => l.variantId));
-        const documentNumber = await this.numbering.next(tx, { orgId, documentType: `STOCK_${kind}`, prefix: PREFIX[kind], periodKey: yearKey(doc.businessDate) });
-        const source = { sourceType: 'stock_adjustment', sourceId: id, documentNumber, businessDate: doc.businessDate, userId: auth.userId };
+        const items = await this.context.stockItems(
+          tx,
+          orgId,
+          found.lines.map((l) => l.variantId),
+        );
+        const documentNumber = await this.numbering.next(tx, {
+          orgId,
+          documentType: `STOCK_${kind}`,
+          prefix: PREFIX[kind],
+          periodKey: yearKey(doc.businessDate),
+        });
+        const source = {
+          sourceType: 'stock_adjustment',
+          sourceId: id,
+          documentNumber,
+          businessDate: doc.businessDate,
+          userId: auth.userId,
+        };
 
         let gains = D(0);
         let losses = D(0);
-        const ordered = [...found.lines].sort((a, b) => (a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : a.lineNo - b.lineNo));
+        const ordered = [...found.lines].sort((a, b) =>
+          a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : a.lineNo - b.lineNo,
+        );
         for (const line of ordered) {
           const qty = D(line.quantity);
           const item = items.get(line.variantId)!;
@@ -251,11 +342,18 @@ export class StockAdjustmentsService {
                 })
               ).id;
             }
-            const unitCost = line.unitCost ? D(line.unitCost) : await this.engine.averageCost(tx, orgId, doc.warehouseId, line.variantId);
+            const unitCost = line.unitCost
+              ? D(line.unitCost)
+              : await this.engine.averageCost(tx, orgId, doc.warehouseId, line.variantId);
             if (!line.unitCost && unitCost.isZero()) {
-              throw AppError.unprocessable('UNIT_COST_REQUIRED', `Line ${line.lineNo}: ${item.sku} has no average cost; enter a unit cost.`);
+              throw AppError.unprocessable(
+                'UNIT_COST_REQUIRED',
+                `Line ${line.lineNo}: ${item.sku} has no average cost; enter a unit cost.`,
+              );
             }
-            const value = unitCost.times(qty).toDecimalPlaces(settings.currencyMinorUnits, ExactDecimal.ROUND_HALF_UP);
+            const value = unitCost
+              .times(qty)
+              .toDecimalPlaces(settings.currencyMinorUnits, ExactDecimal.ROUND_HALF_UP);
             await this.engine.receive(tx, orgId, {
               ...source,
               sourceLineId: line.id,
@@ -267,13 +365,25 @@ export class StockAdjustmentsService {
               value,
             });
             gains = gains.plus(value);
-            await this.documents.setAdjustmentLinePosting(tx, line.id, { lotId, postedValue: value.toFixed(6) });
+            await this.documents.setAdjustmentLinePosting(tx, line.id, {
+              lotId,
+              postedValue: value.toFixed(6),
+            });
           } else {
             let lot: string | null | 'FEFO' = null;
             if (item.trackLots) {
               if (line.lotNumber) {
-                const existing = await this.engine.findLotId(tx, orgId, line.variantId, line.lotNumber);
-                if (!existing) throw AppError.unprocessable('LOT_NOT_FOUND', `Line ${line.lineNo}: lot ${line.lotNumber} does not exist.`);
+                const existing = await this.engine.findLotId(
+                  tx,
+                  orgId,
+                  line.variantId,
+                  line.lotNumber,
+                );
+                if (!existing)
+                  throw AppError.unprocessable(
+                    'LOT_NOT_FOUND',
+                    `Line ${line.lineNo}: lot ${line.lotNumber} does not exist.`,
+                  );
                 lot = existing;
               } else lot = 'FEFO';
             }
@@ -289,8 +399,12 @@ export class StockAdjustmentsService {
               rounding: settings.roundingMode,
             });
             losses = losses.plus(result.value);
-            const lotId = result.allocations.length === 1 ? (result.allocations[0]?.lotId ?? null) : null;
-            await this.documents.setAdjustmentLinePosting(tx, line.id, { lotId, postedValue: result.value.negated().toFixed(6) });
+            const lotId =
+              result.allocations.length === 1 ? (result.allocations[0]?.lotId ?? null) : null;
+            await this.documents.setAdjustmentLinePosting(tx, line.id, {
+              lotId,
+              postedValue: result.value.negated().toFixed(6),
+            });
           }
         }
 
@@ -334,7 +448,13 @@ export class StockAdjustmentsService {
           entityType: 'stock_adjustment',
           entityId: id,
           correlationId: auth.requestId ?? null,
-          after: { documentNumber, kind, gains: gains.toFixed(2), losses: losses.toFixed(2), journalEntryId },
+          after: {
+            documentNumber,
+            kind,
+            gains: gains.toFixed(2),
+            losses: losses.toFixed(2),
+            journalEntryId,
+          },
         });
         return this.present(tx, auth, id);
       },

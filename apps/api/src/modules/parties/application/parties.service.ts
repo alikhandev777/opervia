@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { CreditTerm, CreditTermList, Customer, CustomerList, Vendor, VendorList } from '@erp/contracts';
+import type {
+  CreditTerm,
+  CreditTermList,
+  Customer,
+  CustomerList,
+  Vendor,
+  VendorList,
+} from '@erp/contracts';
 import type { Database, parties, PartyRow, TransactionContext } from '@erp/db';
 import { ExactDecimal, toDecimalString } from '@erp/domain';
 import { isPgError, PG } from '../../../core/db/pg-errors.ts';
@@ -63,12 +70,22 @@ function contactPatch(input: ContactInput) {
 }
 
 function mapPartyError(error: unknown): never {
-  if (isPgError(error, PG.uniqueViolation, 'parties_org_code_uq')) throw AppError.conflict('DUPLICATE_CODE', 'This party code is already used.');
-  if (isPgError(error, PG.foreignKeyViolation, 'customer_profiles_terms_fk') || isPgError(error, PG.foreignKeyViolation, 'vendor_profiles_terms_fk')) {
-    throw AppError.unprocessable('CREDIT_TERM_NOT_FOUND', 'The credit term does not exist in this organization.');
+  if (isPgError(error, PG.uniqueViolation, 'parties_org_code_uq'))
+    throw AppError.conflict('DUPLICATE_CODE', 'This party code is already used.');
+  if (
+    isPgError(error, PG.foreignKeyViolation, 'customer_profiles_terms_fk') ||
+    isPgError(error, PG.foreignKeyViolation, 'vendor_profiles_terms_fk')
+  ) {
+    throw AppError.unprocessable(
+      'CREDIT_TERM_NOT_FOUND',
+      'The credit term does not exist in this organization.',
+    );
   }
   if (isPgError(error, PG.foreignKeyViolation, 'customer_profiles_price_list_fk')) {
-    throw AppError.unprocessable('PRICE_LIST_NOT_FOUND', 'The price list does not exist in this organization.');
+    throw AppError.unprocessable(
+      'PRICE_LIST_NOT_FOUND',
+      'The price list does not exist in this organization.',
+    );
   }
   throw error;
 }
@@ -90,17 +107,36 @@ export class PartiesService {
   // --- Credit terms ----------------------------------------------------------------------------
   async listCreditTerms(auth: OrgAuthContext): Promise<CreditTermList> {
     const rows = await this.repository.listCreditTerms(this.uow.db, auth.organizationId);
-    return { items: rows.map((r) => ({ id: r.id, code: r.code, name: r.name, netDays: r.netDays, status: r.status as Status })) };
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        netDays: r.netDays,
+        status: r.status as Status,
+      })),
+    };
   }
 
-  createCreditTerm(auth: OrgAuthContext, input: { code: string; name: string; netDays: number }): Promise<CreditTerm> {
+  createCreditTerm(
+    auth: OrgAuthContext,
+    input: { code: string; name: string; netDays: number },
+  ): Promise<CreditTerm> {
     return this.uow.run(async (tx) => {
       let row;
       try {
-        row = await this.repository.insertCreditTerm(tx, { orgId: auth.organizationId, code: input.code, name: input.name.trim(), netDays: input.netDays });
+        row = await this.repository.insertCreditTerm(tx, {
+          orgId: auth.organizationId,
+          code: input.code,
+          name: input.name.trim(),
+          netDays: input.netDays,
+        });
       } catch (error) {
         if (isPgError(error, PG.uniqueViolation, 'credit_terms_org_code_uq')) {
-          throw AppError.conflict('DUPLICATE_CODE', `Credit term code "${input.code}" already exists.`);
+          throw AppError.conflict(
+            'DUPLICATE_CODE',
+            `Credit term code "${input.code}" already exists.`,
+          );
         }
         throw error;
       }
@@ -113,7 +149,13 @@ export class PartiesService {
         correlationId: auth.requestId ?? null,
         after: input,
       });
-      return { id: row.id, code: row.code, name: row.name, netDays: row.netDays, status: row.status as Status };
+      return {
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        netDays: row.netDays,
+        status: row.status as Status,
+      };
     });
   }
 
@@ -139,7 +181,15 @@ export class PartiesService {
   }
 
   private presentCustomer(
-    r: { party: PartyRow; profile: { customerType: string; creditLimit: string; creditTermId: string | null; priceListId: string | null } },
+    r: {
+      party: PartyRow;
+      profile: {
+        customerType: string;
+        creditLimit: string;
+        creditTermId: string | null;
+        priceListId: string | null;
+      };
+    },
     minorUnits: number,
   ): Customer {
     return {
@@ -154,7 +204,15 @@ export class PartiesService {
   }
 
   private presentVendor(
-    r: { party: PartyRow; profile: { creditTermId: string | null; bankName: string | null; bankAccountTitle: string | null; bankAccountNumber: string | null } },
+    r: {
+      party: PartyRow;
+      profile: {
+        creditTermId: string | null;
+        bankName: string | null;
+        bankAccountTitle: string | null;
+        bankAccountNumber: string | null;
+      };
+    },
     bankVisible: boolean,
   ): Vendor {
     return {
@@ -173,10 +231,23 @@ export class PartiesService {
   }
 
   // --- Customers -------------------------------------------------------------------------------
-  async listCustomers(auth: OrgAuthContext, filters: { status?: Status; q?: string }, page: PageRequest): Promise<CustomerList> {
+  async listCustomers(
+    auth: OrgAuthContext,
+    filters: { status?: Status; q?: string },
+    page: PageRequest,
+  ): Promise<CustomerList> {
     const settings = await this.tenant.get(this.uow.db, auth.organizationId);
-    const { rows, total } = await this.repository.listCustomers(this.uow.db, auth.organizationId, filters, page);
-    return { items: rows.map((r) => this.presentCustomer(r, settings.currencyMinorUnits)), ...page, total };
+    const { rows, total } = await this.repository.listCustomers(
+      this.uow.db,
+      auth.organizationId,
+      filters,
+      page,
+    );
+    return {
+      items: rows.map((r) => this.presentCustomer(r, settings.currencyMinorUnits)),
+      ...page,
+      total,
+    };
   }
 
   private async loadCustomer(db: Db, orgId: string, id: string) {
@@ -198,15 +269,28 @@ export class PartiesService {
         if (input.partyId) {
           const party = await this.repository.getParty(tx, orgId, input.partyId, true);
           if (!party) throw AppError.notFound('Party');
-          if (party.isCustomer) throw AppError.conflict('ALREADY_CUSTOMER', 'This party is already a customer.');
-          await this.repository.updateParty(tx, orgId, party.id, party.version, { isCustomer: true });
+          if (party.isCustomer)
+            throw AppError.conflict('ALREADY_CUSTOMER', 'This party is already a customer.');
+          await this.repository.updateParty(tx, orgId, party.id, party.version, {
+            isCustomer: true,
+          });
           partyId = party.id;
         } else {
-          if (!input.name?.trim()) throw AppError.validation([{ field: 'body.name', code: 'required', message: 'Name is required' }]);
+          if (!input.name?.trim())
+            throw AppError.validation([
+              { field: 'body.name', code: 'required', message: 'Name is required' },
+            ]);
           const party = await this.repository.insertParty(tx, {
             ...(contactPatch(input) as Partial<PartyInsert>),
             orgId,
-            code: input.code ?? (await this.numbering.next(tx, { orgId, documentType: 'CUSTOMER', prefix: 'C', periodKey: '-' })),
+            code:
+              input.code ??
+              (await this.numbering.next(tx, {
+                orgId,
+                documentType: 'CUSTOMER',
+                prefix: 'C',
+                periodKey: '-',
+              })),
             name: input.name.trim(),
             isCustomer: true,
           });
@@ -237,24 +321,43 @@ export class PartiesService {
     });
   }
 
-  updateCustomer(auth: OrgAuthContext, id: string, input: CustomerInput & { version: number }): Promise<Customer> {
+  updateCustomer(
+    auth: OrgAuthContext,
+    id: string,
+    input: CustomerInput & { version: number },
+  ): Promise<Customer> {
     return this.uow.run(async (tx) => {
       const orgId = auth.organizationId;
       const before = await this.repository.getCustomer(tx, orgId, id);
       if (!before) throw AppError.notFound('Customer');
-      if (before.party.isWalkIn && input.creditLimit !== undefined && Number(input.creditLimit) > 0) {
-        throw AppError.unprocessable('WALK_IN_NO_CREDIT', 'The walk-in customer cannot have a credit limit.');
+      if (
+        before.party.isWalkIn &&
+        input.creditLimit !== undefined &&
+        Number(input.creditLimit) > 0
+      ) {
+        throw AppError.unprocessable(
+          'WALK_IN_NO_CREDIT',
+          'The walk-in customer cannot have a credit limit.',
+        );
       }
       try {
-        const party = await this.repository.updateParty(tx, orgId, id, input.version, contactPatch(input));
+        const party = await this.repository.updateParty(
+          tx,
+          orgId,
+          id,
+          input.version,
+          contactPatch(input),
+        );
         if (!party) throw AppError.staleVersion();
         await this.repository.upsertCustomerProfile(tx, {
           orgId,
           partyId: id,
           customerType: input.customerType ?? before.profile.customerType,
           creditLimit: input.creditLimit ?? before.profile.creditLimit,
-          creditTermId: input.creditTermId !== undefined ? input.creditTermId : before.profile.creditTermId,
-          priceListId: input.priceListId !== undefined ? input.priceListId : before.profile.priceListId,
+          creditTermId:
+            input.creditTermId !== undefined ? input.creditTermId : before.profile.creditTermId,
+          priceListId:
+            input.priceListId !== undefined ? input.priceListId : before.profile.priceListId,
         });
       } catch (error) {
         if (error instanceof AppError) throw error;
@@ -267,7 +370,11 @@ export class PartiesService {
         entityType: 'party',
         entityId: id,
         correlationId: auth.requestId ?? null,
-        before: { name: before.party.name, status: before.party.status, creditLimit: before.profile.creditLimit },
+        before: {
+          name: before.party.name,
+          status: before.party.status,
+          creditLimit: before.profile.creditLimit,
+        },
         after: input,
       });
       return this.loadCustomer(tx, orgId, id);
@@ -275,8 +382,17 @@ export class PartiesService {
   }
 
   // --- Vendors ---------------------------------------------------------------------------------
-  async listVendors(auth: OrgAuthContext, filters: { status?: Status; q?: string }, page: PageRequest): Promise<VendorList> {
-    const { rows, total } = await this.repository.listVendors(this.uow.db, auth.organizationId, filters, page);
+  async listVendors(
+    auth: OrgAuthContext,
+    filters: { status?: Status; q?: string },
+    page: PageRequest,
+  ): Promise<VendorList> {
+    const { rows, total } = await this.repository.listVendors(
+      this.uow.db,
+      auth.organizationId,
+      filters,
+      page,
+    );
     const visible = this.bankVisible(auth);
     return { items: rows.map((r) => this.presentVendor(r, visible)), ...page, total };
   }
@@ -293,7 +409,12 @@ export class PartiesService {
 
   private assertBankWrite(auth: OrgAuthContext, input: VendorInput) {
     if (BANK_FIELDS.some((f) => input[f] !== undefined) && !this.bankVisible(auth)) {
-      throw new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: parties.vendor_bank.read');
+      throw new AppError(
+        403,
+        'PERMISSION_DENIED',
+        'Forbidden',
+        'Missing permission: parties.vendor_bank.read',
+      );
     }
   }
 
@@ -306,16 +427,31 @@ export class PartiesService {
         if (input.partyId) {
           const party = await this.repository.getParty(tx, orgId, input.partyId, true);
           if (!party) throw AppError.notFound('Party');
-          if (party.isWalkIn) throw AppError.unprocessable('WALK_IN_CANNOT_BE_VENDOR', 'The walk-in customer cannot be a vendor.');
-          if (party.isVendor) throw AppError.conflict('ALREADY_VENDOR', 'This party is already a vendor.');
+          if (party.isWalkIn)
+            throw AppError.unprocessable(
+              'WALK_IN_CANNOT_BE_VENDOR',
+              'The walk-in customer cannot be a vendor.',
+            );
+          if (party.isVendor)
+            throw AppError.conflict('ALREADY_VENDOR', 'This party is already a vendor.');
           await this.repository.updateParty(tx, orgId, party.id, party.version, { isVendor: true });
           partyId = party.id;
         } else {
-          if (!input.name?.trim()) throw AppError.validation([{ field: 'body.name', code: 'required', message: 'Name is required' }]);
+          if (!input.name?.trim())
+            throw AppError.validation([
+              { field: 'body.name', code: 'required', message: 'Name is required' },
+            ]);
           const party = await this.repository.insertParty(tx, {
             ...(contactPatch(input) as Partial<PartyInsert>),
             orgId,
-            code: input.code ?? (await this.numbering.next(tx, { orgId, documentType: 'VENDOR', prefix: 'V', periodKey: '-' })),
+            code:
+              input.code ??
+              (await this.numbering.next(tx, {
+                orgId,
+                documentType: 'VENDOR',
+                prefix: 'V',
+                periodKey: '-',
+              })),
             name: input.name.trim(),
             isVendor: true,
           });
@@ -346,21 +482,32 @@ export class PartiesService {
     });
   }
 
-  updateVendor(auth: OrgAuthContext, id: string, input: VendorInput & { version: number }): Promise<Vendor> {
+  updateVendor(
+    auth: OrgAuthContext,
+    id: string,
+    input: VendorInput & { version: number },
+  ): Promise<Vendor> {
     return this.uow.run(async (tx) => {
       this.assertBankWrite(auth, input);
       const orgId = auth.organizationId;
       const before = await this.repository.getVendor(tx, orgId, id);
       if (!before) throw AppError.notFound('Vendor');
       try {
-        const party = await this.repository.updateParty(tx, orgId, id, input.version, contactPatch(input));
+        const party = await this.repository.updateParty(
+          tx,
+          orgId,
+          id,
+          input.version,
+          contactPatch(input),
+        );
         if (!party) throw AppError.staleVersion();
         const pick = (field: (typeof BANK_FIELDS)[number]) =>
           input[field] !== undefined ? input[field]?.trim() || null : before.profile[field];
         await this.repository.upsertVendorProfile(tx, {
           orgId,
           partyId: id,
-          creditTermId: input.creditTermId !== undefined ? input.creditTermId : before.profile.creditTermId,
+          creditTermId:
+            input.creditTermId !== undefined ? input.creditTermId : before.profile.creditTermId,
           bankName: pick('bankName'),
           bankAccountTitle: pick('bankAccountTitle'),
           bankAccountNumber: pick('bankAccountNumber'),
@@ -387,20 +534,57 @@ export class PartiesService {
    * Customer for a sale or return (spec §10.1): the given customer, else the walk-in profile.
    * `lock` serialises credit-limit checks per customer.
    */
-  async customerForSale(tx: TransactionContext, orgId: string, customerId: string | null | undefined, lock = false) {
+  async customerForSale(
+    tx: TransactionContext,
+    orgId: string,
+    customerId: string | null | undefined,
+    lock = false,
+  ) {
     const id = customerId ?? (await this.repository.walkInId(tx, orgId));
-    if (!id) throw AppError.unprocessable('WALK_IN_MISSING', 'No walk-in customer is configured; select a customer.');
+    if (!id)
+      throw AppError.unprocessable(
+        'WALK_IN_MISSING',
+        'No walk-in customer is configured; select a customer.',
+      );
     const customer = await this.repository.customerForSale(tx, orgId, id, lock);
-    if (!customer) throw AppError.unprocessable('CUSTOMER_NOT_FOUND', 'The customer does not exist in this organization.');
-    if (customer.status !== 'ACTIVE') throw AppError.unprocessable('CUSTOMER_INACTIVE', `${customer.name} is inactive.`);
+    if (!customer)
+      throw AppError.unprocessable(
+        'CUSTOMER_NOT_FOUND',
+        'The customer does not exist in this organization.',
+      );
+    if (customer.status !== 'ACTIVE')
+      throw AppError.unprocessable('CUSTOMER_INACTIVE', `${customer.name} is inactive.`);
     return customer;
+  }
+
+  /** Party with the required role (AR = customer, AP = vendor) for treasury and opening balances. */
+  async ledgerParty(tx: TransactionContext, orgId: string, partyId: string, kind: 'AR' | 'AP') {
+    const party = await this.repository.ledgerParty(tx, orgId, partyId);
+    if (!party || !(kind === 'AR' ? party.isCustomer : party.isVendor))
+      throw AppError.notFound(kind === 'AR' ? 'Customer' : 'Vendor');
+    return party;
   }
 
   /** Default credit terms and the walk-in customer (inside the provisioning transaction). */
   async provisionDefaults(tx: TransactionContext, orgId: string) {
-    await this.repository.insertCreditTerm(tx, { orgId, code: 'CASH', name: 'Cash / immediate', netDays: 0 });
-    await this.repository.insertCreditTerm(tx, { orgId, code: 'NET15', name: 'Net 15 days', netDays: 15 });
-    await this.repository.insertCreditTerm(tx, { orgId, code: 'NET30', name: 'Net 30 days', netDays: 30 });
+    await this.repository.insertCreditTerm(tx, {
+      orgId,
+      code: 'CASH',
+      name: 'Cash / immediate',
+      netDays: 0,
+    });
+    await this.repository.insertCreditTerm(tx, {
+      orgId,
+      code: 'NET15',
+      name: 'Net 15 days',
+      netDays: 15,
+    });
+    await this.repository.insertCreditTerm(tx, {
+      orgId,
+      code: 'NET30',
+      name: 'Net 30 days',
+      netDays: 30,
+    });
     const walkIn = await this.repository.insertParty(tx, {
       orgId,
       code: 'WALK-IN',
@@ -408,6 +592,11 @@ export class PartiesService {
       isCustomer: true,
       isWalkIn: true,
     });
-    await this.repository.upsertCustomerProfile(tx, { orgId, partyId: walkIn.id, customerType: 'RETAIL', creditLimit: '0' });
+    await this.repository.upsertCustomerProfile(tx, {
+      orgId,
+      partyId: walkIn.id,
+      customerType: 'RETAIL',
+      creditLimit: '0',
+    });
   }
 }

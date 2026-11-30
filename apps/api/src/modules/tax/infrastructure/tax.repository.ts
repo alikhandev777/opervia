@@ -14,18 +14,28 @@ type Db = Database | TransactionContext;
 @Injectable()
 export class TaxRepository {
   listComponents(db: Db, orgId: string) {
-    return db.select().from(taxComponents).where(eq(taxComponents.orgId, orgId)).orderBy(asc(taxComponents.code));
+    return db
+      .select()
+      .from(taxComponents)
+      .where(eq(taxComponents.orgId, orgId))
+      .orderBy(asc(taxComponents.code));
   }
 
   async getComponent(db: Db, orgId: string, id: string, lock = false) {
-    const q = db.select().from(taxComponents).where(and(eq(taxComponents.orgId, orgId), eq(taxComponents.id, id)));
+    const q = db
+      .select()
+      .from(taxComponents)
+      .where(and(eq(taxComponents.orgId, orgId), eq(taxComponents.id, id)));
     const [row] = await (lock ? q.for('update') : q);
     return row ?? null;
   }
 
   componentsByIds(db: Db, orgId: string, ids: string[]) {
     if (!ids.length) return Promise.resolve([]);
-    return db.select().from(taxComponents).where(and(eq(taxComponents.orgId, orgId), inArray(taxComponents.id, ids)));
+    return db
+      .select()
+      .from(taxComponents)
+      .where(and(eq(taxComponents.orgId, orgId), inArray(taxComponents.id, ids)));
   }
 
   async insertComponent(tx: TransactionContext, values: typeof taxComponents.$inferInsert) {
@@ -33,11 +43,23 @@ export class TaxRepository {
     return row!;
   }
 
-  async updateComponent(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof taxComponents.$inferInsert>) {
+  async updateComponent(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof taxComponents.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(taxComponents)
       .set({ ...patch, updatedAt: new Date(), version: sql`${taxComponents.version} + 1` })
-      .where(and(eq(taxComponents.orgId, orgId), eq(taxComponents.id, id), eq(taxComponents.version, version)))
+      .where(
+        and(
+          eq(taxComponents.orgId, orgId),
+          eq(taxComponents.id, id),
+          eq(taxComponents.version, version),
+        ),
+      )
       .returning();
     return row ?? null;
   }
@@ -47,7 +69,12 @@ export class TaxRepository {
     return db
       .select()
       .from(taxComponentRates)
-      .where(and(eq(taxComponentRates.orgId, orgId), inArray(taxComponentRates.componentId, componentIds)))
+      .where(
+        and(
+          eq(taxComponentRates.orgId, orgId),
+          inArray(taxComponentRates.componentId, componentIds),
+        ),
+      )
       .orderBy(desc(taxComponentRates.effectiveFrom));
   }
 
@@ -70,7 +97,13 @@ export class TaxRepository {
     const [row] = await tx
       .select()
       .from(taxComponentRates)
-      .where(and(eq(taxComponentRates.orgId, orgId), eq(taxComponentRates.componentId, componentId), isNull(taxComponentRates.effectiveTo)))
+      .where(
+        and(
+          eq(taxComponentRates.orgId, orgId),
+          eq(taxComponentRates.componentId, componentId),
+          isNull(taxComponentRates.effectiveTo),
+        ),
+      )
       .for('update');
     return row ?? null;
   }
@@ -86,11 +119,18 @@ export class TaxRepository {
 
   // --- Groups --------------------------------------------------------------------------------
   listGroups(db: Db, orgId: string) {
-    return db.select().from(taxGroups).where(eq(taxGroups.orgId, orgId)).orderBy(asc(taxGroups.code));
+    return db
+      .select()
+      .from(taxGroups)
+      .where(eq(taxGroups.orgId, orgId))
+      .orderBy(asc(taxGroups.code));
   }
 
   async getGroup(db: Db, orgId: string, id: string, lock = false) {
-    const q = db.select().from(taxGroups).where(and(eq(taxGroups.orgId, orgId), eq(taxGroups.id, id)));
+    const q = db
+      .select()
+      .from(taxGroups)
+      .where(and(eq(taxGroups.orgId, orgId), eq(taxGroups.id, id)));
     const [row] = await (lock ? q.for('update') : q);
     return row ?? null;
   }
@@ -100,7 +140,13 @@ export class TaxRepository {
     return row!;
   }
 
-  async updateGroup(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof taxGroups.$inferInsert>) {
+  async updateGroup(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof taxGroups.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(taxGroups)
       .set({ ...patch, updatedAt: new Date(), version: sql`${taxGroups.version} + 1` })
@@ -115,15 +161,32 @@ export class TaxRepository {
     return db
       .select({ groupId: taxGroupComponents.groupId, component: taxComponents })
       .from(taxGroupComponents)
-      .innerJoin(taxComponents, and(eq(taxComponents.orgId, taxGroupComponents.orgId), eq(taxComponents.id, taxGroupComponents.componentId)))
-      .where(and(eq(taxGroupComponents.orgId, orgId), inArray(taxGroupComponents.groupId, groupIds)))
+      .innerJoin(
+        taxComponents,
+        and(
+          eq(taxComponents.orgId, taxGroupComponents.orgId),
+          eq(taxComponents.id, taxGroupComponents.componentId),
+        ),
+      )
+      .where(
+        and(eq(taxGroupComponents.orgId, orgId), inArray(taxGroupComponents.groupId, groupIds)),
+      )
       .orderBy(asc(taxComponents.code));
   }
 
-  async replaceGroupComponents(tx: TransactionContext, orgId: string, groupId: string, componentIds: string[]) {
-    await tx.delete(taxGroupComponents).where(and(eq(taxGroupComponents.orgId, orgId), eq(taxGroupComponents.groupId, groupId)));
+  async replaceGroupComponents(
+    tx: TransactionContext,
+    orgId: string,
+    groupId: string,
+    componentIds: string[],
+  ) {
+    await tx
+      .delete(taxGroupComponents)
+      .where(and(eq(taxGroupComponents.orgId, orgId), eq(taxGroupComponents.groupId, groupId)));
     if (componentIds.length) {
-      await tx.insert(taxGroupComponents).values(componentIds.map((componentId) => ({ orgId, groupId, componentId })));
+      await tx
+        .insert(taxGroupComponents)
+        .values(componentIds.map((componentId) => ({ orgId, groupId, componentId })));
     }
   }
 }

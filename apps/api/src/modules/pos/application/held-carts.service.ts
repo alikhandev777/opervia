@@ -1,0 +1,182 @@
+import { Injectable } from '@nestjs/common';
+import type { HeldCart, HeldCartList, HoldCartRequest, SaleLineInput } from '@erp/contracts';
+import type { posHeldCarts } from '@erp/db';
+import { parseDecimal } from '@erp/domain';
+import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
+import { AppError } from '../../../core/errors/app-error.ts';
+import { AuditService } from '../../../core/platform/audit.service.ts';
+import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
+import { CatalogRepository } from '../../catalog/public.ts';
+import { PartiesService } from '../../parties/public.ts';
+import { PosRepository } from '../infrastructure/pos.repository.ts';
+
+const present = (row: typeof posHeldCarts.$inferSelect): HeldCart => ({
+  id: row.id,
+  registerId: row.registerId,
+  label: row.label,
+  cart: row.cart as HeldCart['cart'],
+  createdAt: row.createdAt.toISOString(),
+});
+
+/** Held carts are unpriced draft inputs only; they never reserve stock or post a journal. */
+@Injectable()
+export class HeldCartsService {
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly repo: PosRepository,
+    private readonly catalog: CatalogRepository,
+    private readonly parties: PartiesService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async list(auth: OrgAuthContext, registerId: string): Promise<HeldCartList> {
+    return {
+      items: (await this.repo.heldCarts(this.uow.db, auth, registerId)).map((row) =>
+        present(row.cart),
+      ),
+    };
+  }
+
+  hold(auth: OrgAuthContext, input: HoldCartRequest): Promise<HeldCart> {
+    return this.uow.run(async (tx) => {
+      const orgId = auth.organizationId;
+      const location = await this.repo.register(tx, auth, input.registerId);
+      if (
+        !location ||
+        location.register.status !== 'ACTIVE' ||
+        location.branchStatus !== 'ACTIVE' ||
+        location.warehouseStatus !== 'ACTIVE'
+      ) {
+        throw AppError.unprocessable(
+          'INVALID_REGISTER',
+          'Select an active register in your permitted branch.',
+        );
+      }
+      const label = input.label.trim();
+      if (!label) throw AppError.unprocessable('INVALID_CART_LABEL', 'A cart label is required.');
+      // The generated contract validates the full shape after regeneration; this extra check also
+      // prevents the old free-form JSON contract from persisting arbitrary payment data.
+      const draft = input.cart;
+      if (
+        !Array.isArray(draft.lines) ||
+        draft.lines.length < 1 ||
+        draft.lines.length > 300 ||
+        Object.keys(draft).some((k) => !['lines', 'customerId', 'orderDiscount'].includes(k))
+      ) {
+        throw AppError.unprocessable(
+          'INVALID_CART',
+          'A held cart must contain 1–300 draft sale lines only.',
+        );
+      }
+      const lines = draft.lines as SaleLineInput[];
+      const customerId = draft.customerId as string | null | undefined;
+      const orderDiscount = draft.orderDiscount as string | undefined;
+      try {
+        if (orderDiscount !== undefined && parseDecimal(orderDiscount).lt(0))
+          throw new Error('discount');
+        for (const line of lines) {
+          if (
+            !line ||
+            typeof line.variantId !== 'string' ||
+            !parseDecimal(line.quantity).gt(0) ||
+            Object.keys(line).some(
+              (k) => !['variantId', 'unitId', 'quantity', 'unitPrice', 'discount'].includes(k),
+            )
+          )
+            throw new Error('line');
+          if (line.unitPrice != null && parseDecimal(line.unitPrice).lt(0))
+            throw new Error('price');
+          if (line.discount != null && parseDecimal(line.discount).lt(0))
+            throw new Error('discount');
+        }
+      } catch {
+        throw AppError.unprocessable(
+          'INVALID_CART',
+          'Held cart quantities and prices must be valid decimal strings.',
+        );
+      }
+      if (customerId) await this.parties.customerForSale(tx, orgId, customerId);
+      const items = await this.catalog.stockItemInfo(tx, orgId, [
+        ...new Set(lines.map((line) => line.variantId)),
+      ]);
+      const byId = new Map(items.map((item) => [item.variantId, item]));
+      for (const line of lines) {
+        const item = byId.get(line.variantId);
+        if (!item || item.productStatus !== 'ACTIVE' || item.variantStatus !== 'ACTIVE')
+          throw AppError.unprocessable(
+            'INVALID_CART_PRODUCT',
+            'A cart line references an unavailable product.',
+          );
+        const unit = line.unitId ?? item.saleUnitId ?? item.baseUnitId;
+        if (!(await this.catalog.unitFactor(tx, orgId, item.productId, item.baseUnitId, unit)))
+          throw AppError.unprocessable('INVALID_CART_UNIT', 'A cart line uses an invalid unit.');
+        if (line.unitPrice != null && !auth.permissions.has('pos.price_override'))
+          throw new AppError(
+            403,
+            'PERMISSION_DENIED',
+            'Forbidden',
+            'Price overrides require pos.price_override.',
+          );
+        if (
+          line.discount != null &&
+          parseDecimal(line.discount).gt(0) &&
+          !auth.permissions.has('pos.discount')
+        )
+          throw new AppError(
+            403,
+            'PERMISSION_DENIED',
+            'Forbidden',
+            'Discounts require pos.discount.',
+          );
+      }
+      if (
+        orderDiscount &&
+        parseDecimal(orderDiscount).gt(0) &&
+        !auth.permissions.has('pos.discount')
+      )
+        throw new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'Forbidden',
+          'Discounts require pos.discount.',
+        );
+      const row = await this.repo.insertHeldCart(tx, {
+        orgId,
+        registerId: input.registerId,
+        label,
+        cart: {
+          lines,
+          customerId: customerId ?? null,
+          ...(orderDiscount === undefined ? {} : { orderDiscount }),
+        },
+        createdBy: auth.userId,
+      });
+      await this.audit.record(tx, {
+        orgId,
+        branchId: location.register.branchId,
+        actorUserId: auth.userId,
+        correlationId: auth.requestId ?? null,
+        action: 'pos.cart.held',
+        entityType: 'pos_held_cart',
+        entityId: row.id,
+      });
+      return present(row);
+    });
+  }
+
+  delete(auth: OrgAuthContext, id: string): Promise<void> {
+    return this.uow.run(async (tx) => {
+      const row = await this.repo.deleteHeldCart(tx, auth, id);
+      if (!row) throw AppError.notFound('Held cart');
+      await this.audit.record(tx, {
+        orgId: auth.organizationId,
+        branchId: row.branchId,
+        actorUserId: auth.userId,
+        correlationId: auth.requestId ?? null,
+        action: 'pos.cart.discarded',
+        entityType: 'pos_held_cart',
+        entityId: id,
+      });
+    });
+  }
+}

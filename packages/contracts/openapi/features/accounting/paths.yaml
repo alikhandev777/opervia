@@ -1,3 +1,77 @@
+x-anchors:
+  e400: &e400 { $ref: '../../shared/responses.yaml#/BadRequest' }
+  e401: &e401 { $ref: '../../shared/responses.yaml#/Unauthorized' }
+  e403: &e403 { $ref: '../../shared/responses.yaml#/Forbidden' }
+  e404: &e404 { $ref: '../../shared/responses.yaml#/NotFound' }
+  e409: &e409 { $ref: '../../shared/responses.yaml#/Conflict' }
+  e415: &e415 { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+  e422: &e422 { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+  e500: &e500 { $ref: '../../shared/responses.yaml#/InternalError' }
+  read: &read [{ sessionCookie: [] }]
+  write: &write [{ sessionCookie: [], csrfToken: [] }]
+  idem: &idem { $ref: '../../shared/parameters.yaml#/IdempotencyKey' }
+  id: &id { $ref: '../../shared/parameters.yaml#/Id' }
+
+partyOpeningBalances:
+  post:
+    operationId: createPartyOpeningBalance
+    tags: [accounting]
+    summary: 'Post a customer or vendor opening balance with its open item'
+    x-erp-permissions: [accounting.opening_balance]
+    security: *write
+    parameters: [*idem]
+    requestBody:
+      {
+        required: true,
+        content:
+          {
+            application/json:
+              { schema: { $ref: './schemas.yaml#/CreatePartyOpeningBalanceRequest' } },
+          },
+      }
+    responses:
+      '201':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/OpenItem' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+fiscalYearClose:
+  post:
+    operationId: closeFiscalYear
+    tags: [accounting]
+    summary: 'Close a fiscal year: transfer net profit to retained earnings and close every period'
+    description: 'Requires every period to be SOFT_CLOSED or CLOSED; the year-end period must be SOFT_CLOSED. Posts one idempotent closing journal dated the year end (Dr revenue / Cr expense / net to RETAINED_EARNINGS), then closes the last period and the year.'
+    x-erp-permissions: [accounting.year_close, journal.post_soft_closed]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      {
+        required: true,
+        content:
+          { application/json: { schema: { $ref: './schemas.yaml#/CloseFiscalYearRequest' } } },
+      }
+    responses:
+      '200':
+        {
+          description: 'OK.',
+          content: { application/json: { schema: { $ref: './schemas.yaml#/FiscalYear' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
 fiscalYears:
   get:
     operationId: listFiscalYears
@@ -670,7 +744,12 @@ openItems:
       - $ref: '../../shared/parameters.yaml#/Page'
       - $ref: '../../shared/parameters.yaml#/PageSize'
       - { name: kind, in: query, required: false, schema: { type: string, enum: [AR, AP] } }
-      - { name: partyId, in: query, required: false, schema: { $ref: '../../shared/schemas.yaml#/Uuid' } }
+      - {
+          name: partyId,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+        }
       - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, CLOSED] } }
     responses:
       '200':

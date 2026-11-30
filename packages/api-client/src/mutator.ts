@@ -150,5 +150,8 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   if (response.status === 204 || response.headers.get('content-length') === '0') {
     return undefined as T;
   }
+  // Non-JSON contract responses (e.g. text/csv report exports) are returned as text.
+  if ((response.headers.get('content-type') ?? '').startsWith('text/'))
+    return (await response.text()) as T;
   return (await response.json()) as T;
 }

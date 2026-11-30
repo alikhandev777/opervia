@@ -16,6 +16,8 @@ import { CurrentAuth, type OrgAuthContext } from '../../core/security/auth-conte
 import { AccountingModule } from '../accounting/public.ts';
 import { CatalogModule } from '../catalog/public.ts';
 import { PartiesModule } from '../parties/public.ts';
+import { TreasuryModule } from '../treasury/public.ts';
+import { HrModule } from '../hr/public.ts';
 import { RolesModule } from '../roles/public.ts';
 import { UsersModule } from '../users/public.ts';
 import { OrganizationService } from './application/organization.service.ts';
@@ -142,7 +144,15 @@ export class OrganizationController {
 }
 
 @Module({
-  imports: [AccountingModule, CatalogModule, PartiesModule, RolesModule, UsersModule],
+  imports: [
+    AccountingModule,
+    CatalogModule,
+    PartiesModule,
+    RolesModule,
+    UsersModule,
+    TreasuryModule,
+    HrModule,
+  ],
   controllers: [OrganizationController],
   providers: [OrganizationRepository, OrganizationService, TenantProvisioningService],
   exports: [OrganizationRepository, TenantProvisioningService],

@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import {
   EntityStatus,
@@ -30,6 +30,8 @@ import type {
   CreateProductRequest,
   CreateUnitRequest,
   CreateVariantRequest,
+  ImportProductsRequest,
+  ImportResult,
   PriceHistory,
   PriceList,
   PriceListItem,
@@ -132,6 +134,8 @@ export const getCreatePriceListResponseMock = (overrideResponse: Partial<Extract
 export const getListPriceListItemsResponseMock = (overrideResponse: Partial<Extract<PriceListItemList, object>> = {}): PriceListItemList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), variantId: faker.string.uuid(), sku: faker.string.alpha({length: {min: 10, max: 20}}), variantName: faker.string.alpha({length: {min: 10, max: 20}}), price: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), effectiveFrom: faker.date.past().toISOString().slice(0, 10), effectiveTo: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null])})), page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
 
 export const getSetPriceListItemResponseMock = (overrideResponse: Partial<Extract<PriceListItem, object>> = {}): PriceListItem => ({id: faker.string.uuid(), variantId: faker.string.uuid(), sku: faker.string.alpha({length: {min: 10, max: 20}}), variantName: faker.string.alpha({length: {min: 10, max: 20}}), price: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), effectiveFrom: faker.date.past().toISOString().slice(0, 10), effectiveTo: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), ...overrideResponse})
+
+export const getImportProductsResponseMock = (overrideResponse: Partial<Extract<ImportResult, object>> = {}): ImportResult => ({dryRun: faker.datatype.boolean(), created: faker.number.int({min: 0}), skipped: faker.number.int({min: 0}), failed: faker.number.int({min: 0}), documentId: faker.helpers.arrayElement([faker.string.uuid(), null]), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({row: faker.number.int({min: 1}), status: faker.helpers.arrayElement(['VALID','CREATED','EXISTS','INVALID'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.helpers.arrayElement([faker.string.uuid(), null])})), ...overrideResponse})
 
 
 export const getListCategoriesMockHandler = (overrideResponse?: CategoryList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CategoryList> | CategoryList), options?: RequestHandlerOptions) => {
@@ -478,6 +482,18 @@ export const getSetPriceListItemMockHandler = (overrideResponse?: PriceListItem 
       })
   }, options)
 }
+
+export const getImportProductsMockHandler = (overrideResponse?: ImportResult | ((info: Parameters<HttpResponseResolver<PathParams, ImportProductsRequest>>[0]) => Promise<ImportResult> | ImportResult), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ImportProductsRequest>('/api/v1/imports/products', async (info: Parameters<HttpResponseResolver<PathParams, ImportProductsRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportProductsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getCatalogMock = () => [
   getListCategoriesMockHandler(),
   getCreateCategoryMockHandler(),
@@ -507,5 +523,6 @@ export const getCatalogMock = () => [
   getListPriceListsMockHandler(),
   getCreatePriceListMockHandler(),
   getListPriceListItemsMockHandler(),
-  getSetPriceListItemMockHandler()
+  getSetPriceListItemMockHandler(),
+  getImportProductsMockHandler()
 ]

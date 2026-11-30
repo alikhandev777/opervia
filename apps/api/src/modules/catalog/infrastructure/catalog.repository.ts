@@ -27,27 +27,52 @@ const MASTER = { category: categories, brand: brands, unit: units } as const;
 @Injectable()
 export class CatalogRepository {
   // --- Masters --------------------------------------------------------------------------------
-  async listMasters(db: Db, kind: MasterKind, orgId: string, status: Status | undefined, page: PageRequest) {
+  async listMasters(
+    db: Db,
+    kind: MasterKind,
+    orgId: string,
+    status: Status | undefined,
+    page: PageRequest,
+  ) {
     const table = MASTER[kind];
     const where = and(eq(table.orgId, orgId), status ? eq(table.status, status) : undefined);
-    const rows = await db.select().from(table).where(where).orderBy(asc(table.code)).limit(page.pageSize).offset(offsetOf(page));
+    const rows = await db
+      .select()
+      .from(table)
+      .where(where)
+      .orderBy(asc(table.code))
+      .limit(page.pageSize)
+      .offset(offsetOf(page));
     const [total] = await db.select({ n: count() }).from(table).where(where);
     return { rows, total: Number(total?.n ?? 0) };
   }
 
   async getMaster(db: Db, kind: MasterKind, orgId: string, id: string) {
     const table = MASTER[kind];
-    const [row] = await db.select().from(table).where(and(eq(table.orgId, orgId), eq(table.id, id)));
+    const [row] = await db
+      .select()
+      .from(table)
+      .where(and(eq(table.orgId, orgId), eq(table.id, id)));
     return row ?? null;
   }
 
   async insertMaster(tx: TransactionContext, kind: MasterKind, values: Record<string, unknown>) {
     const table = MASTER[kind];
-    const [row] = await tx.insert(table).values(values as never).returning();
+    const [row] = await tx
+      .insert(table)
+      .values(values as never)
+      .returning();
     return row!;
   }
 
-  async updateMaster(tx: TransactionContext, kind: MasterKind, orgId: string, id: string, version: number, patch: Record<string, unknown>) {
+  async updateMaster(
+    tx: TransactionContext,
+    kind: MasterKind,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Record<string, unknown>,
+  ) {
     const table = MASTER[kind];
     const [row] = await tx
       .update(table)
@@ -78,7 +103,7 @@ export class CatalogRepository {
   ) {
     const matchingVariant = filters.q
       ? sql`exists (select 1 from product_variants v left join product_barcodes b on b.org_id = v.org_id and b.variant_id = v.id
-          where v.org_id = ${orgId} and v.product_id = ${products.id}
+          where v.org_id = ${orgId} and v.product_id = "products"."id"
           and (v.sku ilike ${likePattern(filters.q.toUpperCase(), 'prefix')} or b.barcode = ${filters.q.trim()}))`
       : undefined;
     const where = and(
@@ -86,17 +111,25 @@ export class CatalogRepository {
       filters.status ? eq(products.status, filters.status) : undefined,
       filters.categoryId ? eq(products.categoryId, filters.categoryId) : undefined,
       filters.brandId ? eq(products.brandId, filters.brandId) : undefined,
-      filters.q ? or(ilike(products.name, likePattern(filters.q, 'contains')), matchingVariant) : undefined,
+      filters.q
+        ? or(ilike(products.name, likePattern(filters.q, 'contains')), matchingVariant)
+        : undefined,
     );
     const rows = await db
       .select({
         product: products,
-        defaultSku: sql<string | null>`(select v.sku from product_variants v where v.org_id = ${products.orgId} and v.product_id = ${products.id} and v.is_default)`,
-        variantCount: sql<number>`(select count(*)::int from product_variants v where v.org_id = ${products.orgId} and v.product_id = ${products.id})`,
-        retailPrice: sql<string | null>`(select p.amount::text from product_variants v join product_prices p on p.org_id = v.org_id and p.variant_id = v.id
-            where v.org_id = ${products.orgId} and v.product_id = ${products.id} and v.is_default and p.price_type = 'RETAIL'
+        defaultSku: sql<
+          string | null
+        >`(select v.sku from product_variants v where v.org_id = "products"."org_id" and v.product_id = "products"."id" and v.is_default)`,
+        variantCount: sql<number>`(select count(*)::int from product_variants v where v.org_id = "products"."org_id" and v.product_id = "products"."id")`,
+        retailPrice: sql<
+          string | null
+        >`(select p.amount::text from product_variants v join product_prices p on p.org_id = v.org_id and p.variant_id = v.id
+            where v.org_id = "products"."org_id" and v.product_id = "products"."id" and v.is_default and p.price_type = 'RETAIL'
             and p.effective_from <= ${today} and (p.effective_to is null or p.effective_to >= ${today}) limit 1)`,
-        primaryImageId: sql<string | null>`(select i.id from product_images i where i.org_id = ${products.orgId} and i.product_id = ${products.id}
+        primaryImageId: sql<
+          string | null
+        >`(select i.id from product_images i where i.org_id = "products"."org_id" and i.product_id = "products"."id"
             and i.status = 'ACTIVE' order by i.is_primary desc, i.sort_order, i.created_at limit 1)`,
       })
       .from(products)
@@ -109,7 +142,10 @@ export class CatalogRepository {
   }
 
   async getProduct(db: Db, orgId: string, id: string, lock = false) {
-    const query = db.select().from(products).where(and(eq(products.orgId, orgId), eq(products.id, id)));
+    const query = db
+      .select()
+      .from(products)
+      .where(and(eq(products.orgId, orgId), eq(products.id, id)));
     const [row] = lock ? await query.for('update') : await query;
     return row ?? null;
   }
@@ -119,7 +155,13 @@ export class CatalogRepository {
     return row!;
   }
 
-  async updateProduct(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof products.$inferInsert>) {
+  async updateProduct(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof products.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(products)
       .set({ ...patch, updatedAt: new Date(), version: sql`${products.version} + 1` })
@@ -137,7 +179,10 @@ export class CatalogRepository {
   }
 
   async getVariant(db: Db, orgId: string, id: string, lock = false) {
-    const query = db.select().from(productVariants).where(and(eq(productVariants.orgId, orgId), eq(productVariants.id, id)));
+    const query = db
+      .select()
+      .from(productVariants)
+      .where(and(eq(productVariants.orgId, orgId), eq(productVariants.id, id)));
     const [row] = lock ? await query.for('update') : await query;
     return row ?? null;
   }
@@ -147,11 +192,23 @@ export class CatalogRepository {
     return row!;
   }
 
-  async updateVariant(tx: TransactionContext, orgId: string, id: string, version: number, patch: Partial<typeof productVariants.$inferInsert>) {
+  async updateVariant(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    version: number,
+    patch: Partial<typeof productVariants.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(productVariants)
       .set({ ...patch, updatedAt: new Date(), version: sql`${productVariants.version} + 1` })
-      .where(and(eq(productVariants.orgId, orgId), eq(productVariants.id, id), eq(productVariants.version, version)))
+      .where(
+        and(
+          eq(productVariants.orgId, orgId),
+          eq(productVariants.id, id),
+          eq(productVariants.version, version),
+        ),
+      )
       .returning();
     return row ?? null;
   }
@@ -174,25 +231,56 @@ export class CatalogRepository {
     const rows = await tx
       .delete(productBarcodes)
       .where(and(eq(productBarcodes.orgId, orgId), eq(productBarcodes.id, id)))
-      .returning({ id: productBarcodes.id, variantId: productBarcodes.variantId, barcode: productBarcodes.barcode });
+      .returning({
+        id: productBarcodes.id,
+        variantId: productBarcodes.variantId,
+        barcode: productBarcodes.barcode,
+      });
     return rows[0] ?? null;
   }
 
   conversions(db: Db, orgId: string, productId: string) {
     return db
-      .select({ unitId: productUnitConversions.unitId, unitCode: units.code, factor: productUnitConversions.factor })
+      .select({
+        unitId: productUnitConversions.unitId,
+        unitCode: units.code,
+        factor: productUnitConversions.factor,
+      })
       .from(productUnitConversions)
-      .innerJoin(units, and(eq(units.orgId, productUnitConversions.orgId), eq(units.id, productUnitConversions.unitId)))
-      .where(and(eq(productUnitConversions.orgId, orgId), eq(productUnitConversions.productId, productId)))
+      .innerJoin(
+        units,
+        and(
+          eq(units.orgId, productUnitConversions.orgId),
+          eq(units.id, productUnitConversions.unitId),
+        ),
+      )
+      .where(
+        and(
+          eq(productUnitConversions.orgId, orgId),
+          eq(productUnitConversions.productId, productId),
+        ),
+      )
       .orderBy(asc(units.code));
   }
 
-  async replaceConversions(tx: TransactionContext, orgId: string, productId: string, rows: { unitId: string; factor: string }[]) {
+  async replaceConversions(
+    tx: TransactionContext,
+    orgId: string,
+    productId: string,
+    rows: { unitId: string; factor: string }[],
+  ) {
     await tx
       .delete(productUnitConversions)
-      .where(and(eq(productUnitConversions.orgId, orgId), eq(productUnitConversions.productId, productId)));
+      .where(
+        and(
+          eq(productUnitConversions.orgId, orgId),
+          eq(productUnitConversions.productId, productId),
+        ),
+      );
     if (rows.length) {
-      await tx.insert(productUnitConversions).values(rows.map((r) => ({ orgId, productId, unitId: r.unitId, factor: r.factor })));
+      await tx
+        .insert(productUnitConversions)
+        .values(rows.map((r) => ({ orgId, productId, unitId: r.unitId, factor: r.factor })));
     }
   }
 
@@ -201,23 +289,46 @@ export class CatalogRepository {
     const byBarcode = await db
       .select({ variant: productVariants, product: products, unitId: productBarcodes.unitId })
       .from(productBarcodes)
-      .innerJoin(productVariants, and(eq(productVariants.orgId, productBarcodes.orgId), eq(productVariants.id, productBarcodes.variantId)))
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)))
+      .innerJoin(
+        productVariants,
+        and(
+          eq(productVariants.orgId, productBarcodes.orgId),
+          eq(productVariants.id, productBarcodes.variantId),
+        ),
+      )
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
       .where(and(eq(productBarcodes.orgId, orgId), eq(productBarcodes.barcode, code)));
     if (byBarcode[0]) return { ...byBarcode[0], matchedBy: 'BARCODE' as const };
     const bySku = await db
       .select({ variant: productVariants, product: products })
       .from(productVariants)
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)))
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
       .where(and(eq(productVariants.orgId, orgId), eq(productVariants.sku, code.toUpperCase())));
     return bySku[0] ? { ...bySku[0], unitId: null, matchedBy: 'SKU' as const } : null;
   }
 
-  async conversionFactor(db: Db, orgId: string, productId: string, unitId: string): Promise<string | null> {
+  async conversionFactor(
+    db: Db,
+    orgId: string,
+    productId: string,
+    unitId: string,
+  ): Promise<string | null> {
     const [row] = await db
       .select({ factor: productUnitConversions.factor })
       .from(productUnitConversions)
-      .where(and(eq(productUnitConversions.orgId, orgId), eq(productUnitConversions.productId, productId), eq(productUnitConversions.unitId, unitId)));
+      .where(
+        and(
+          eq(productUnitConversions.orgId, orgId),
+          eq(productUnitConversions.productId, productId),
+          eq(productUnitConversions.unitId, unitId),
+        ),
+      );
     return row?.factor ?? null;
   }
 
@@ -226,7 +337,11 @@ export class CatalogRepository {
   currentPrices(db: Db, orgId: string, variantIds: string[], date: string) {
     if (!variantIds.length) return Promise.resolve([]);
     return db
-      .select({ variantId: productPrices.variantId, priceType: productPrices.priceType, amount: productPrices.amount })
+      .select({
+        variantId: productPrices.variantId,
+        priceType: productPrices.priceType,
+        amount: productPrices.amount,
+      })
       .from(productPrices)
       .where(
         and(
@@ -251,7 +366,14 @@ export class CatalogRepository {
     const [row] = await tx
       .select()
       .from(productPrices)
-      .where(and(eq(productPrices.orgId, orgId), eq(productPrices.variantId, variantId), eq(productPrices.priceType, priceType), isNull(productPrices.effectiveTo)))
+      .where(
+        and(
+          eq(productPrices.orgId, orgId),
+          eq(productPrices.variantId, variantId),
+          eq(productPrices.priceType, priceType),
+          isNull(productPrices.effectiveTo),
+        ),
+      )
       .for('update');
     return row ?? null;
   }
@@ -267,14 +389,26 @@ export class CatalogRepository {
 
   // --- Price lists --------------------------------------------------------------------------
   async listPriceLists(db: Db, orgId: string, status: Status | undefined, page: PageRequest) {
-    const where = and(eq(priceLists.orgId, orgId), status ? eq(priceLists.status, status) : undefined);
-    const rows = await db.select().from(priceLists).where(where).orderBy(asc(priceLists.code)).limit(page.pageSize).offset(offsetOf(page));
+    const where = and(
+      eq(priceLists.orgId, orgId),
+      status ? eq(priceLists.status, status) : undefined,
+    );
+    const rows = await db
+      .select()
+      .from(priceLists)
+      .where(where)
+      .orderBy(asc(priceLists.code))
+      .limit(page.pageSize)
+      .offset(offsetOf(page));
     const [total] = await db.select({ n: count() }).from(priceLists).where(where);
     return { rows, total: Number(total?.n ?? 0) };
   }
 
   async getPriceList(db: Db, orgId: string, id: string) {
-    const [row] = await db.select().from(priceLists).where(and(eq(priceLists.orgId, orgId), eq(priceLists.id, id)));
+    const [row] = await db
+      .select()
+      .from(priceLists)
+      .where(and(eq(priceLists.orgId, orgId), eq(priceLists.id, id)));
     return row ?? null;
   }
 
@@ -288,7 +422,13 @@ export class CatalogRepository {
     const rows = await db
       .select({ item: priceListItems, sku: productVariants.sku, variantName: productVariants.name })
       .from(priceListItems)
-      .innerJoin(productVariants, and(eq(productVariants.orgId, priceListItems.orgId), eq(productVariants.id, priceListItems.variantId)))
+      .innerJoin(
+        productVariants,
+        and(
+          eq(productVariants.orgId, priceListItems.orgId),
+          eq(productVariants.id, priceListItems.variantId),
+        ),
+      )
       .where(where)
       .orderBy(asc(productVariants.sku), desc(priceListItems.effectiveFrom))
       .limit(page.pageSize)
@@ -297,7 +437,12 @@ export class CatalogRepository {
     return { rows, total: Number(total?.n ?? 0) };
   }
 
-  async openPriceListItem(tx: TransactionContext, orgId: string, priceListId: string, variantId: string) {
+  async openPriceListItem(
+    tx: TransactionContext,
+    orgId: string,
+    priceListId: string,
+    variantId: string,
+  ) {
     const [row] = await tx
       .select()
       .from(priceListItems)
@@ -327,15 +472,31 @@ export class CatalogRepository {
     return db
       .select()
       .from(productImages)
-      .where(and(eq(productImages.orgId, orgId), eq(productImages.productId, productId), eq(productImages.status, 'ACTIVE')))
-      .orderBy(desc(productImages.isPrimary), asc(productImages.sortOrder), asc(productImages.createdAt));
+      .where(
+        and(
+          eq(productImages.orgId, orgId),
+          eq(productImages.productId, productId),
+          eq(productImages.status, 'ACTIVE'),
+        ),
+      )
+      .orderBy(
+        desc(productImages.isPrimary),
+        asc(productImages.sortOrder),
+        asc(productImages.createdAt),
+      );
   }
 
   async getImage(db: Db, orgId: string, id: string) {
     const [row] = await db
       .select()
       .from(productImages)
-      .where(and(eq(productImages.orgId, orgId), eq(productImages.id, id), eq(productImages.status, 'ACTIVE')));
+      .where(
+        and(
+          eq(productImages.orgId, orgId),
+          eq(productImages.id, id),
+          eq(productImages.status, 'ACTIVE'),
+        ),
+      );
     return row ?? null;
   }
 
@@ -343,7 +504,13 @@ export class CatalogRepository {
     await tx
       .update(productImages)
       .set({ isPrimary: false })
-      .where(and(eq(productImages.orgId, orgId), eq(productImages.productId, productId), eq(productImages.isPrimary, true)));
+      .where(
+        and(
+          eq(productImages.orgId, orgId),
+          eq(productImages.productId, productId),
+          eq(productImages.isPrimary, true),
+        ),
+      );
   }
 
   async insertImage(tx: TransactionContext, values: typeof productImages.$inferInsert) {
@@ -351,11 +518,22 @@ export class CatalogRepository {
     return row!;
   }
 
-  async updateImage(tx: TransactionContext, orgId: string, id: string, patch: Partial<typeof productImages.$inferInsert>) {
+  async updateImage(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    patch: Partial<typeof productImages.$inferInsert>,
+  ) {
     const [row] = await tx
       .update(productImages)
       .set(patch)
-      .where(and(eq(productImages.orgId, orgId), eq(productImages.id, id), eq(productImages.status, 'ACTIVE')))
+      .where(
+        and(
+          eq(productImages.orgId, orgId),
+          eq(productImages.id, id),
+          eq(productImages.status, 'ACTIVE'),
+        ),
+      )
       .returning();
     return row ?? null;
   }
@@ -370,13 +548,20 @@ export class CatalogRepository {
         purchaseTaxGroupId: products.purchaseTaxGroupId,
       })
       .from(productVariants)
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)))
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
       .where(and(eq(productVariants.orgId, orgId), inArray(productVariants.id, variantIds)));
     const prices = await this.currentPrices(db, orgId, variantIds, date);
     return rows.map((r) => ({
       ...r,
-      taxReferenceRetail: prices.find((p) => p.variantId === r.variantId && p.priceType === 'TAX_REFERENCE_RETAIL')?.amount ?? null,
-      referenceCost: prices.find((p) => p.variantId === r.variantId && p.priceType === 'REFERENCE_COST')?.amount ?? null,
+      taxReferenceRetail:
+        prices.find((p) => p.variantId === r.variantId && p.priceType === 'TAX_REFERENCE_RETAIL')
+          ?.amount ?? null,
+      referenceCost:
+        prices.find((p) => p.variantId === r.variantId && p.priceType === 'REFERENCE_COST')
+          ?.amount ?? null,
     }));
   }
 
@@ -404,23 +589,51 @@ export class CatalogRepository {
         reorderLevel: products.reorderLevel,
       })
       .from(productVariants)
-      .innerJoin(products, and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)))
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
       .where(and(eq(productVariants.orgId, orgId), inArray(productVariants.id, variantIds)));
   }
 
   /** Base units per `unitId` for a product ('1' for the base unit, null when no conversion). */
-  async unitFactor(db: Db, orgId: string, productId: string, baseUnitId: string, unitId: string): Promise<string | null> {
+  async unitFactor(
+    db: Db,
+    orgId: string,
+    productId: string,
+    baseUnitId: string,
+    unitId: string,
+  ): Promise<string | null> {
     if (unitId === baseUnitId) return '1';
     return this.conversionFactor(db, orgId, productId, unitId);
   }
 
+  /** Scoped quantity rules for sale units and their base units. */
+  async saleUnits(db: Db, orgId: string, unitIds: string[]) {
+    if (!unitIds.length)
+      return new Map<string, { code: string; decimals: number; status: string }>();
+    const rows = await db
+      .select({ id: units.id, code: units.code, decimals: units.decimals, status: units.status })
+      .from(units)
+      .where(and(eq(units.orgId, orgId), inArray(units.id, unitIds)));
+    return new Map(rows.map(({ id, ...unit }) => [id, unit]));
+  }
+
   async unitCodes(db: Db, orgId: string, unitIds: string[]) {
     if (!unitIds.length) return new Map<string, string>();
-    const rows = await db.select({ id: units.id, code: units.code }).from(units).where(and(eq(units.orgId, orgId), inArray(units.id, unitIds)));
+    const rows = await db
+      .select({ id: units.id, code: units.code })
+      .from(units)
+      .where(and(eq(units.orgId, orgId), inArray(units.id, unitIds)));
     return new Map(rows.map((r) => [r.id, r.code]));
   }
 
-  async setLastPurchaseCost(tx: TransactionContext, orgId: string, variantId: string, unitCost: string) {
+  async setLastPurchaseCost(
+    tx: TransactionContext,
+    orgId: string,
+    variantId: string,
+    unitCost: string,
+  ) {
     await tx
       .update(productVariants)
       .set({ lastPurchaseCost: unitCost, updatedAt: new Date() })
@@ -428,7 +641,13 @@ export class CatalogRepository {
   }
 
   /** Price-list prices effective on `date` (per base unit). */
-  async priceListPrices(db: Db, orgId: string, priceListId: string, variantIds: string[], date: string) {
+  async priceListPrices(
+    db: Db,
+    orgId: string,
+    priceListId: string,
+    variantIds: string[],
+    date: string,
+  ) {
     if (!variantIds.length) return new Map<string, string>();
     const rows = await db
       .select({ variantId: priceListItems.variantId, price: priceListItems.price })

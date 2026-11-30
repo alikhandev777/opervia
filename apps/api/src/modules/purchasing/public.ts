@@ -1,1 +1,1 @@
-export {PurchasingModule} from './purchasing.module.ts';
+export { PurchasingModule } from './purchasing.module.ts';

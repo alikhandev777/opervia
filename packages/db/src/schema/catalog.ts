@@ -52,7 +52,11 @@ export const categories = pgTable(
   (t) => [
     unique('categories_org_id_uq').on(t.orgId, t.id),
     unique('categories_org_code_uq').on(t.orgId, t.code),
-    foreignKey({ name: 'categories_parent_fk', columns: [t.orgId, t.parentId], foreignColumns: [t.orgId, t.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'categories_parent_fk',
+      columns: [t.orgId, t.parentId],
+      foreignColumns: [t.orgId, t.id],
+    }).onDelete('restrict'),
     check('categories_code_chk', sql.raw(`code ~ ${CODE}`)),
     check('categories_status_chk', sql`${t.status} in ('ACTIVE', 'INACTIVE')`),
     check('categories_parent_chk', sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
@@ -61,7 +65,13 @@ export const categories = pgTable(
 
 export const brands = pgTable(
   'brands',
-  { id: id(), orgId: orgRef(), code: text('code').notNull(), name: text('name').notNull(), ...common() },
+  {
+    id: id(),
+    orgId: orgRef(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    ...common(),
+  },
   (t) => [
     unique('brands_org_id_uq').on(t.orgId, t.id),
     unique('brands_org_code_uq').on(t.orgId, t.code),
@@ -123,20 +133,54 @@ export const products = pgTable(
   (t) => [
     unique('products_org_id_uq').on(t.orgId, t.id),
     index('products_org_name_idx').on(t.orgId, t.name),
-    foreignKey({ name: 'products_category_fk', columns: [t.orgId, t.categoryId], foreignColumns: [categories.orgId, categories.id] }).onDelete('restrict'),
-    foreignKey({ name: 'products_brand_fk', columns: [t.orgId, t.brandId], foreignColumns: [brands.orgId, brands.id] }).onDelete('restrict'),
-    foreignKey({ name: 'products_base_unit_fk', columns: [t.orgId, t.baseUnitId], foreignColumns: [units.orgId, units.id] }).onDelete('restrict'),
-    foreignKey({ name: 'products_purchase_unit_fk', columns: [t.orgId, t.purchaseUnitId], foreignColumns: [units.orgId, units.id] }).onDelete('restrict'),
-    foreignKey({ name: 'products_sale_unit_fk', columns: [t.orgId, t.saleUnitId], foreignColumns: [units.orgId, units.id] }).onDelete('restrict'),
-    foreignKey({ name: 'products_sale_tax_fk', columns: [t.orgId, t.saleTaxGroupId], foreignColumns: [taxGroups.orgId, taxGroups.id] }).onDelete('restrict'),
-    foreignKey({ name: 'products_purchase_tax_fk', columns: [t.orgId, t.purchaseTaxGroupId], foreignColumns: [taxGroups.orgId, taxGroups.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'products_category_fk',
+      columns: [t.orgId, t.categoryId],
+      foreignColumns: [categories.orgId, categories.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'products_brand_fk',
+      columns: [t.orgId, t.brandId],
+      foreignColumns: [brands.orgId, brands.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'products_base_unit_fk',
+      columns: [t.orgId, t.baseUnitId],
+      foreignColumns: [units.orgId, units.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'products_purchase_unit_fk',
+      columns: [t.orgId, t.purchaseUnitId],
+      foreignColumns: [units.orgId, units.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'products_sale_unit_fk',
+      columns: [t.orgId, t.saleUnitId],
+      foreignColumns: [units.orgId, units.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'products_sale_tax_fk',
+      columns: [t.orgId, t.saleTaxGroupId],
+      foreignColumns: [taxGroups.orgId, taxGroups.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'products_purchase_tax_fk',
+      columns: [t.orgId, t.purchaseTaxGroupId],
+      foreignColumns: [taxGroups.orgId, taxGroups.id],
+    }).onDelete('restrict'),
     check('products_name_chk', sql`length(btrim(${t.name})) between 1 and 200`),
     check('products_type_chk', sql`${t.productType} in ('STOCK', 'SERVICE', 'NON_STOCK')`),
     check('products_status_chk', sql`${t.status} in ('ACTIVE', 'INACTIVE')`),
     check('products_expiry_needs_lots_chk', sql`not ${t.trackExpiry} or ${t.trackLots}`),
-    check('products_service_no_lots_chk', sql`${t.productType} = 'STOCK' or (not ${t.trackLots} and not ${t.trackExpiry})`),
+    check(
+      'products_service_no_lots_chk',
+      sql`${t.productType} = 'STOCK' or (not ${t.trackLots} and not ${t.trackExpiry})`,
+    ),
     check('products_shelf_life_chk', sql`${t.shelfLifeDays} is null or ${t.shelfLifeDays} > 0`),
-    check('products_quantities_chk', sql`coalesce(${t.reorderLevel}, 0) >= 0 and coalesce(${t.reorderQuantity}, 0) >= 0 and coalesce(${t.minStock}, 0) >= 0`),
+    check(
+      'products_quantities_chk',
+      sql`coalesce(${t.reorderLevel}, 0) >= 0 and coalesce(${t.reorderQuantity}, 0) >= 0 and coalesce(${t.minStock}, 0) >= 0`,
+    ),
   ],
 );
 
@@ -162,12 +206,21 @@ export const productVariants = pgTable(
   (t) => [
     unique('product_variants_org_id_uq').on(t.orgId, t.id),
     unique('product_variants_org_sku_uq').on(t.orgId, t.sku),
-    uniqueIndex('product_variants_one_default_uq').on(t.productId).where(sql`${t.isDefault}`),
-    foreignKey({ name: 'product_variants_product_fk', columns: [t.orgId, t.productId], foreignColumns: [products.orgId, products.id] }).onDelete('restrict'),
+    uniqueIndex('product_variants_one_default_uq')
+      .on(t.productId)
+      .where(sql`${t.isDefault}`),
+    foreignKey({
+      name: 'product_variants_product_fk',
+      columns: [t.orgId, t.productId],
+      foreignColumns: [products.orgId, products.id],
+    }).onDelete('restrict'),
     check('product_variants_sku_chk', sql`${t.sku} ~ '^[A-Z0-9][A-Z0-9_./-]{0,47}$'`),
     check('product_variants_name_chk', sql`length(btrim(${t.name})) between 1 and 200`),
     check('product_variants_status_chk', sql`${t.status} in ('ACTIVE', 'INACTIVE')`),
-    check('product_variants_costs_chk', sql`coalesce(${t.referenceCost}, 0) >= 0 and coalesce(${t.lastPurchaseCost}, 0) >= 0`),
+    check(
+      'product_variants_costs_chk',
+      sql`coalesce(${t.referenceCost}, 0) >= 0 and coalesce(${t.lastPurchaseCost}, 0) >= 0`,
+    ),
   ],
 );
 
@@ -183,8 +236,16 @@ export const productUnitConversions = pgTable(
   },
   (t) => [
     unique('product_unit_conversions_uq').on(t.orgId, t.productId, t.unitId),
-    foreignKey({ name: 'product_unit_conversions_product_fk', columns: [t.orgId, t.productId], foreignColumns: [products.orgId, products.id] }).onDelete('cascade'),
-    foreignKey({ name: 'product_unit_conversions_unit_fk', columns: [t.orgId, t.unitId], foreignColumns: [units.orgId, units.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'product_unit_conversions_product_fk',
+      columns: [t.orgId, t.productId],
+      foreignColumns: [products.orgId, products.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'product_unit_conversions_unit_fk',
+      columns: [t.orgId, t.unitId],
+      foreignColumns: [units.orgId, units.id],
+    }).onDelete('restrict'),
     check('product_unit_conversions_factor_chk', sql`${t.factor} > 0`),
   ],
 );
@@ -203,8 +264,16 @@ export const productBarcodes = pgTable(
   (t) => [
     unique('product_barcodes_org_code_uq').on(t.orgId, t.barcode),
     index('product_barcodes_variant_idx').on(t.orgId, t.variantId),
-    foreignKey({ name: 'product_barcodes_variant_fk', columns: [t.orgId, t.variantId], foreignColumns: [productVariants.orgId, productVariants.id] }).onDelete('cascade'),
-    foreignKey({ name: 'product_barcodes_unit_fk', columns: [t.orgId, t.unitId], foreignColumns: [units.orgId, units.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'product_barcodes_variant_fk',
+      columns: [t.orgId, t.variantId],
+      foreignColumns: [productVariants.orgId, productVariants.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'product_barcodes_unit_fk',
+      columns: [t.orgId, t.unitId],
+      foreignColumns: [units.orgId, units.id],
+    }).onDelete('restrict'),
     check('product_barcodes_code_chk', sql`${t.barcode} ~ '^[A-Za-z0-9-]{4,64}$'`),
   ],
 );
@@ -232,10 +301,23 @@ export const productImages = pgTable(
   (t) => [
     unique('product_images_org_id_uq').on(t.orgId, t.id),
     unique('product_images_storage_key_uq').on(t.storageKey),
-    uniqueIndex('product_images_one_primary_uq').on(t.productId).where(sql`${t.isPrimary} and ${t.status} = 'ACTIVE'`),
-    foreignKey({ name: 'product_images_product_fk', columns: [t.orgId, t.productId], foreignColumns: [products.orgId, products.id] }).onDelete('restrict'),
-    foreignKey({ name: 'product_images_variant_fk', columns: [t.orgId, t.variantId], foreignColumns: [productVariants.orgId, productVariants.id] }).onDelete('restrict'),
-    check('product_images_type_chk', sql`${t.contentType} in ('image/png', 'image/jpeg', 'image/webp')`),
+    uniqueIndex('product_images_one_primary_uq')
+      .on(t.productId)
+      .where(sql`${t.isPrimary} and ${t.status} = 'ACTIVE'`),
+    foreignKey({
+      name: 'product_images_product_fk',
+      columns: [t.orgId, t.productId],
+      foreignColumns: [products.orgId, products.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'product_images_variant_fk',
+      columns: [t.orgId, t.variantId],
+      foreignColumns: [productVariants.orgId, productVariants.id],
+    }).onDelete('restrict'),
+    check(
+      'product_images_type_chk',
+      sql`${t.contentType} in ('image/png', 'image/jpeg', 'image/webp')`,
+    ),
     check('product_images_size_chk', sql`${t.byteSize} > 0 and ${t.byteSize} <= 5242880`),
     check('product_images_status_chk', sql`${t.status} in ('ACTIVE', 'REMOVED')`),
   ],
@@ -263,10 +345,20 @@ export const productPrices = pgTable(
   },
   (t) => [
     index('product_prices_lookup_idx').on(t.orgId, t.variantId, t.priceType, t.effectiveFrom),
-    foreignKey({ name: 'product_prices_variant_fk', columns: [t.orgId, t.variantId], foreignColumns: [productVariants.orgId, productVariants.id] }).onDelete('restrict'),
-    check('product_prices_type_chk', sql`${t.priceType} in ('RETAIL', 'MIN_SALE', 'MRP', 'TAX_REFERENCE_RETAIL', 'REFERENCE_COST')`),
+    foreignKey({
+      name: 'product_prices_variant_fk',
+      columns: [t.orgId, t.variantId],
+      foreignColumns: [productVariants.orgId, productVariants.id],
+    }).onDelete('restrict'),
+    check(
+      'product_prices_type_chk',
+      sql`${t.priceType} in ('RETAIL', 'MIN_SALE', 'MRP', 'TAX_REFERENCE_RETAIL', 'REFERENCE_COST')`,
+    ),
     check('product_prices_amount_chk', sql`${t.amount} >= 0`),
-    check('product_prices_dates_chk', sql`${t.effectiveTo} is null or ${t.effectiveTo} >= ${t.effectiveFrom}`),
+    check(
+      'product_prices_dates_chk',
+      sql`${t.effectiveTo} is null or ${t.effectiveTo} >= ${t.effectiveFrom}`,
+    ),
   ],
 );
 
@@ -301,10 +393,21 @@ export const priceListItems = pgTable(
   },
   (t) => [
     index('price_list_items_lookup_idx').on(t.orgId, t.priceListId, t.variantId, t.effectiveFrom),
-    foreignKey({ name: 'price_list_items_list_fk', columns: [t.orgId, t.priceListId], foreignColumns: [priceLists.orgId, priceLists.id] }).onDelete('restrict'),
-    foreignKey({ name: 'price_list_items_variant_fk', columns: [t.orgId, t.variantId], foreignColumns: [productVariants.orgId, productVariants.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'price_list_items_list_fk',
+      columns: [t.orgId, t.priceListId],
+      foreignColumns: [priceLists.orgId, priceLists.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'price_list_items_variant_fk',
+      columns: [t.orgId, t.variantId],
+      foreignColumns: [productVariants.orgId, productVariants.id],
+    }).onDelete('restrict'),
     check('price_list_items_price_chk', sql`${t.price} >= 0`),
-    check('price_list_items_dates_chk', sql`${t.effectiveTo} is null or ${t.effectiveTo} >= ${t.effectiveFrom}`),
+    check(
+      'price_list_items_dates_chk',
+      sql`${t.effectiveTo} is null or ${t.effectiveTo} >= ${t.effectiveFrom}`,
+    ),
   ],
 );
 

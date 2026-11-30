@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type {
   BadRequestResponse,
@@ -219,7 +219,8 @@ export const getOpenPosShiftUrl = () => {
 }
 
 /**
- * @summary Open a register shift with its opening float
+ * Opening float is cash already in the drawer, not a deposit or income. Physical transfers must be recorded separately.
+ * @summary Open a register shift with existing counted cash
  */
 export const openPosShift = async (openPosShiftRequest: OpenPosShiftRequest, options?: Parameters<typeof apiFetch>[1]): Promise<PosShift> => {
 
@@ -270,7 +271,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type OpenPosShiftMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type OpenPosShiftMutationVariables = {data: OpenPosShiftRequest}
 
-    /** @summary Open a register shift with its opening float */
+    /**
+ * Opening float is cash already in the drawer, not a deposit or income. Physical transfers must be recorded separately.
+ * @summary Open a register shift with existing counted cash
+ */
 export const useOpenPosShift = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openPosShift>>, TError,OpenPosShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -390,7 +394,7 @@ export const getClosePosShiftUrl = (id: string,) => {
 }
 
 /**
- * Posts the variance to CASH_SHORTAGE or CASH_OVERAGE. Idempotent per Idempotency-Key.
+ * Posts variance to CASH_SHORTAGE or CASH_OVERAGE. Nonzero variance requires journal.post and a reason. Idempotent per Idempotency-Key.
  * @summary Close a shift with the counted cash
  */
 export const closePosShift = async (id: string,
@@ -445,7 +449,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ClosePosShiftMutationVariables = {id: string;data: ClosePosShiftRequest;headers: ClosePosShiftHeaders}
 
     /**
- * Posts the variance to CASH_SHORTAGE or CASH_OVERAGE. Idempotent per Idempotency-Key.
+ * Posts variance to CASH_SHORTAGE or CASH_OVERAGE. Nonzero variance requires journal.post and a reason. Idempotent per Idempotency-Key.
  * @summary Close a shift with the counted cash
  */
 export const useClosePosShift = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
@@ -467,6 +471,7 @@ export const useClosePosShift = <TError = ErrorType<BadRequestResponse | Unautho
 }
 
 /**
+ * Requires pos.cash and journal.post; counter account must be eligible and distinct from the drawer account.
  * @summary Record a cash pay-in or pay-out with reason and counter account
  */
 export const recordCashEvent = async (id: string,
@@ -520,7 +525,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RecordCashEventMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type RecordCashEventMutationVariables = {id: string;data: CashEventRequest;headers: RecordCashEventHeaders}
 
-    /** @summary Record a cash pay-in or pay-out with reason and counter account */
+    /**
+ * Requires pos.cash and journal.post; counter account must be eligible and distinct from the drawer account.
+ * @summary Record a cash pay-in or pay-out with reason and counter account
+ */
 export const useRecordCashEvent = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCashEvent>>, TError,RecordCashEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -559,7 +567,7 @@ export const quotePosCart = async (posQuoteRequest: PosQuoteRequest, options?: P
 
 export const getQuotePosCartMutationKey = () => ['quotePosCart'] as const;
 
-export const getQuotePosCartMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const getQuotePosCartMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof quotePosCart>>, TError,QuotePosCartMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof quotePosCart>>, TError,QuotePosCartMutationVariables, TContext> => {
 
@@ -588,11 +596,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type QuotePosCartMutationResult = NonNullable<Awaited<ReturnType<typeof quotePosCart>>>
     export type QuotePosCartMutationBody = PosQuoteRequest
-    export type QuotePosCartMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type QuotePosCartMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type QuotePosCartMutationVariables = {data: PosQuoteRequest}
 
     /** @summary Price, tax and stock preview of a cart (no posting) */
-export const useQuotePosCart = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const useQuotePosCart = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof quotePosCart>>, TError,QuotePosCartMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof quotePosCart>>,
@@ -632,7 +640,7 @@ export const finalizePosCheckout = async (posCheckoutRequest: PosCheckoutRequest
 
 export const getFinalizePosCheckoutMutationKey = () => ['finalizePosCheckout'] as const;
 
-export const getFinalizePosCheckoutMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const getFinalizePosCheckoutMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finalizePosCheckout>>, TError,FinalizePosCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof finalizePosCheckout>>, TError,FinalizePosCheckoutMutationVariables, TContext> => {
 
@@ -661,14 +669,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type FinalizePosCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof finalizePosCheckout>>>
     export type FinalizePosCheckoutMutationBody = PosCheckoutRequest
-    export type FinalizePosCheckoutMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type FinalizePosCheckoutMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type FinalizePosCheckoutMutationVariables = {data: PosCheckoutRequest;headers: FinalizePosCheckoutHeaders}
 
     /**
  * Atomically posts the sales invoice, stock issue and COGS, AR, tender receipts and audit. Idempotent per Idempotency-Key.
  * @summary Finalize a POS sale
  */
-export const useFinalizePosCheckout = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const useFinalizePosCheckout = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finalizePosCheckout>>, TError,FinalizePosCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof finalizePosCheckout>>,

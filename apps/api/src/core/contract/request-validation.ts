@@ -154,7 +154,11 @@ export function validateRequest(op: OperationDefinition, request: FastifyRequest
       // Binary uploads arrive as a Buffer from the image content-type parser; content sniffing
       // (magic bytes) is done by the owning use case.
       if (!Buffer.isBuffer(request.body) || request.body.length === 0) {
-        errors.push({ field: 'body', code: 'invalid_type', message: 'Expected a non-empty binary body' });
+        errors.push({
+          field: 'body',
+          code: 'invalid_type',
+          message: 'Expected a non-empty binary body',
+        });
       } else {
         body = request.body;
       }

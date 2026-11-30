@@ -11,7 +11,7 @@
  * `X-Organization-Id` / `X-Branch-Id` request headers are hints only: when present they must match
  * the active scope (403 SCOPE_MISMATCH). Required permissions are listed in `x-erp-permissions`.
  *
- * OpenAPI spec version: 0.5.0
+ * OpenAPI spec version: 0.8.0-alpha.1
  */
 import * as zod from 'zod';
 
@@ -1381,4 +1381,66 @@ export const SetPriceListItemResponse = zod.strictObject({
   "effectiveFrom": zod.iso.date().describe('Date-only business date (YYYY-MM-DD) in the organization timezone.'),
   "effectiveTo": zod.iso.date().nullable()
 })
+
+/**
+ * Validates every row first. With dryRun true nothing is written. Existing keys are skipped, so re-running is safe.
+ * @summary Import products from spreadsheet rows
+ */
+export const importProductsBodyDryRunDefault = true;
+export const importProductsBodyRowsItemSkuMax = 64;
+
+export const importProductsBodyRowsItemNameMax = 200;
+
+export const importProductsBodyRowsItemUnitCodeMax = 20;
+
+export const importProductsBodyRowsItemRetailPriceRegExp = new RegExp('^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$');
+export const importProductsBodyRowsItemProductTypeDefault = `STOCK`;
+export const importProductsBodyRowsItemBarcodeMax = 64;
+
+export const importProductsBodyRowsItemCategoryCodeMax = 40;
+
+export const importProductsBodyRowsItemReorderLevelRegExp = new RegExp('^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$');
+export const importProductsBodyRowsMax = 2000;
+
+
+
+export const ImportProductsBody = zod.strictObject({
+  "dryRun": zod.boolean().default(importProductsBodyDryRunDefault),
+  "rows": zod.array(zod.strictObject({
+  "sku": zod.string().min(1).max(importProductsBodyRowsItemSkuMax),
+  "name": zod.string().min(1).max(importProductsBodyRowsItemNameMax),
+  "unitCode": zod.string().min(1).max(importProductsBodyRowsItemUnitCodeMax),
+  "retailPrice": zod.string().regex(importProductsBodyRowsItemRetailPriceRegExp),
+  "productType": zod.enum(['STOCK', 'SERVICE']).default(importProductsBodyRowsItemProductTypeDefault),
+  "barcode": zod.string().max(importProductsBodyRowsItemBarcodeMax).nullish(),
+  "categoryCode": zod.string().max(importProductsBodyRowsItemCategoryCodeMax).nullish(),
+  "trackLots": zod.boolean().optional(),
+  "trackExpiry": zod.boolean().optional(),
+  "reorderLevel": zod.string().regex(importProductsBodyRowsItemReorderLevelRegExp).nullish(),
+  "priceEffectiveFrom": zod.iso.date().nullish()
+})).min(1).max(importProductsBodyRowsMax)
+})
+
+export const importProductsResponseCreatedMin = 0;
+
+export const importProductsResponseSkippedMin = 0;
+
+export const importProductsResponseFailedMin = 0;
+
+
+
+
+export const ImportProductsResponse = zod.strictObject({
+  "dryRun": zod.boolean(),
+  "created": zod.int().min(importProductsResponseCreatedMin),
+  "skipped": zod.int().min(importProductsResponseSkippedMin),
+  "failed": zod.int().min(importProductsResponseFailedMin),
+  "documentId": zod.uuid().nullish().describe('Draft document created by the import (opening stock adjustment).'),
+  "rows": zod.array(zod.strictObject({
+  "row": zod.int().min(1),
+  "status": zod.enum(['VALID', 'CREATED', 'EXISTS', 'INVALID']),
+  "message": zod.string().nullable(),
+  "id": zod.uuid().nullable()
+}))
+}).describe('Row-by-row outcome. Rows whose key already exists are skipped, so re-running an import never duplicates.')
 

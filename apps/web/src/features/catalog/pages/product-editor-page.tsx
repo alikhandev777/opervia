@@ -68,7 +68,13 @@ export function ProductEditorPage({ id, onBack }: { id: string; onBack: () => vo
       </PageContainer>
     );
   }
-  return <ProductEditor key={`${product.data.id}:${product.data.version}`} product={product.data} onBack={onBack} />;
+  return (
+    <ProductEditor
+      key={`${product.data.id}:${product.data.version}`}
+      product={product.data}
+      onBack={onBack}
+    />
+  );
 }
 
 function useRefresh() {
@@ -128,7 +134,9 @@ function DetailsCard({ product, readOnly }: { product: Product; readOnly: boolea
     commissionEligible: product.commissionEligible,
     status: product.status,
   });
-  const unitOptions = units.data?.items.filter((u) => u.id === product.baseUnitId || product.unitConversions.some((c) => c.unitId === u.id));
+  const unitOptions = units.data?.items.filter(
+    (u) => u.id === product.baseUnitId || product.unitConversions.some((c) => c.unitId === u.id),
+  );
   const baseUnit = units.data?.items.find((u) => u.id === product.baseUnitId);
 
   const save = () =>
@@ -163,10 +171,20 @@ function DetailsCard({ product, readOnly }: { product: Product; readOnly: boolea
       },
     );
 
-  const select = (label: string, key: keyof typeof d, options: { id: string; name: string }[] | undefined, none = 'None') => (
+  const select = (
+    label: string,
+    key: keyof typeof d,
+    options: { id: string; name: string }[] | undefined,
+    none = 'None',
+  ) => (
     <FormField label={label}>
       {(c) => (
-        <NativeSelect {...c} disabled={readOnly} value={String(d[key])} onChange={(e) => setD({ ...d, [key]: e.target.value })}>
+        <NativeSelect
+          {...c}
+          disabled={readOnly}
+          value={String(d[key])}
+          onChange={(e) => setD({ ...d, [key]: e.target.value })}
+        >
           <option value="">{none}</option>
           {options?.map((o) => (
             <option key={o.id} value={o.id}>
@@ -186,30 +204,81 @@ function DetailsCard({ product, readOnly }: { product: Product; readOnly: boolea
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Name">
-            {(c) => <Input {...c} disabled={readOnly} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />}
+            {(c) => (
+              <Input
+                {...c}
+                disabled={readOnly}
+                value={d.name}
+                onChange={(e) => setD({ ...d, name: e.target.value })}
+              />
+            )}
           </FormField>
           <FormField label="Alternate name" hint="e.g. local-language name for receipts">
-            {(c) => <Input {...c} disabled={readOnly} value={d.alternateName} onChange={(e) => setD({ ...d, alternateName: e.target.value })} />}
+            {(c) => (
+              <Input
+                {...c}
+                disabled={readOnly}
+                value={d.alternateName}
+                onChange={(e) => setD({ ...d, alternateName: e.target.value })}
+              />
+            )}
           </FormField>
           {select('Category', 'categoryId', categories.data?.items)}
           {select('Brand', 'brandId', brands.data?.items)}
           <FormField label="Base unit" hint="Fixed after creation">
-            {(c) => <Input {...c} disabled value={baseUnit ? `${baseUnit.code} — ${baseUnit.name}` : ''} />}
+            {(c) => (
+              <Input
+                {...c}
+                disabled
+                value={baseUnit ? `${baseUnit.code} — ${baseUnit.name}` : ''}
+              />
+            )}
           </FormField>
           <div />
-          {select('Purchase unit', 'purchaseUnitId', unitOptions?.map((u) => ({ id: u.id, name: u.code })), 'Base unit')}
-          {select('Sale unit', 'saleUnitId', unitOptions?.map((u) => ({ id: u.id, name: u.code })), 'Base unit')}
+          {select(
+            'Purchase unit',
+            'purchaseUnitId',
+            unitOptions?.map((u) => ({ id: u.id, name: u.code })),
+            'Base unit',
+          )}
+          {select(
+            'Sale unit',
+            'saleUnitId',
+            unitOptions?.map((u) => ({ id: u.id, name: u.code })),
+            'Base unit',
+          )}
           {select('Sale tax group', 'saleTaxGroupId', taxGroups.data?.items, 'No tax')}
           {select('Purchase tax group', 'purchaseTaxGroupId', taxGroups.data?.items, 'No tax')}
           <FormField label="Reorder level">
-            {(c) => <Input {...c} inputMode="decimal" disabled={readOnly} value={d.reorderLevel} onChange={(e) => setD({ ...d, reorderLevel: e.target.value })} />}
+            {(c) => (
+              <Input
+                {...c}
+                inputMode="decimal"
+                disabled={readOnly}
+                value={d.reorderLevel}
+                onChange={(e) => setD({ ...d, reorderLevel: e.target.value })}
+              />
+            )}
           </FormField>
           <FormField label="Minimum stock">
-            {(c) => <Input {...c} inputMode="decimal" disabled={readOnly} value={d.minStock} onChange={(e) => setD({ ...d, minStock: e.target.value })} />}
+            {(c) => (
+              <Input
+                {...c}
+                inputMode="decimal"
+                disabled={readOnly}
+                value={d.minStock}
+                onChange={(e) => setD({ ...d, minStock: e.target.value })}
+              />
+            )}
           </FormField>
           <FormField label="Status">
             {(c) => (
-              <NativeSelect {...c} disabled={readOnly} value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as typeof d.status })}>
+              <NativeSelect
+                {...c}
+                disabled={readOnly}
+                value={d.status}
+                onChange={(e) => setD({ ...d, status: e.target.value as typeof d.status })}
+              >
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
               </NativeSelect>
@@ -217,7 +286,15 @@ function DetailsCard({ product, readOnly }: { product: Product; readOnly: boolea
           </FormField>
           {d.trackExpiry ? (
             <FormField label="Shelf life (days)">
-              {(c) => <Input {...c} inputMode="numeric" disabled={readOnly} value={d.shelfLifeDays} onChange={(e) => setD({ ...d, shelfLifeDays: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  inputMode="numeric"
+                  disabled={readOnly}
+                  value={d.shelfLifeDays}
+                  onChange={(e) => setD({ ...d, shelfLifeDays: e.target.value })}
+                />
+              )}
             </FormField>
           ) : null}
         </div>
@@ -225,17 +302,38 @@ function DetailsCard({ product, readOnly }: { product: Product; readOnly: boolea
           {product.productType === 'STOCK' ? (
             <>
               <label className="flex items-center gap-2">
-                <input type="checkbox" disabled={readOnly} checked={d.trackLots} onChange={(e) => setD({ ...d, trackLots: e.target.checked, trackExpiry: e.target.checked && d.trackExpiry })} />
+                <input
+                  type="checkbox"
+                  disabled={readOnly}
+                  checked={d.trackLots}
+                  onChange={(e) =>
+                    setD({
+                      ...d,
+                      trackLots: e.target.checked,
+                      trackExpiry: e.target.checked && d.trackExpiry,
+                    })
+                  }
+                />
                 Track lots
               </label>
               <label className="flex items-center gap-2">
-                <input type="checkbox" disabled={readOnly || !d.trackLots} checked={d.trackExpiry} onChange={(e) => setD({ ...d, trackExpiry: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  disabled={readOnly || !d.trackLots}
+                  checked={d.trackExpiry}
+                  onChange={(e) => setD({ ...d, trackExpiry: e.target.checked })}
+                />
                 Track expiry
               </label>
             </>
           ) : null}
           <label className="flex items-center gap-2">
-            <input type="checkbox" disabled={readOnly} checked={d.commissionEligible} onChange={(e) => setD({ ...d, commissionEligible: e.target.checked })} />
+            <input
+              type="checkbox"
+              disabled={readOnly}
+              checked={d.commissionEligible}
+              onChange={(e) => setD({ ...d, commissionEligible: e.target.checked })}
+            />
             Commission eligible
           </label>
         </div>
@@ -260,9 +358,22 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
   const updateVariant = useUpdateProductVariant();
   const addBarcode = useAddVariantBarcode();
   const removeBarcode = useRemoveBarcode();
-  const [newVariant, setNewVariant] = useState<{ name: string; sku: string; barcode: string } | null>(null);
-  const [editVariant, setEditVariant] = useState<{ v: ProductVariant; name: string; referenceCost: string; status: 'ACTIVE' | 'INACTIVE' } | null>(null);
-  const [barcodeFor, setBarcodeFor] = useState<{ v: ProductVariant; barcode: string; unitId: string } | null>(null);
+  const [newVariant, setNewVariant] = useState<{
+    name: string;
+    sku: string;
+    barcode: string;
+  } | null>(null);
+  const [editVariant, setEditVariant] = useState<{
+    v: ProductVariant;
+    name: string;
+    referenceCost: string;
+    status: 'ACTIVE' | 'INACTIVE';
+  } | null>(null);
+  const [barcodeFor, setBarcodeFor] = useState<{
+    v: ProductVariant;
+    barcode: string;
+    unitId: string;
+  } | null>(null);
   const [pricesFor, setPricesFor] = useState<ProductVariant | null>(null);
   const units = useListUnits({ pageSize: 200 });
   const done = (message: string, close: () => void) => ({
@@ -291,7 +402,10 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
       cell: (v) => (
         <div className="flex flex-wrap gap-1">
           {v.barcodes.map((b) => (
-            <span key={b.id} className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+            <span
+              key={b.id}
+              className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
+            >
               {b.barcode}
               {!readOnly ? (
                 <button
@@ -299,7 +413,10 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
                   aria-label={`Remove barcode ${b.barcode}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    removeBarcode.mutate({ id: b.id }, done('Barcode removed', () => undefined));
+                    removeBarcode.mutate(
+                      { id: b.id },
+                      done('Barcode removed', () => undefined),
+                    );
                   }}
                 >
                   <X className="size-3" aria-hidden="true" />
@@ -322,10 +439,29 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
         </div>
       ),
     },
-    { id: 'retail', header: 'Retail', align: 'right', cell: (v) => <span className="tabular-nums">{v.currentPrices.retail ?? '—'}</span> },
-    { id: 'mrp', header: 'MRP', align: 'right', cell: (v) => <span className="tabular-nums">{v.currentPrices.mrp ?? '—'}</span> },
+    {
+      id: 'retail',
+      header: 'Retail',
+      align: 'right',
+      cell: (v) => <span className="tabular-nums">{v.currentPrices.retail ?? '—'}</span>,
+    },
+    {
+      id: 'mrp',
+      header: 'MRP',
+      align: 'right',
+      cell: (v) => <span className="tabular-nums">{v.currentPrices.mrp ?? '—'}</span>,
+    },
     ...(costsVisible
-      ? [{ id: 'cost', header: 'Ref. cost', align: 'right' as const, cell: (v: ProductVariant) => <span className="tabular-nums">{v.referenceCost ?? '—'}</span> }]
+      ? [
+          {
+            id: 'cost',
+            header: 'Ref. cost',
+            align: 'right' as const,
+            cell: (v: ProductVariant) => (
+              <span className="tabular-nums">{v.referenceCost ?? '—'}</span>
+            ),
+          },
+        ]
       : []),
     { id: 'status', header: 'Status', cell: (v) => <StatusPill status={v.status} /> },
     {
@@ -351,7 +487,11 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Variants</CardTitle>
         {!readOnly ? (
-          <Button size="sm" variant="outline" onClick={() => setNewVariant({ name: '', sku: '', barcode: '' })}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setNewVariant({ name: '', sku: '', barcode: '' })}
+          >
             <Plus aria-hidden="true" /> Add variant
           </Button>
         ) : null}
@@ -363,22 +503,52 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
           rows={product.variants}
           getRowId={(v) => v.id}
           {...(!readOnly
-            ? { onRowClick: (v: ProductVariant) => setEditVariant({ v, name: v.name, referenceCost: v.referenceCost ?? '', status: v.status }) }
+            ? {
+                onRowClick: (v: ProductVariant) =>
+                  setEditVariant({
+                    v,
+                    name: v.name,
+                    referenceCost: v.referenceCost ?? '',
+                    status: v.status,
+                  }),
+              }
             : {})}
         />
       </CardContent>
 
-      <EditorDialog open={newVariant !== null} onClose={() => setNewVariant(null)} title="Add variant">
+      <EditorDialog
+        open={newVariant !== null}
+        onClose={() => setNewVariant(null)}
+        title="Add variant"
+      >
         {newVariant ? (
           <div className="flex flex-col gap-3">
             <FormField label="Name" hint="e.g. Red / Large">
-              {(c) => <Input {...c} value={newVariant.name} onChange={(e) => setNewVariant({ ...newVariant, name: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={newVariant.name}
+                  onChange={(e) => setNewVariant({ ...newVariant, name: e.target.value })}
+                />
+              )}
             </FormField>
             <FormField label="SKU" hint="Leave empty to auto-number">
-              {(c) => <Input {...c} value={newVariant.sku} onChange={(e) => setNewVariant({ ...newVariant, sku: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={newVariant.sku}
+                  onChange={(e) => setNewVariant({ ...newVariant, sku: e.target.value })}
+                />
+              )}
             </FormField>
             <FormField label="Barcode">
-              {(c) => <Input {...c} value={newVariant.barcode} onChange={(e) => setNewVariant({ ...newVariant, barcode: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={newVariant.barcode}
+                  onChange={(e) => setNewVariant({ ...newVariant, barcode: e.target.value })}
+                />
+              )}
             </FormField>
             <div className="flex justify-end">
               <Button
@@ -389,8 +559,12 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
                       id: product.id,
                       data: {
                         name: newVariant.name,
-                        ...(newVariant.sku.trim() ? { sku: newVariant.sku.trim().toUpperCase() } : {}),
-                        ...(newVariant.barcode.trim() ? { barcode: newVariant.barcode.trim() } : {}),
+                        ...(newVariant.sku.trim()
+                          ? { sku: newVariant.sku.trim().toUpperCase() }
+                          : {}),
+                        ...(newVariant.barcode.trim()
+                          ? { barcode: newVariant.barcode.trim() }
+                          : {}),
                       },
                     },
                     done('Variant added', () => setNewVariant(null)),
@@ -404,15 +578,31 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
         ) : null}
       </EditorDialog>
 
-      <EditorDialog open={editVariant !== null} onClose={() => setEditVariant(null)} title={`Edit ${editVariant?.v.sku ?? ''}`}>
+      <EditorDialog
+        open={editVariant !== null}
+        onClose={() => setEditVariant(null)}
+        title={`Edit ${editVariant?.v.sku ?? ''}`}
+      >
         {editVariant ? (
           <div className="flex flex-col gap-3">
             <FormField label="Name">
-              {(c) => <Input {...c} value={editVariant.name} onChange={(e) => setEditVariant({ ...editVariant, name: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  value={editVariant.name}
+                  onChange={(e) => setEditVariant({ ...editVariant, name: e.target.value })}
+                />
+              )}
             </FormField>
             {costsVisible ? (
               <FormField label="Reference cost">
-                {(c) => <MoneyInput {...c} value={editVariant.referenceCost} onValueChange={(v) => setEditVariant({ ...editVariant, referenceCost: v })} />}
+                {(c) => (
+                  <MoneyInput
+                    {...c}
+                    value={editVariant.referenceCost}
+                    onValueChange={(v) => setEditVariant({ ...editVariant, referenceCost: v })}
+                  />
+                )}
               </FormField>
             ) : null}
             <FormField label="Status">
@@ -421,7 +611,12 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
                   {...c}
                   disabled={editVariant.v.isDefault}
                   value={editVariant.status}
-                  onChange={(e) => setEditVariant({ ...editVariant, status: e.target.value as 'ACTIVE' | 'INACTIVE' })}
+                  onChange={(e) =>
+                    setEditVariant({
+                      ...editVariant,
+                      status: e.target.value as 'ACTIVE' | 'INACTIVE',
+                    })
+                  }
                 >
                   <option value="ACTIVE">Active</option>
                   <option value="INACTIVE">Inactive</option>
@@ -438,7 +633,9 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
                       data: {
                         name: editVariant.name,
                         status: editVariant.status,
-                        ...(costsVisible ? { referenceCost: orNull(editVariant.referenceCost) } : {}),
+                        ...(costsVisible
+                          ? { referenceCost: orNull(editVariant.referenceCost) }
+                          : {}),
                         version: editVariant.v.version,
                       },
                     },
@@ -453,15 +650,30 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
         ) : null}
       </EditorDialog>
 
-      <EditorDialog open={barcodeFor !== null} onClose={() => setBarcodeFor(null)} title={`Add barcode to ${barcodeFor?.v.sku ?? ''}`}>
+      <EditorDialog
+        open={barcodeFor !== null}
+        onClose={() => setBarcodeFor(null)}
+        title={`Add barcode to ${barcodeFor?.v.sku ?? ''}`}
+      >
         {barcodeFor ? (
           <div className="flex flex-col gap-3">
             <FormField label="Barcode">
-              {(c) => <Input {...c} autoFocus value={barcodeFor.barcode} onChange={(e) => setBarcodeFor({ ...barcodeFor, barcode: e.target.value })} />}
+              {(c) => (
+                <Input
+                  {...c}
+                  autoFocus
+                  value={barcodeFor.barcode}
+                  onChange={(e) => setBarcodeFor({ ...barcodeFor, barcode: e.target.value })}
+                />
+              )}
             </FormField>
             <FormField label="Packaging unit" hint="For case/box barcodes; needs a unit conversion">
               {(c) => (
-                <NativeSelect {...c} value={barcodeFor.unitId} onChange={(e) => setBarcodeFor({ ...barcodeFor, unitId: e.target.value })}>
+                <NativeSelect
+                  {...c}
+                  value={barcodeFor.unitId}
+                  onChange={(e) => setBarcodeFor({ ...barcodeFor, unitId: e.target.value })}
+                >
                   <option value="">Base unit</option>
                   {units.data?.items
                     .filter((u) => product.unitConversions.some((x) => x.unitId === u.id))
@@ -478,7 +690,13 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
                 disabled={addBarcode.isPending || barcodeFor.barcode.trim().length < 4}
                 onClick={() =>
                   addBarcode.mutate(
-                    { id: barcodeFor.v.id, data: { barcode: barcodeFor.barcode.trim(), unitId: barcodeFor.unitId || null } },
+                    {
+                      id: barcodeFor.v.id,
+                      data: {
+                        barcode: barcodeFor.barcode.trim(),
+                        unitId: barcodeFor.unitId || null,
+                      },
+                    },
                     done('Barcode added', () => setBarcodeFor(null)),
                   )
                 }
@@ -490,8 +708,20 @@ function VariantsCard({ product, readOnly }: { product: Product; readOnly: boole
         ) : null}
       </EditorDialog>
 
-      <EditorDialog open={pricesFor !== null} onClose={() => setPricesFor(null)} title={`Prices · ${pricesFor?.sku ?? ''}`} wide>
-        {pricesFor ? <PricesPanel variant={pricesFor} canPrice={canPrice} costsVisible={costsVisible} onChanged={refresh} /> : null}
+      <EditorDialog
+        open={pricesFor !== null}
+        onClose={() => setPricesFor(null)}
+        title={`Prices · ${pricesFor?.sku ?? ''}`}
+        wide
+      >
+        {pricesFor ? (
+          <PricesPanel
+            variant={pricesFor}
+            canPrice={canPrice}
+            costsVisible={costsVisible}
+            onChanged={refresh}
+          />
+        ) : null}
       </EditorDialog>
     </Card>
   );
@@ -511,20 +741,31 @@ function PricesPanel({
   const history = useListVariantPrices(variant.id);
   const setPrice = useSetVariantPrice();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<{ priceType: PriceType; amount: string; effectiveFrom: string; reason: string }>({
+  const [form, setForm] = useState<{
+    priceType: PriceType;
+    amount: string;
+    effectiveFrom: string;
+    reason: string;
+  }>({
     priceType: 'RETAIL',
     amount: '',
     effectiveFrom: todayIso(),
     reason: '',
   });
-  const types = (Object.keys(PRICE_LABEL) as PriceType[]).filter((t) => costsVisible || t !== 'REFERENCE_COST');
+  const types = (Object.keys(PRICE_LABEL) as PriceType[]).filter(
+    (t) => costsVisible || t !== 'REFERENCE_COST',
+  );
   return (
     <div className="flex flex-col gap-4">
       {canPrice ? (
         <div className="grid items-end gap-3 sm:grid-cols-[10rem_8rem_10rem_1fr_auto]">
           <FormField label="Type">
             {(c) => (
-              <NativeSelect {...c} value={form.priceType} onChange={(e) => setForm({ ...form, priceType: e.target.value as PriceType })}>
+              <NativeSelect
+                {...c}
+                value={form.priceType}
+                onChange={(e) => setForm({ ...form, priceType: e.target.value as PriceType })}
+              >
                 {types.map((t) => (
                   <option key={t} value={t}>
                     {PRICE_LABEL[t]}
@@ -534,13 +775,32 @@ function PricesPanel({
             )}
           </FormField>
           <FormField label="Amount">
-            {(c) => <MoneyInput {...c} value={form.amount} onValueChange={(v) => setForm({ ...form, amount: v })} />}
+            {(c) => (
+              <MoneyInput
+                {...c}
+                value={form.amount}
+                onValueChange={(v) => setForm({ ...form, amount: v })}
+              />
+            )}
           </FormField>
           <FormField label="Effective from">
-            {(c) => <Input {...c} type="date" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} />}
+            {(c) => (
+              <Input
+                {...c}
+                type="date"
+                value={form.effectiveFrom}
+                onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })}
+              />
+            )}
           </FormField>
           <FormField label="Reason">
-            {(c) => <Input {...c} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />}
+            {(c) => (
+              <Input
+                {...c}
+                value={form.reason}
+                onChange={(e) => setForm({ ...form, reason: e.target.value })}
+              />
+            )}
           </FormField>
           <Button
             disabled={setPrice.isPending || !form.amount || !form.effectiveFrom}
@@ -548,7 +808,12 @@ function PricesPanel({
               setPrice.mutate(
                 {
                   id: variant.id,
-                  data: { priceType: form.priceType, amount: form.amount, effectiveFrom: form.effectiveFrom, reason: orNull(form.reason) },
+                  data: {
+                    priceType: form.priceType,
+                    amount: form.amount,
+                    effectiveFrom: form.effectiveFrom,
+                    reason: orNull(form.reason),
+                  },
                 },
                 {
                   onSuccess: () => {
@@ -577,7 +842,12 @@ function PricesPanel({
           emptyMessage="No prices yet."
           columns={[
             { id: 'type', header: 'Type', cell: (r) => PRICE_LABEL[r.priceType] },
-            { id: 'amount', header: 'Amount', align: 'right', cell: (r) => <span className="tabular-nums">{r.amount}</span> },
+            {
+              id: 'amount',
+              header: 'Amount',
+              align: 'right',
+              cell: (r) => <span className="tabular-nums">{r.amount}</span>,
+            },
             { id: 'from', header: 'From', cell: (r) => r.effectiveFrom },
             { id: 'to', header: 'To', cell: (r) => r.effectiveTo ?? 'open' },
             { id: 'reason', header: 'Reason', cell: (r) => r.reason ?? '' },
@@ -593,7 +863,9 @@ function ConversionsCard({ product, readOnly }: { product: Product; readOnly: bo
   const units = useListUnits({ pageSize: 200, status: 'ACTIVE' });
   const replace = useReplaceProductUnitConversions();
   const refresh = useRefresh();
-  const [rows, setRows] = useState(product.unitConversions.map((c) => ({ unitId: c.unitId, factor: c.factor })));
+  const [rows, setRows] = useState(
+    product.unitConversions.map((c) => ({ unitId: c.unitId, factor: c.factor })),
+  );
   const base = units.data?.items.find((u) => u.id === product.baseUnitId);
   const options = units.data?.items.filter((u) => u.id !== product.baseUnitId) ?? [];
   return (
@@ -603,8 +875,8 @@ function ConversionsCard({ product, readOnly }: { product: Product; readOnly: bo
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">
-          Base unit: <span className="font-medium text-foreground">{base?.code ?? '…'}</span>. Each row says how many base units one
-          alternate unit contains.
+          Base unit: <span className="font-medium text-foreground">{base?.code ?? '…'}</span>. Each
+          row says how many base units one alternate unit contains.
         </p>
         {rows.map((row, i) => (
           <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
@@ -612,7 +884,9 @@ function ConversionsCard({ product, readOnly }: { product: Product; readOnly: bo
               aria-label="Unit"
               disabled={readOnly}
               value={row.unitId}
-              onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, unitId: e.target.value } : r)))}
+              onChange={(e) =>
+                setRows(rows.map((r, j) => (j === i ? { ...r, unitId: e.target.value } : r)))
+              }
             >
               <option value="">Select unit…</option>
               {options.map((u) => (
@@ -626,10 +900,17 @@ function ConversionsCard({ product, readOnly }: { product: Product; readOnly: bo
               inputMode="decimal"
               disabled={readOnly}
               value={row.factor}
-              onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, factor: e.target.value } : r)))}
+              onChange={(e) =>
+                setRows(rows.map((r, j) => (j === i ? { ...r, factor: e.target.value } : r)))
+              }
             />
             {!readOnly ? (
-              <Button size="icon" variant="ghost" aria-label="Remove unit" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Remove unit"
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              >
                 <Trash2 aria-hidden="true" />
               </Button>
             ) : null}
@@ -637,7 +918,11 @@ function ConversionsCard({ product, readOnly }: { product: Product; readOnly: bo
         ))}
         {!readOnly ? (
           <div className="flex justify-between">
-            <Button size="sm" variant="outline" onClick={() => setRows([...rows, { unitId: '', factor: '' }])}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setRows([...rows, { unitId: '', factor: '' }])}
+            >
               <Plus aria-hidden="true" /> Add unit
             </Button>
             <Button
@@ -671,7 +956,12 @@ function ImagesCard({ product, readOnly }: { product: Product; readOnly: boolean
   const fileInput = useRef<HTMLInputElement>(null);
   const upload = useMutation({
     mutationFn: (file: File) =>
-      uploadProductImage(product.id, file, { altText: product.name }, { headers: { 'Content-Type': file.type } }),
+      uploadProductImage(
+        product.id,
+        file,
+        { altText: product.name },
+        { headers: { 'Content-Type': file.type } },
+      ),
     onSuccess: () => {
       toast.success('Image uploaded');
       void refresh();
@@ -710,7 +1000,12 @@ function ImagesCard({ product, readOnly }: { product: Product; readOnly: boolean
                 upload.mutate(file);
               }}
             />
-            <Button size="sm" variant="outline" disabled={upload.isPending} onClick={() => fileInput.current?.click()}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={upload.isPending}
+              onClick={() => fileInput.current?.click()}
+            >
               <ImagePlus aria-hidden="true" /> {upload.isPending ? 'Uploading…' : 'Upload'}
             </Button>
           </>
@@ -723,7 +1018,12 @@ function ImagesCard({ product, readOnly }: { product: Product; readOnly: boolean
           <ul className="grid grid-cols-2 gap-3">
             {product.images.map((img) => (
               <li key={img.id} className="relative overflow-hidden rounded-md border">
-                <img src={img.url} alt={img.altText ?? product.name} className="aspect-square w-full object-cover" loading="lazy" />
+                <img
+                  src={img.url}
+                  alt={img.altText ?? product.name}
+                  className="aspect-square w-full object-cover"
+                  loading="lazy"
+                />
                 {img.isPrimary ? (
                   <span className="absolute left-1 top-1">
                     <Badge tone="info">Primary</Badge>
@@ -732,11 +1032,26 @@ function ImagesCard({ product, readOnly }: { product: Product; readOnly: boolean
                 {!readOnly ? (
                   <div className="flex justify-end gap-1 p-1">
                     {!img.isPrimary ? (
-                      <Button size="icon" variant="ghost" aria-label="Make primary" onClick={() => updateImage.mutate({ id: img.id, data: { isPrimary: true } }, after('Primary image set'))}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Make primary"
+                        onClick={() =>
+                          updateImage.mutate(
+                            { id: img.id, data: { isPrimary: true } },
+                            after('Primary image set'),
+                          )
+                        }
+                      >
                         <Star aria-hidden="true" />
                       </Button>
                     ) : null}
-                    <Button size="icon" variant="ghost" aria-label="Remove image" onClick={() => removeImage.mutate({ id: img.id }, after('Image removed'))}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Remove image"
+                      onClick={() => removeImage.mutate({ id: img.id }, after('Image removed'))}
+                    >
                       <Trash2 aria-hidden="true" />
                     </Button>
                   </div>
