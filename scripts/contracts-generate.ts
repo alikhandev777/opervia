@@ -56,7 +56,21 @@ step(
   ],
   contractsDir,
 );
+// Clean each owned output once, before Orval starts its projects. In particular, do not
+// let concurrent Orval cleaners unlink the same files (ENOENT on Windows).
+// Keep contract-info.ts and operation-map.ts outside these owned directories intact.
+const generatedDirectories = [
+  join(contractsDir, 'src', 'generated', 'types'),
+  join(contractsDir, 'src', 'generated', 'zod'),
+  join(root, 'packages', 'api-client', 'src', 'generated'),
+  join(root, 'packages', 'api-client', 'test', 'mocks', 'generated'),
+  join(contractsDir, '.generated-tmp'),
+];
+console.log('\n[contracts] clean owned generated directories');
+for (const directory of generatedDirectories) {
+  rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
 step('generate (orval)', 'pnpm', ['exec', 'orval', '--config', 'orval.config.ts'], contractsDir);
-rmSync(join(contractsDir, '.generated-tmp'), { recursive: true, force: true });
+rmSync(join(contractsDir, '.generated-tmp'), { recursive: true, force: true, maxRetries: 5 });
 step('operation map', process.execPath, [join(root, 'scripts', 'generate-operation-map.ts')], root);
 console.log('\n[contracts] generation complete');

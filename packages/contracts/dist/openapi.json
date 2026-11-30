@@ -3543,6 +3543,7 @@
           "catalog"
         ],
         "summary": "Product list with default SKU, retail price and primary image",
+        "description": "Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.",
         "x-erp-permissions": [
           "catalog.read"
         ],
@@ -3577,6 +3578,34 @@
             }
           },
           {
+            "name": "barcode",
+            "in": "query",
+            "description": "Case-insensitive substring of barcode or SKU, including suffixes.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "description",
+            "in": "query",
+            "description": "Case-insensitive substring of product name, description, alternate name or variant name.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "retailPrice",
+            "in": "query",
+            "description": "Exact current retail price in the organization's currency, as displayed.",
+            "schema": {
+              "$ref": "#/components/schemas/NonNegativeMoney"
+            }
+          },
+          {
             "name": "categoryId",
             "in": "query",
             "required": false,
@@ -3595,7 +3624,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Products by name.",
+            "description": "Products by relevance for searches or by name otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4340,7 +4369,7 @@
         "tags": [
           "catalog"
         ],
-        "summary": "Exact barcode or SKU lookup (scanner path)",
+        "summary": "Exact active barcode or SKU lookup (scanner path)",
         "x-erp-permissions": [
           "catalog.read"
         ],
@@ -9813,8 +9842,8 @@
         "tags": [
           "pos"
         ],
-        "summary": "Open a register shift with existing counted cash",
-        "description": "Opening float is cash already in the drawer, not a deposit or income. Physical transfers must be recorded separately.",
+        "summary": "Open a register shift or automatically resume the cashier terminal",
+        "description": "Manual mode records counted cash. Automatic mode reuses the cashier’s open shift or opens a uniquely configured register using the last closed count (zero for a new drawer). Physical transfers must be recorded separately.",
         "x-erp-permissions": [
           "pos.shift"
         ],
@@ -10205,7 +10234,7 @@
         "tags": [
           "pos"
         ],
-        "summary": "Held carts of a register",
+        "summary": "Held carts of a warehouse or legacy register",
         "x-erp-permissions": [
           "pos.sell"
         ],
@@ -10218,7 +10247,15 @@
           {
             "name": "registerId",
             "in": "query",
-            "required": true,
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "warehouseId",
+            "in": "query",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/Uuid"
             }
@@ -10243,6 +10280,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -10293,6 +10333,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
@@ -23748,7 +23791,7 @@
           "lines",
           "clientCommandId"
         ],
-        "description": "Credit first reduces the invoice's open receivable; the rest is refunded with `refunds` or kept\nas customer credit (walk-in customers must be refunded in full). Cash refunds need the caller's\nopen shift (`shiftId`); without a shift the business date defaults to today.\n",
+        "description": "Credit first reduces the invoice's open receivable; the rest is refunded with `refunds` or kept\nas customer credit (walk-in customers must be refunded in full). POS cash refunds may post directly to the cash ledger without a shift (including historical sales).\nA supplied legacy shift must be open and in the same location. Without a shift the business\ndate defaults to today.\n",
         "properties": {
           "invoiceId": {
             "$ref": "#/components/schemas/Uuid"
@@ -23903,11 +23946,12 @@
       "OpenPosShiftRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "registerId",
-          "openingFloat"
-        ],
+        "description": "Manual mode requires registerId and openingFloat. Automatic mode accepts only automatic=true and resolves the register and opening cash on the server.",
         "properties": {
+          "automatic": {
+            "type": "boolean",
+            "description": "Reuse the cashier’s open shift or initialize a uniquely configured register."
+          },
           "registerId": {
             "$ref": "#/components/schemas/Uuid"
           },
@@ -24173,14 +24217,17 @@
         }
       },
       "PosQuoteRequest": {
+        "description": "Provide exactly one of warehouseId (register-independent terminal) or shiftId (legacy terminal).",
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "shiftId",
           "lines"
         ],
         "properties": {
           "shiftId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "warehouseId": {
             "$ref": "#/components/schemas/Uuid"
           },
           "customerId": {
@@ -24310,15 +24357,17 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "shiftId",
           "lines",
           "tenders",
           "quoteVersion",
           "clientCommandId"
         ],
-        "description": "Server-side requote: prices, discounts, tax, stock and cost are recomputed; client totals are\nnever trusted. Applied tenders + credit remainder = grand total; credit needs a non-walk-in\ncustomer within the credit limit (sales.credit).\n",
+        "description": "Server-side requote: prices, discounts, tax, stock and cost are recomputed; client totals are\nnever trusted. Provide exactly one of warehouseId or legacy shiftId. Applied tenders + credit remainder = grand total; credit needs a non-walk-in\ncustomer within the credit limit (sales.credit).\n",
         "properties": {
           "shiftId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "warehouseId": {
             "$ref": "#/components/schemas/Uuid"
           },
           "customerId": {
@@ -24441,7 +24490,18 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "registerId": {
-            "$ref": "#/components/schemas/Uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "warehouseId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "label": {
             "type": "string"
@@ -24470,15 +24530,18 @@
         }
       },
       "HoldCartRequest": {
+        "description": "Provide exactly one of warehouseId or legacy registerId.",
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "registerId",
           "label",
           "cart"
         ],
         "properties": {
           "registerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "warehouseId": {
             "$ref": "#/components/schemas/Uuid"
           },
           "label": {

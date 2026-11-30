@@ -247,3 +247,14 @@ Pending owner review: an open, same-business-date, cashier-owned shift is requir
 - Named-customer credit checks keep their exclusive profile lock. The implicitly selected walk-in customer takes a shared profile lock because posting rejects any unpaid walk-in balance.
 - Database backup and manifest use a common exported PostgreSQL snapshot. Recovery uses a separate admin connection and a newly created drill database. Operations owns retention, encryption keys, WAL archiving, off-host storage and media snapshots. These require a hosting decision.
 - The reference deployment assumes a host TLS proxy and separately managed PostgreSQL. Container smoke tests use a disposable database. Go-live, accountant approval and operator acceptance are outstanding.
+
+### Phase 8 follow-up operational decisions
+
+- Keep the current local-disk media adapter and add a quiesced database/media backup pair. A live consistent object-storage snapshot, S3/MinIO, encryption, off-host retention and PITR are deployment decisions, not implemented by this local copy tool. The backup command requires the operator to assert all writers are stopped; the filesystem alone cannot prove that assertion.
+- Production origin policy is explicit HTTPS allowlisting; the API is private behind the Nginx proxy and trusts one hop in the reference Compose configuration. The external edge must sanitize forwarding metadata and enforce per-client rate limiting. Production documentation endpoints are disabled.
+- Operational checks compare current posted balances and emit only aggregate counts, never mutate or automatically repair discrepancies. Outbox lag is informational until a consumer exists; monitoring transport and thresholds are deployment-owned. The default backup freshness threshold of 1,440 minutes is a sample daily logical-backup check, not an approved RPO.
+- No earlier-phase business functionality, schema or canonical contract was changed in this hardening pass. Final release is blocked until CI, representative staging, independent security review, accountant/operator acceptance and owner authorization are recorded.
+
+### Register-independent POS (owner workflow revision)
+
+The regular POS terminal now sells against an active scoped warehouse instead of requiring a register shift. Cash and refunds post to the existing ledger mapping; legacy shift records remain intact and separately reconcilable. The V3 cashier shift prerequisite is superseded for this path; physical cash control and the cutover policy require accountant approval. See [POS register-independent workstation](POS_REGISTER_INDEPENDENT.md).

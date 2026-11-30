@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contractInfo } from '@erp/contracts';
 import * as z from '@erp/contracts/zod';
@@ -340,5 +341,24 @@ describe('database unavailable', () => {
     const ready = await t.app.inject({ method: 'GET', url: '/health/ready' });
     expect(ready.statusCode).toBe(503);
     expect((await t.app.inject({ method: 'GET', url: '/health/live' })).statusCode).toBe(200);
+  });
+});
+
+describe('media readiness', () => {
+  it('reports unavailable without exposing media paths when the configured directory is a file', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'erp-readiness-'));
+    const file = join(root, 'not-a-directory');
+    writeFileSync(file, 'synthetic');
+    let t: TestApp | undefined;
+    try {
+      t = await startTestApp({ env: { MEDIA_STORAGE_DIR: file } });
+      const ready = await t.app.inject({ method: 'GET', url: '/health/ready' });
+      expect(ready.statusCode).toBe(503);
+      expect(ready.json()).toEqual({ status: 'unavailable' });
+      expect((await t.app.inject({ method: 'GET', url: '/health/live' })).statusCode).toBe(200);
+    } finally {
+      await t?.close();
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

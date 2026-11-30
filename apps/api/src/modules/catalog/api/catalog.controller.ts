@@ -135,10 +135,10 @@ export class CatalogController {
     @CurrentAuth() auth: OrgAuthContext,
     @ContractInput() input: OperationInput<'listProducts'>,
   ): Promise<ProductList> {
-    const { status, q, categoryId, brandId } = input.query;
+    const { status, q, categoryId, brandId, barcode, description, retailPrice } = input.query;
     return this.products.list(
       auth,
-      strip({ status, q, categoryId, brandId }),
+      strip({ status, q, categoryId, brandId, barcode, description, retailPrice }),
       pageRequest(input.query),
     );
   }

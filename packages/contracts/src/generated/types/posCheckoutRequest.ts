@@ -19,11 +19,12 @@ import type { Uuid } from './uuid.ts';
 
 /**
  * Server-side requote: prices, discounts, tax, stock and cost are recomputed; client totals are
- * never trusted. Applied tenders + credit remainder = grand total; credit needs a non-walk-in
+ * never trusted. Provide exactly one of warehouseId or legacy shiftId. Applied tenders + credit remainder = grand total; credit needs a non-walk-in
  * customer within the credit limit (sales.credit).
  */
 export interface PosCheckoutRequest {
-  shiftId: Uuid;
+  shiftId?: Uuid;
+  warehouseId?: Uuid;
   /** @nullable */
   customerId?: string | null;
   /** @nullable */

@@ -173,7 +173,11 @@ export class SalesReadService {
     );
   }
 
-  async invoice(auth: OrgAuthContext, id: string, ownShiftId?: string): Promise<SalesInvoice> {
+  async invoice(
+    auth: OrgAuthContext,
+    id: string,
+    ownShiftId?: string | null,
+  ): Promise<SalesInvoice> {
     return this.uow.run(
       async (tx) => {
         const row = await this.repo.getInvoice(tx, auth.organizationId, id, auth.branchId);

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cpus, totalmem } from 'node:os';
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { cpus, tmpdir, totalmem } from 'node:os';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { PosQuote, PosShift, Product, StockAdjustment, UnitList } from '@erp/contracts';
@@ -13,11 +13,17 @@ const registers = 20,
   products = 200,
   rounds = 6;
 let t: TestApp;
+let mediaDir: string;
 beforeAll(async () => {
-  t = await startTestApp();
+  mediaDir = mkdtempSync(join(tmpdir(), 'erp-load-media-'));
+  t = await startTestApp({ env: { MEDIA_STORAGE_DIR: mediaDir } });
 });
 afterAll(async () => {
-  await t?.close();
+  try {
+    await t?.close();
+  } finally {
+    if (mediaDir) rmSync(mediaDir, { recursive: true, force: true });
+  }
 });
 function ok<T>(r: ApiResponse<T>): T {
   if (r.status < 200 || r.status >= 300)
@@ -68,6 +74,28 @@ it('measures the four Phase 8 workloads and restores their posted documents', as
       }),
     );
     variants.push(product.variants[0]!.id);
+    if (i === 0) {
+      const token = await owner.refreshCsrf();
+      const image = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YxZkAAAAASUVORK5CYII=',
+        'base64',
+      );
+      const cookie = `erp_session=${owner.sessionCookie}; erp_csrf=${token}`;
+      const upload = await t.app.inject({
+        method: 'POST',
+        url: `/api/v1/products/${product.id}/images`,
+        headers: { cookie, 'x-csrf-token': token, 'content-type': 'image/png' },
+        payload: image,
+      });
+      expect(upload.statusCode).toBe(201);
+      const content = await t.app.inject({
+        method: 'GET',
+        url: `/api/v1/product-images/${upload.json().id}/content`,
+        headers: { cookie },
+      });
+      expect(content.statusCode).toBe(200);
+      expect(content.rawPayload.equals(image)).toBe(true);
+    }
   }
   const opening = ok(
     await owner.post<StockAdjustment>('/stock-adjustments', {
@@ -175,14 +203,20 @@ it('measures the four Phase 8 workloads and restores their posted documents', as
     ...process.env,
     DATABASE_URL: t.database!.url,
     RESTORE_DRILL_ADMIN_URL: process.env.TEST_DATABASE_ADMIN_URL,
+    BACKUP_MEDIA_DIR: mediaDir,
+    BACKUP_QUIESCED: '1', // no concurrent writers in this disposable test fixture
+    OPS_BACKUP_DIR: dir,
+    OPS_REQUIRE_MEDIA: '1',
+    OPS_BACKUP_MAX_AGE_MINUTES: '60',
+    OPS_OUTBOX_MAX_AGE_SECONDS: undefined,
   };
-  const cli = (file: string, arg: string) =>
-    execFileSync(process.execPath, [join(root, 'scripts', file), arg], {
+  const cli = (file: string, ...args: string[]) =>
+    execFileSync(process.execPath, [join(root, 'scripts', file), ...args], {
       env,
       encoding: 'utf8',
       timeout: 120000,
     });
-  cli('db-backup.ts', dir);
+  cli('db-backup.ts', dir, '--with-media');
   const dump = join(
     dir,
     readdirSync(dir).find((f) => f.endsWith('.dump'))!,
@@ -192,7 +226,11 @@ it('measures the four Phase 8 workloads and restores their posted documents', as
   console.log('[drill]', cli('db-restore-drill.ts', dump).trim());
   const manifest = JSON.parse(readFileSync(dump + '.json', 'utf8'));
   expect(manifest.expected.counts.sales_invoices).toBe(report.postedSales);
-  expect(JSON.parse(readFileSync(dump + '.restore-drill.json', 'utf8')).result).toBe('PASSED');
+  expect(JSON.parse(readFileSync(dump + '.restore-drill.json', 'utf8'))).toMatchObject({
+    result: 'PASSED',
+    mediaVerified: 1,
+  });
+  expect(JSON.parse(cli('ops-check.ts'))).toMatchObject({ result: 'PASSED' });
   console.log('[evidence]', dir);
   expect.soft(stats.barcode!.p95Ms).toBeLessThan(200);
   expect.soft(stats.list!.p95Ms).toBeLessThan(500);

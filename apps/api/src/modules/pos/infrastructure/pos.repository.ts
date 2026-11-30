@@ -32,9 +32,14 @@ export class PosRepository {
     );
   }
 
-  async register(tx: TransactionContext, auth: OrgAuthContext, id: string) {
+  async register(
+    tx: TransactionContext,
+    auth: OrgAuthContext,
+    id: string,
+    lock: 'share' | 'update' = 'share',
+  ) {
     // Read-only location projection; the organization module owns location mutations.
-    const [row] = await tx
+    const query = tx
       .select({
         register: registers,
         warehouseStatus: warehouses.status,
@@ -59,8 +64,83 @@ export class PosRepository {
           eq(registers.id, id),
           auth.branchId ? eq(registers.branchId, auth.branchId) : undefined,
         ),
+      );
+    const [row] = await (lock === 'update'
+      ? query.for('update', { of: registers })
+      : query.for('share'));
+    return row ?? null;
+  }
+
+  async warehouse(db: Db, auth: OrgAuthContext, id: string, lock = false) {
+    const query = db
+      .select({ warehouse: warehouses, branchStatus: branches.status })
+      .from(warehouses)
+      .innerJoin(
+        branches,
+        and(eq(branches.orgId, warehouses.orgId), eq(branches.id, warehouses.branchId)),
       )
-      .for('share');
+      .where(
+        and(
+          eq(warehouses.orgId, auth.organizationId),
+          eq(warehouses.id, id),
+          auth.branchId ? eq(warehouses.branchId, auth.branchId) : undefined,
+        ),
+      );
+    const [row] = await (lock ? query.for('share') : query);
+    return row ?? null;
+  }
+
+  async terminalRegisters(tx: TransactionContext, auth: OrgAuthContext) {
+    return tx
+      .select({ id: registers.id })
+      .from(registers)
+      .innerJoin(
+        branches,
+        and(eq(branches.orgId, registers.orgId), eq(branches.id, registers.branchId)),
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(warehouses.orgId, registers.orgId),
+          eq(warehouses.id, registers.warehouseId),
+          eq(warehouses.branchId, registers.branchId),
+        ),
+      )
+      .where(
+        and(
+          eq(registers.orgId, auth.organizationId),
+          auth.branchId ? eq(registers.branchId, auth.branchId) : undefined,
+          eq(registers.status, 'ACTIVE'),
+          eq(branches.status, 'ACTIVE'),
+          eq(warehouses.status, 'ACTIVE'),
+        ),
+      )
+      .limit(2);
+  }
+
+  async ownOpenShifts(tx: TransactionContext, auth: OrgAuthContext) {
+    return tx
+      .select()
+      .from(posShifts)
+      .where(
+        and(
+          eq(posShifts.orgId, auth.organizationId),
+          eq(posShifts.cashierUserId, auth.userId),
+          auth.branchId ? eq(posShifts.branchId, auth.branchId) : undefined,
+          eq(posShifts.status, 'OPEN'),
+        ),
+      )
+      .limit(2);
+  }
+
+  /** Register-wide history, never returned to the terminal. Caller must hold its scoped register lock. */
+  async latestRegisterShift(tx: TransactionContext, orgId: string, registerId: string) {
+    const [row] = await tx
+      .select()
+      .from(posShifts)
+      .where(and(eq(posShifts.orgId, orgId), eq(posShifts.registerId, registerId)))
+      .orderBy(desc(posShifts.openedAt), desc(posShifts.id))
+      .limit(1);
     return row ?? null;
   }
 
@@ -186,19 +266,27 @@ export class PosRepository {
       .where(and(eq(posShifts.orgId, orgId), eq(posShifts.id, id)));
   }
 
-  async heldCarts(db: Db, auth: OrgAuthContext, registerId: string) {
+  async heldCarts(db: Db, auth: OrgAuthContext, registerId?: string, warehouseId?: string) {
     return db
       .select({ cart: posHeldCarts })
       .from(posHeldCarts)
-      .innerJoin(
+      .leftJoin(
         registers,
         and(eq(registers.orgId, posHeldCarts.orgId), eq(registers.id, posHeldCarts.registerId)),
+      )
+      .leftJoin(
+        warehouses,
+        and(eq(warehouses.orgId, posHeldCarts.orgId), eq(warehouses.id, posHeldCarts.warehouseId)),
       )
       .where(
         and(
           eq(posHeldCarts.orgId, auth.organizationId),
-          eq(posHeldCarts.registerId, registerId),
-          auth.branchId ? eq(registers.branchId, auth.branchId) : undefined,
+          registerId
+            ? eq(posHeldCarts.registerId, registerId)
+            : sql`coalesce(${posHeldCarts.warehouseId}, ${registers.warehouseId}) = ${warehouseId!}`,
+          auth.branchId
+            ? sql`coalesce(${registers.branchId}, ${warehouses.branchId}) = ${auth.branchId}`
+            : undefined,
           auth.permissions.has('pos.shift.read_all')
             ? undefined
             : eq(posHeldCarts.createdBy, auth.userId),
@@ -214,17 +302,27 @@ export class PosRepository {
 
   async deleteHeldCart(tx: TransactionContext, auth: OrgAuthContext, id: string) {
     const [row] = await tx
-      .select({ cart: posHeldCarts, branchId: registers.branchId })
+      .select({
+        cart: posHeldCarts,
+        branchId: sql<string>`coalesce(${registers.branchId}, ${warehouses.branchId})`,
+        warehouseId: sql<string>`coalesce(${posHeldCarts.warehouseId}, ${registers.warehouseId})`,
+      })
       .from(posHeldCarts)
-      .innerJoin(
+      .leftJoin(
         registers,
         and(eq(registers.orgId, posHeldCarts.orgId), eq(registers.id, posHeldCarts.registerId)),
+      )
+      .leftJoin(
+        warehouses,
+        and(eq(warehouses.orgId, posHeldCarts.orgId), eq(warehouses.id, posHeldCarts.warehouseId)),
       )
       .where(
         and(
           eq(posHeldCarts.orgId, auth.organizationId),
           eq(posHeldCarts.id, id),
-          auth.branchId ? eq(registers.branchId, auth.branchId) : undefined,
+          auth.branchId
+            ? sql`coalesce(${registers.branchId}, ${warehouses.branchId}) = ${auth.branchId}`
+            : undefined,
           auth.permissions.has('pos.shift.read_all')
             ? undefined
             : eq(posHeldCarts.createdBy, auth.userId),

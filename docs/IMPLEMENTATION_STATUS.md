@@ -2,6 +2,12 @@
 
 **Current phase:** Phase 8 (Hardening & release), in progress. Phase 7 recorded its verification on 2026-11-30.
 
+## Phase 8 targeted hardening follow-up — source delivered, acceptance pending
+
+The updated source archive already includes the Phase 8 rehearsal below. The follow-up adds production origin/proxy safeguards, safer structured error and latency logs, pool/retry observations, media-aware readiness, optional paired local-media backup/restore, expanded read-only reconciliation and `ops:check`, operations tests in CI and broader production image smoke coverage. No new migrations or contract generation changes are required.
+
+Actual local checks: three filesystem recovery tests passed on Node 22.16.0; architecture check passed (396 files / 9 workspaces); parser scan passed (1,047 files). The pinned Node/pnpm toolchain, PostgreSQL and Docker were unavailable; the Corepack package download failed with DNS `EAI_AGAIN`. Do not treat historical tests below as tests of this follow-up. See [Phase 8 acceptance](PHASE8_ACCEPTANCE.md) for exact gaps, remaining tests and release signoff. No production deployment or owner/accountant approval is claimed.
+
 ## Phase 8 release rehearsal, 2026-11-30
 
 The local register rehearsal used a disposable PostgreSQL database, the real Fastify request pipeline, 20 register shifts, 20 sessions for the same synthetic cashier, 200 products and 140 posted cash sales. Each workload had one warm-up round and 120 timed requests. Hardware was a Windows machine with an Intel i5-6200U, four logical CPUs and 16 GiB RAM, running Node 26.13.1. Browser, TLS and external payment latency are outside these measurements.
@@ -271,3 +277,20 @@ Source delivered; verification pending. `POST /pos/quotes` is now the only newly
 - Test `apps/api/test/reports.int.test.ts`: imports (dry run, invalid unit, create, idempotent re-run), opening stock draft and post, as-of valuation before/after a sale, detail/total parity across paging, invalid groupBy, all reconciliations MATCHED, every report runs, CSV headers/totals/formula neutralisation, dashboard figures, authorization (cashier 403; accountant 403 for sales report and CSV export).
 - Gates run: contracts:check OK (624 files), format OK, lint 7/7 + architecture OK (392 files), typecheck 13/13, unit 151, integration 105 (86 API, 19 DB), E2E 7/7 (chrome channel; status-page locator made exact).
 - **Deferred:** XLSX and async large exports, cached read models, historical as-of aging by allocation dates, hourly/brand dashboards and charts, audit/override reports, cash denomination Z-report export, attendance reports, import of opening balances and price lists.
+
+### Register-independent POS and compact workstation (source candidate)
+
+Added optional warehouse-based quote/checkout, held cart and cash refund flows with migration 0016, compact viewport layout and sidebar toggle. Existing shift-based API remains for historical compatibility. Added integration and viewport E2E cases; contract generation, semantic typecheck, migrations and runtime/browser testing are pending. See `docs/POS_REGISTER_INDEPENDENT.md`.
+
+### POS keyboard-first product lookup
+
+- The registerless terminal uses one scanner/search input. A complete keyboard-wedge scan ending in Enter resolves the exact active barcode/SKU and adds the variant; repeated matching lines merge quantities. Unknown codes open F1 search; transport errors remain visible. A bounded serial scan queue avoids concurrent cart updates.
+- F1 opens a large product/description/SKU/barcode/retail-price lookup; F6 adds on-hand warehouse quantity. Results are relevance-ranked before catalog pagination; price header sorting is local to the fetched product page. Retail prices are base-unit catalog values, not authoritative customer/pack/tax quotations. Stock is physical on-hand (not sellable or reserved stock); unknown/unavailable values are distinguished from zero. Existing permissions and tenant scope apply.
+- Arrow keys, Enter, PageUp/PageDown, Escape, optional sale-unit selection, F2 quantity, F3 discount, F4 customer, F8 hold, F9 recall, F10 payment and F12 focus/Enter completion are supported. The terminal remains compact; only the modal result list may scroll.
+- OpenAPI description updated without new routes or schema fields; regenerate contracts. No migration or dependency changes. Static architecture and syntax checks are performed in the patch environment; full typecheck, real PostgreSQL integration and Playwright remain local verification gates.
+
+### POS column filters and payment mode selection (source candidate)
+
+- F1/F6 lookup now supports independent barcode/SKU substring (including suffix), name/description and exact displayed retail price filters. Filters combine with the global query on the same variant before server pagination; partial matches never auto-select a packaging unit. Existing price sorting is within a fetched product page. Exact scanner checkout and F6 stock permission behavior remain unchanged.
+- The compact payment panel exposes keyboard-accessible Cash, Card, Credit, Bank, Wallet and Split modes before F10. Single paid modes require full payment; split can include a permitted customer credit remainder. Full credit produces no tender and requires customer selection and permission; noncash records require a confirmed reference. No external payment capture is added. Checkout still requotes and enforces all server checks.
+- New optional OpenAPI listProducts query parameters require regeneration. No migration or dependency changes. PostgreSQL and browser regression cases added; architecture, syntax and YAML parsing verified locally, full typecheck, runtime and viewport tests pending.

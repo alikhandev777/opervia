@@ -146,7 +146,8 @@ export const posHeldCarts = pgTable(
   {
     id: id(),
     orgId: orgRef(),
-    registerId: uuid('register_id').notNull(),
+    registerId: uuid('register_id'),
+    warehouseId: uuid('warehouse_id'),
     label: text('label').notNull(),
     cart: jsonb('cart').notNull(),
     createdBy: userRef('created_by').notNull(),
@@ -160,6 +161,16 @@ export const posHeldCarts = pgTable(
       foreignColumns: [registers.orgId, registers.id],
     }).onDelete('restrict'),
     index('pos_held_carts_register_idx').on(t.orgId, t.registerId),
+    foreignKey({
+      name: 'pos_held_carts_warehouse_fk',
+      columns: [t.orgId, t.warehouseId],
+      foreignColumns: [warehouses.orgId, warehouses.id],
+    }).onDelete('restrict'),
+    index('pos_held_carts_warehouse_idx').on(t.orgId, t.warehouseId),
+    check(
+      'pos_held_carts_location_chk',
+      sql`(${t.registerId} is null) <> (${t.warehouseId} is null)`,
+    ),
     check('pos_held_carts_label_chk', sql`length(btrim(${t.label})) between 1 and 100`),
   ],
 );
@@ -248,7 +259,7 @@ export const salesInvoices = pgTable(
     check('sales_invoices_status_chk', sql`${t.status} in ('POSTED')`),
     check(
       'sales_invoices_pos_chk',
-      sql`${t.channel} <> 'POS' or (${t.shiftId} is not null and ${t.registerId} is not null)`,
+      sql`${t.channel} <> 'POS' or ((${t.shiftId} is null) = (${t.registerId} is null))`,
     ),
     check(
       'sales_invoices_amounts_chk',

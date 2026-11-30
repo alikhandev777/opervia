@@ -43,6 +43,7 @@ export class CsrfService {
 
   private isTrustedOrigin(origin: string, request: FastifyRequest): boolean {
     if (this.config.trustedOrigins.includes(origin)) return true;
+    if (this.config.env === 'production') return false;
     try {
       const originUrl = new URL(origin);
       const hostHeader = request.headers.host;

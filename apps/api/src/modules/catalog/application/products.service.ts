@@ -123,7 +123,15 @@ export class ProductsService {
 
   async list(
     auth: OrgAuthContext,
-    filters: { status?: Status; q?: string; categoryId?: string; brandId?: string },
+    filters: {
+      status?: Status;
+      q?: string;
+      categoryId?: string;
+      brandId?: string;
+      barcode?: string;
+      description?: string;
+      retailPrice?: string;
+    },
     page: PageRequest,
   ): Promise<ProductList> {
     const settings = await this.tenant.get(this.uow.db, auth.organizationId);
@@ -133,6 +141,7 @@ export class ProductsService {
       filters,
       businessToday(settings.timezone),
       page,
+      settings.currencyMinorUnits,
     );
     return {
       items: rows.map((r) => ({

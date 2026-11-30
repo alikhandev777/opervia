@@ -16,7 +16,7 @@ import {
   INFRASTRUCTURE_ROUTE_METADATA,
   OPERATION_ID_METADATA,
 } from './contract-route.decorator.ts';
-import { issuesToFieldErrors, validateRequest } from './request-validation.ts';
+import { validateRequest } from './request-validation.ts';
 
 /**
  * Global, operation-aware validation (spec §3.1.4):
@@ -57,9 +57,9 @@ export class ContractValidationInterceptor implements NestInterceptor {
       map((data: unknown) => {
         const result = responseSchema.safeParse(data);
         if (result.success) return data;
-        const violations = issuesToFieldErrors('body', result.error.issues);
+        const violationCodes = result.error.issues.map((issue) => issue.code);
         this.logger.error(
-          { operationId, requestId: request.id, violations },
+          { operationId, requestId: request.id, violationCodes },
           'Response violates API contract',
         );
         if (this.config.responseValidation === 'strict') {

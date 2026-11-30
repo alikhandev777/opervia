@@ -16,8 +16,12 @@
 import type { HeldCartPayload } from './heldCartPayload.ts';
 import type { Uuid } from './uuid.ts';
 
+/**
+ * Provide exactly one of warehouseId or legacy registerId.
+ */
 export interface HoldCartRequest {
-  registerId: Uuid;
+  registerId?: Uuid;
+  warehouseId?: Uuid;
   /**
      * @minLength 1
      * @maxLength 100

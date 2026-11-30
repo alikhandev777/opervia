@@ -16,5 +16,6 @@
 import type { Uuid } from './uuid.ts';
 
 export type ListHeldCartsParams = {
-  registerId: Uuid;
+  registerId?: Uuid;
+  warehouseId?: Uuid;
 };

@@ -15,11 +15,16 @@
  */
 import type { Uuid } from './uuid.ts';
 
+/**
+ * Manual mode requires registerId and openingFloat. Automatic mode accepts only automatic=true and resolves the register and opening cash on the server.
+ */
 export interface OpenPosShiftRequest {
-  registerId: Uuid;
+  /** Reuse the cashier’s open shift or initialize a uniquely configured register. */
+  automatic?: boolean;
+  registerId?: Uuid;
   /**
      * Non-negative decimal.
      * @pattern ^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
      */
-  openingFloat: string;
+  openingFloat?: string;
 }

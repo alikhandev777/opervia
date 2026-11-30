@@ -19,8 +19,8 @@ export class SystemStatusService {
         latencyMs,
         appliedMigrations: await this.repository.appliedMigrations(),
       };
-    } catch (error) {
-      this.logger.warn({ err: error }, 'Database unavailable for status check');
+    } catch {
+      this.logger.warn('Database unavailable for status check');
       database = { status: 'down', latencyMs: null, appliedMigrations: null };
     }
     return {

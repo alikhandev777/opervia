@@ -9,6 +9,7 @@ import {
 } from '../../../core/tenancy/tenant-settings.service.ts';
 import { PartiesService } from '../../parties/public.ts';
 import { SalePricingService, quoteVersion } from '../../sales/public.ts';
+import { requireLocation, terminalWarehouse } from './terminal-location.ts';
 import { PosRepository } from '../infrastructure/pos.repository.ts';
 
 @Injectable()
@@ -27,28 +28,37 @@ export class QuotesService {
         const orgId = auth.organizationId;
         const settings = await this.tenant.get(tx, orgId);
         const date = businessToday(settings.timezone);
-        const row = await this.repo.shift(tx, auth, input.shiftId);
-        if (!row || row.shift.cashierUserId !== auth.userId) throw AppError.notFound('POS shift');
-        if (row.shift.status !== 'OPEN')
-          throw AppError.conflict('SHIFT_CLOSED', 'The register shift is closed.');
-        if (row.shift.businessDate !== date)
-          throw AppError.conflict(
-            'SHIFT_DATE_CHANGED',
-            'Close the previous business-day shift first.',
-          );
-        const location = await this.repo.register(tx, auth, row.shift.registerId);
-        if (
-          !location ||
-          location.register.status !== 'ACTIVE' ||
-          location.branchStatus !== 'ACTIVE' ||
-          location.warehouseStatus !== 'ACTIVE' ||
-          location.register.warehouseId !== row.shift.warehouseId ||
-          location.register.branchId !== row.shift.branchId
-        ) {
-          throw AppError.unprocessable(
-            'INVALID_REGISTER',
-            'The shift location is no longer available.',
-          );
+        requireLocation(input.shiftId, input.warehouseId);
+        let warehouseId: string;
+        let shiftId: string | undefined;
+        if (input.shiftId) {
+          const row = await this.repo.shift(tx, auth, input.shiftId);
+          if (!row || row.shift.cashierUserId !== auth.userId) throw AppError.notFound('POS shift');
+          if (row.shift.status !== 'OPEN')
+            throw AppError.conflict('SHIFT_CLOSED', 'The register shift is closed.');
+          if (row.shift.businessDate !== date)
+            throw AppError.conflict(
+              'SHIFT_DATE_CHANGED',
+              'Close the previous business-day shift first.',
+            );
+          const location = await this.repo.register(tx, auth, row.shift.registerId);
+          if (
+            !location ||
+            location.register.status !== 'ACTIVE' ||
+            location.branchStatus !== 'ACTIVE' ||
+            location.warehouseStatus !== 'ACTIVE' ||
+            location.register.warehouseId !== row.shift.warehouseId ||
+            location.register.branchId !== row.shift.branchId
+          ) {
+            throw AppError.unprocessable(
+              'INVALID_REGISTER',
+              'The shift location is no longer available.',
+            );
+          }
+          warehouseId = row.shift.warehouseId;
+          shiftId = row.shift.id;
+        } else {
+          warehouseId = (await terminalWarehouse(this.repo, tx, auth, input.warehouseId!)).id;
         }
         const customer = await this.parties.customerForSale(tx, orgId, input.customerId);
         const priced = await this.pricing.price(tx, orgId, {
@@ -63,7 +73,7 @@ export class QuotesService {
         const stock = await this.pricing.sellable(
           tx,
           orgId,
-          row.shift.warehouseId,
+          warehouseId,
           [
             ...new Set(
               priced.lines.filter((l) => l.productType === 'STOCK').map((l) => l.variantId),
@@ -75,7 +85,7 @@ export class QuotesService {
           currency: priced.currency,
           businessDate: date,
           quoteVersion: quoteVersion(
-            { orgId, shiftId: row.shift.id, customerId: customer.id, date },
+            { orgId, ...(shiftId ? { shiftId } : { warehouseId }), customerId: customer.id, date },
             priced,
           ),
           totals: priced.totals,

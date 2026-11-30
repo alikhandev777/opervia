@@ -16,8 +16,12 @@
 import type { SaleLineInput } from './saleLineInput.ts';
 import type { Uuid } from './uuid.ts';
 
+/**
+ * Provide exactly one of warehouseId (register-independent terminal) or shiftId (legacy terminal).
+ */
 export interface PosQuoteRequest {
-  shiftId: Uuid;
+  shiftId?: Uuid;
+  warehouseId?: Uuid;
   /** @nullable */
   customerId?: string | null;
   /**

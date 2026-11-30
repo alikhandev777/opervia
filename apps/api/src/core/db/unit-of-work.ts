@@ -34,7 +34,10 @@ export class UnitOfWork {
         const code = pgError(error)?.code;
         const retryable = code === PG.serializationFailure || code === PG.deadlockDetected;
         if (!retryable || attempt >= retries) throw error;
-        this.logger.warn({ code, attempt }, 'Retrying transaction after concurrency conflict');
+        this.logger.warn(
+          { event: 'transaction_retry', code, attempt },
+          'Retrying transaction after concurrency conflict',
+        );
         await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt + Math.random() * 10));
       }
     }

@@ -317,6 +317,7 @@ export const UpdateUnitResponse = zod.strictObject({
 })
 
 /**
+ * Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.
  * @summary Product list with default SKU, retail price and primary image
  */
 export const listProductsQueryPageDefault = 1;
@@ -327,6 +328,11 @@ export const listProductsQueryPageSizeMax = 200;
 
 export const listProductsQueryQMax = 100;
 
+export const listProductsQueryBarcodeMax = 100;
+
+export const listProductsQueryDescriptionMax = 100;
+
+export const listProductsQueryRetailPriceRegExp = new RegExp('^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$');
 
 
 export const ListProductsQueryParams = zod.strictObject({
@@ -334,6 +340,9 @@ export const ListProductsQueryParams = zod.strictObject({
   "pageSize": zod.coerce.number().int().min(1).max(listProductsQueryPageSizeMax).default(listProductsQueryPageSizeDefault),
   "status": zod.enum(['ACTIVE', 'INACTIVE']).optional(),
   "q": zod.string().min(1).max(listProductsQueryQMax).optional(),
+  "barcode": zod.string().min(1).max(listProductsQueryBarcodeMax).optional().describe('Case-insensitive substring of barcode or SKU, including suffixes.'),
+  "description": zod.string().min(1).max(listProductsQueryDescriptionMax).optional().describe('Case-insensitive substring of product name, description, alternate name or variant name.'),
+  "retailPrice": zod.string().regex(listProductsQueryRetailPriceRegExp).optional().describe('Exact current retail price in the organization\'s currency, as displayed.'),
   "categoryId": zod.uuid().optional(),
   "brandId": zod.uuid().optional()
 })
@@ -1165,7 +1174,7 @@ export const RemoveBarcodeParams = zod.strictObject({
 export const RemoveBarcodeResponse = zod.void()
 
 /**
- * @summary Exact barcode or SKU lookup (scanner path)
+ * @summary Exact active barcode or SKU lookup (scanner path)
  */
 export const lookupBarcodeQueryCodeMax = 64;
 

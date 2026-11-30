@@ -542,7 +542,7 @@ export const CreateSalesReturnBody = zod.strictObject({
   "tendered": zod.string().regex(createSalesReturnBodyRefundsItemTenderedRegExp).nullish(),
   "reference": zod.string().min(createSalesReturnBodyRefundsItemReferenceMin).max(createSalesReturnBodyRefundsItemReferenceMax).nullish()
 }).describe('`amount` is the amount applied to the document (positive). For CASH, `tendered` is the cash\nreceived; change = tendered - amount and is never sourced from non-cash tenders. CARD, WALLET and\nBANK need the confirmed transaction `reference` (unique per method).\n')).max(createSalesReturnBodyRefundsMax).optional()
-}).describe('Credit first reduces the invoice\'s open receivable; the rest is refunded with `refunds` or kept\nas customer credit (walk-in customers must be refunded in full). Cash refunds need the caller\'s\nopen shift (`shiftId`); without a shift the business date defaults to today.\n')
+}).describe('Credit first reduces the invoice\'s open receivable; the rest is refunded with `refunds` or kept\nas customer credit (walk-in customers must be refunded in full). POS cash refunds may post directly to the cash ledger without a shift (including historical sales).\nA supplied legacy shift must be open and in the same location. Without a shift the business\ndate defaults to today.\n')
 
 
 export const createSalesReturnResponseLinesItemQuantityRegExp = new RegExp('^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$');

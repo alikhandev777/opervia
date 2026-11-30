@@ -8,11 +8,13 @@ import { AuditService } from '../../../core/platform/audit.service.ts';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
 import { CatalogRepository } from '../../catalog/public.ts';
 import { PartiesService } from '../../parties/public.ts';
+import { requireLocation, terminalWarehouse } from './terminal-location.ts';
 import { PosRepository } from '../infrastructure/pos.repository.ts';
 
 const present = (row: typeof posHeldCarts.$inferSelect): HeldCart => ({
   id: row.id,
   registerId: row.registerId,
+  warehouseId: row.warehouseId,
   label: row.label,
   cart: row.cart as HeldCart['cart'],
   createdAt: row.createdAt.toISOString(),
@@ -29,9 +31,14 @@ export class HeldCartsService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(auth: OrgAuthContext, registerId: string): Promise<HeldCartList> {
+  async list(
+    auth: OrgAuthContext,
+    registerId?: string,
+    warehouseId?: string,
+  ): Promise<HeldCartList> {
+    requireLocation(registerId, warehouseId);
     return {
-      items: (await this.repo.heldCarts(this.uow.db, auth, registerId)).map((row) =>
+      items: (await this.repo.heldCarts(this.uow.db, auth, registerId, warehouseId)).map((row) =>
         present(row.cart),
       ),
     };
@@ -40,17 +47,25 @@ export class HeldCartsService {
   hold(auth: OrgAuthContext, input: HoldCartRequest): Promise<HeldCart> {
     return this.uow.run(async (tx) => {
       const orgId = auth.organizationId;
-      const location = await this.repo.register(tx, auth, input.registerId);
-      if (
-        !location ||
-        location.register.status !== 'ACTIVE' ||
-        location.branchStatus !== 'ACTIVE' ||
-        location.warehouseStatus !== 'ACTIVE'
-      ) {
-        throw AppError.unprocessable(
-          'INVALID_REGISTER',
-          'Select an active register in your permitted branch.',
-        );
+      requireLocation(input.registerId, input.warehouseId);
+      let branchId: string;
+      if (input.registerId) {
+        const location = await this.repo.register(tx, auth, input.registerId);
+        if (
+          !location ||
+          location.register.status !== 'ACTIVE' ||
+          location.branchStatus !== 'ACTIVE' ||
+          location.warehouseStatus !== 'ACTIVE'
+        ) {
+          throw AppError.unprocessable(
+            'INVALID_REGISTER',
+            'Select an active register in your permitted branch.',
+          );
+        }
+        branchId = location.register.branchId;
+      } else {
+        branchId = (await terminalWarehouse(this.repo, tx, auth, input.warehouseId!, true))
+          .branchId;
       }
       const label = input.label.trim();
       if (!label) throw AppError.unprocessable('INVALID_CART_LABEL', 'A cart label is required.');
@@ -142,7 +157,8 @@ export class HeldCartsService {
         );
       const row = await this.repo.insertHeldCart(tx, {
         orgId,
-        registerId: input.registerId,
+        registerId: input.registerId ?? null,
+        warehouseId: input.warehouseId ?? null,
         label,
         cart: {
           lines,
@@ -153,7 +169,7 @@ export class HeldCartsService {
       });
       await this.audit.record(tx, {
         orgId,
-        branchId: location.register.branchId,
+        branchId,
         actorUserId: auth.userId,
         correlationId: auth.requestId ?? null,
         action: 'pos.cart.held',

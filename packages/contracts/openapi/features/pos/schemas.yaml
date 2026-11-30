@@ -134,8 +134,13 @@ PosShiftList:
 OpenPosShiftRequest:
   type: object
   additionalProperties: false
-  required: [registerId, openingFloat]
+  description: Manual mode requires registerId and openingFloat. Automatic mode accepts only automatic=true and resolves the register and opening cash on the server.
   properties:
+    automatic:
+      {
+        type: boolean,
+        description: Reuse the cashier’s open shift or initialize a uniquely configured register.,
+      }
     registerId: *uuid
     openingFloat: *posQty
 ClosePosShiftRequest:
@@ -161,11 +166,13 @@ CashEventRequest:
       }
 
 PosQuoteRequest:
+  description: Provide exactly one of warehouseId (register-independent terminal) or shiftId (legacy terminal).
   type: object
   additionalProperties: false
-  required: [shiftId, lines]
+  required: [lines]
   properties:
     shiftId: *uuid
+    warehouseId: *uuid
     customerId: *nullableUuid
     orderDiscount: *posQty
     lines:
@@ -232,13 +239,14 @@ PosQuote:
 PosCheckoutRequest:
   type: object
   additionalProperties: false
-  required: [shiftId, lines, tenders, quoteVersion, clientCommandId]
+  required: [lines, tenders, quoteVersion, clientCommandId]
   description: |
     Server-side requote: prices, discounts, tax, stock and cost are recomputed; client totals are
-    never trusted. Applied tenders + credit remainder = grand total; credit needs a non-walk-in
+    never trusted. Provide exactly one of warehouseId or legacy shiftId. Applied tenders + credit remainder = grand total; credit needs a non-walk-in
     customer within the credit limit (sales.credit).
   properties:
     shiftId: *uuid
+    warehouseId: *uuid
     customerId: *nullableUuid
     salespersonUserId: *nullableUuid
     exchangeReturnId:
@@ -273,7 +281,8 @@ HeldCart:
   required: [id, registerId, label, cart, createdAt]
   properties:
     id: *uuid
-    registerId: *uuid
+    registerId: *nullableUuid
+    warehouseId: *nullableUuid
     label: { type: string }
     cart: { $ref: '#/HeldCartPayload' }
     createdAt: *ts
@@ -284,11 +293,13 @@ HeldCartList:
   properties:
     items: { type: array, items: { $ref: '#/HeldCart' } }
 HoldCartRequest:
+  description: Provide exactly one of warehouseId or legacy registerId.
   type: object
   additionalProperties: false
-  required: [registerId, label, cart]
+  required: [label, cart]
   properties:
     registerId: *uuid
+    warehouseId: *uuid
     label: { type: string, minLength: 1, maxLength: 100 }
     cart: { $ref: '#/HeldCartPayload' }
 

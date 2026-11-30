@@ -89,10 +89,14 @@ export function buildAdapter(
   logger: Logger,
   routes: RouteRecord[] = [],
 ): FastifyAdapter {
+  const trustProxy = config.trustProxy;
   const adapter = new FastifyAdapter({
     loggerInstance: logger,
     bodyLimit: config.bodyLimitBytes,
-    trustProxy: config.trustProxy,
+    trustProxy: typeof trustProxy === 'number' ? (_address, hop) => hop < trustProxy : trustProxy,
+    disableRequestLogging: true,
+    requestTimeout: 60_000,
+    connectionTimeout: 65_000,
     genReqId: (req: IncomingMessage) => {
       const incoming = req.headers['x-request-id'];
       return typeof incoming === 'string' && REQUEST_ID_PATTERN.test(incoming)
@@ -104,6 +108,18 @@ export function buildAdapter(
   fastify.addHook('onRoute', (route) => {
     const methods = Array.isArray(route.method) ? route.method : [route.method];
     for (const method of methods) routes.push({ method: String(method), url: route.url });
+  });
+  fastify.addHook('onResponse', async (request, reply) => {
+    request.log.info(
+      {
+        event: 'http_request',
+        route: request.routeOptions?.url ?? 'unmatched',
+        method: request.method,
+        status: reply.statusCode,
+        durationMs: reply.elapsedTime,
+      },
+      'Request completed',
+    );
   });
   fastify.addHook('onSend', async (request, reply) => {
     void reply.header('x-request-id', request.id);

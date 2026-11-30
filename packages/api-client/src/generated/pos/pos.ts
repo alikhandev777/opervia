@@ -219,8 +219,8 @@ export const getOpenPosShiftUrl = () => {
 }
 
 /**
- * Opening float is cash already in the drawer, not a deposit or income. Physical transfers must be recorded separately.
- * @summary Open a register shift with existing counted cash
+ * Manual mode records counted cash. Automatic mode reuses the cashier’s open shift or opens a uniquely configured register using the last closed count (zero for a new drawer). Physical transfers must be recorded separately.
+ * @summary Open a register shift or automatically resume the cashier terminal
  */
 export const openPosShift = async (openPosShiftRequest: OpenPosShiftRequest, options?: Parameters<typeof apiFetch>[1]): Promise<PosShift> => {
 
@@ -272,8 +272,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type OpenPosShiftMutationVariables = {data: OpenPosShiftRequest}
 
     /**
- * Opening float is cash already in the drawer, not a deposit or income. Physical transfers must be recorded separately.
- * @summary Open a register shift with existing counted cash
+ * Manual mode records counted cash. Automatic mode reuses the cashier’s open shift or opens a uniquely configured register using the last closed count (zero for a new drawer). Physical transfers must be recorded separately.
+ * @summary Open a register shift or automatically resume the cashier terminal
  */
 export const useOpenPosShift = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openPosShift>>, TError,OpenPosShiftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -686,7 +686,7 @@ export const useFinalizePosCheckout = <TError = ErrorType<BadRequestResponse | U
       > => {
       return useMutation(getFinalizePosCheckoutMutationOptions(options), queryClient);
     }
-    export const getListHeldCartsUrl = (params: ListHeldCartsParams,) => {
+    export const getListHeldCartsUrl = (params?: ListHeldCartsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -702,9 +702,9 @@ export const useFinalizePosCheckout = <TError = ErrorType<BadRequestResponse | U
 }
 
 /**
- * @summary Held carts of a register
+ * @summary Held carts of a warehouse or legacy register
  */
-export const listHeldCarts = async (params: ListHeldCartsParams, options?: Parameters<typeof apiFetch>[1]): Promise<HeldCartList> => {
+export const listHeldCarts = async (params?: ListHeldCartsParams, options?: Parameters<typeof apiFetch>[1]): Promise<HeldCartList> => {
 
   return apiFetch<HeldCartList>(getListHeldCartsUrl(params),
   {
@@ -726,7 +726,7 @@ export const getListHeldCartsQueryKey = (params?: ListHeldCartsParams,) => {
     }
 
 
-export const getListHeldCartsQueryOptions = <TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(params: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListHeldCartsQueryOptions = <TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(params?: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -745,12 +745,12 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListHeldCartsQueryResult = NonNullable<Awaited<ReturnType<typeof listHeldCarts>>>
-export type ListHeldCartsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+export type ListHeldCartsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>
 
 
-/** @summary Held carts of a register */
-export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
- params: ListHeldCartsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>> & Pick<
+/** @summary Held carts of a warehouse or legacy register */
+export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params: undefined |  ListHeldCartsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listHeldCarts>>,
           TError,
@@ -759,9 +759,9 @@ export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Held carts of a register */
-export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
- params: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>> & Pick<
+/** @summary Held carts of a warehouse or legacy register */
+export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params?: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listHeldCarts>>,
           TError,
@@ -770,14 +770,14 @@ export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Held carts of a register */
-export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
- params: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+/** @summary Held carts of a warehouse or legacy register */
+export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params?: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Held carts of a register */
-export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
- params: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+/** @summary Held carts of a warehouse or legacy register */
+export function useListHeldCarts<TData = Awaited<ReturnType<typeof listHeldCarts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params?: ListHeldCartsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHeldCarts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -821,7 +821,7 @@ export const holdCart = async (holdCartRequest: HoldCartRequest, options?: Param
 
 export const getHoldCartMutationKey = () => ['holdCart'] as const;
 
-export const getHoldCartMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const getHoldCartMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdCart>>, TError,HoldCartMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof holdCart>>, TError,HoldCartMutationVariables, TContext> => {
 
@@ -850,11 +850,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type HoldCartMutationResult = NonNullable<Awaited<ReturnType<typeof holdCart>>>
     export type HoldCartMutationBody = HoldCartRequest
-    export type HoldCartMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type HoldCartMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type HoldCartMutationVariables = {data: HoldCartRequest}
 
     /** @summary Hold a cart (draft only; no stock reservation) */
-export const useHoldCart = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+export const useHoldCart = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdCart>>, TError,HoldCartMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof holdCart>>,

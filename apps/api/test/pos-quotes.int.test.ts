@@ -1,4 +1,13 @@
-import type { PosQuote, PosShift, Product, TaxComponent, TaxGroup, UnitList } from '@erp/contracts';
+import type {
+  PosQuote,
+  PosShift,
+  Product,
+  ProductList,
+  BarcodeLookup,
+  TaxComponent,
+  TaxGroup,
+  UnitList,
+} from '@erp/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   idem,
@@ -30,6 +39,88 @@ describe('POS cart quote: real PostgreSQL and HTTP contract', () => {
   });
   afterAll(async () => {
     await t?.close();
+  });
+
+  it('ranks exact codes ahead of descriptions, matches effective retail prices and isolates tenants', async () => {
+    const unit = ok(await owner.get<UnitList>('/units')).items.find((u) => u.decimals === 0)!;
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const exact = ok(
+      await owner.post<Product>('/products', {
+        name: 'Z lookup exact',
+        productType: 'SERVICE',
+        baseUnitId: unit.id,
+        description: 'Keyboard lookup special description',
+        defaultVariant: { retailPrice: '987.65', priceEffectiveFrom: yesterday },
+      }),
+    );
+    const sku = exact.variants[0]!.sku;
+    const otherMatch = ok(
+      await owner.post<Product>('/products', {
+        name: 'A lookup text match',
+        productType: 'SERVICE',
+        baseUnitId: unit.id,
+        description: `A description containing ${sku}`,
+      }),
+    );
+    const search = async (q: string) =>
+      ok(
+        await owner.get<ProductList>(
+          `/products?status=ACTIVE&pageSize=1&q=${encodeURIComponent(q)}`,
+        ),
+      );
+    const ranked = await search(sku);
+    expect(ranked.items[0]?.id).toBe(exact.id);
+    expect(ranked.total).toBeGreaterThanOrEqual(2);
+    expect((await search('Keyboard lookup special description')).items[0]?.id).toBe(exact.id);
+    expect((await search('987.65')).items[0]?.id).toBe(exact.id);
+    const barcode = 'LOOKUP-TEST-98765';
+    ok(await owner.post(`/product-variants/${exact.variants[0]!.id}/barcodes`, { barcode }));
+    expect((await search(barcode)).items[0]?.id).toBe(exact.id);
+    expect((await search('8765')).items[0]?.id).toBe(exact.id);
+    const filtered = async (query: string) =>
+      ok(await owner.get<ProductList>(`/products?status=ACTIVE&pageSize=1&${query}`));
+    expect(
+      (await filtered('barcode=8765&description=special&retailPrice=987.650')).items[0]?.id,
+    ).toBe(exact.id);
+    expect((await filtered('barcode=8765&description=not-present')).total).toBe(0);
+    expect((await filtered('barcode=8765&retailPrice=1')).total).toBe(0);
+    expect((await filtered('barcode=%25')).total).toBe(0); // literal wildcard
+    expect((await owner.get('/products?retailPrice=not-a-price')).status).toBe(400);
+    expect(
+      ok(await other.get<ProductList>('/products?barcode=8765&retailPrice=987.65')).total,
+    ).toBe(0);
+    const withVariant = ok(
+      await owner.post<Product>(`/products/${exact.id}/variants`, {
+        name: 'Second variant',
+        barcode: 'SECOND-1234',
+      }),
+    );
+    const second = withVariant.variants.find((v) => v.id !== exact.variants[0]!.id)!;
+    ok(
+      await owner.post(`/product-variants/${second.id}/prices`, {
+        priceType: 'RETAIL',
+        amount: '123.45',
+        effectiveFrom: yesterday,
+      }),
+    );
+    expect((await filtered('barcode=8765&retailPrice=123.45')).total).toBe(0);
+    expect((await filtered('barcode=1234&retailPrice=123.45')).items[0]?.id).toBe(exact.id);
+    expect(ok(await owner.get<BarcodeLookup>(`/barcodes/lookup?code=${barcode}`)).variantId).toBe(
+      exact.variants[0]!.id,
+    );
+    expect(
+      ok(await other.get<ProductList>('/products?q=Keyboard%20lookup%20special%20description'))
+        .total,
+    ).toBe(0);
+    expect((await other.get(`/barcodes/lookup?code=${barcode}`)).status).toBe(404);
+    expect(otherMatch.id).not.toBe(exact.id);
+    ok(
+      await owner.request<Product>('PATCH', `/products/${exact.id}`, {
+        version: exact.version,
+        status: 'INACTIVE',
+      }),
+    );
+    expect((await owner.get(`/barcodes/lookup?code=${barcode}`)).status).toBe(404);
   });
 
   it('quotes configured output tax, enforces the final price floor and never posts stock or accounting', async () => {

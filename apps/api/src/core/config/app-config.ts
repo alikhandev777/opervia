@@ -19,6 +19,7 @@ const envSchema = z.object({
   COOKIE_SECURE: booleanFromEnv.optional(),
   TRUSTED_ORIGINS: z.string().default(''),
   TRUST_PROXY: booleanFromEnv.default(false),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(5).optional(),
   CONTRACT_PROBE_ENABLED: booleanFromEnv.optional(),
   CONTRACT_RESPONSE_VALIDATION: z.enum(['strict', 'log', 'off']).optional(),
   API_DOCS_ENABLED: booleanFromEnv.optional(),
@@ -42,7 +43,7 @@ export interface AppConfig {
   csrfSecret: string;
   cookieSecure: boolean;
   trustedOrigins: string[];
-  trustProxy: boolean;
+  trustProxy: boolean | number;
   contractProbeEnabled: boolean;
   responseValidation: 'strict' | 'log' | 'off';
   apiDocsEnabled: boolean;
@@ -75,7 +76,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     trustedOrigins: e.TRUSTED_ORIGINS.split(',')
       .map((o) => o.trim())
       .filter(Boolean),
-    trustProxy: e.TRUST_PROXY,
+    trustProxy: e.TRUST_PROXY_HOPS ?? e.TRUST_PROXY,
     contractProbeEnabled: e.CONTRACT_PROBE_ENABLED ?? !production,
     responseValidation: e.CONTRACT_RESPONSE_VALIDATION ?? (production ? 'log' : 'strict'),
     apiDocsEnabled: e.API_DOCS_ENABLED ?? !production,
@@ -87,6 +88,24 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (config.csrfSecret === DEV_CSRF_SECRET)
       throw new ConfigError('CSRF_SECRET must be changed in production');
     if (!config.cookieSecure) throw new ConfigError('COOKIE_SECURE cannot be false in production');
+    if (config.trustProxy === true)
+      throw new ConfigError(
+        'Use bounded TRUST_PROXY_HOPS instead of TRUST_PROXY=true in production',
+      );
+    if (config.apiDocsEnabled)
+      throw new ConfigError('API_DOCS_ENABLED must be false in production');
+    if (
+      config.trustedOrigins.length === 0 ||
+      config.trustedOrigins.some((origin) => {
+        try {
+          const url = new URL(origin);
+          return url.protocol !== 'https:' || url.origin !== origin;
+        } catch {
+          return true;
+        }
+      })
+    )
+      throw new ConfigError('Production trusted origins must be canonical HTTPS origins');
     if (config.contractProbeEnabled)
       throw new ConfigError('CONTRACT_PROBE_ENABLED must be false in production');
   }

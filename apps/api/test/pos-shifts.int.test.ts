@@ -44,6 +44,57 @@ describe('POS shifts, cash movements and held carts', () => {
     await t?.close();
   });
 
+  it('automatically opens and resumes a unique register without a cashier selection', async () => {
+    const autoTenant = await provisionTenant(t.app, 'POSAUTO');
+    const cashier = await ownerSession(t.app, autoTenant);
+    await cashier.refreshCsrf();
+    expect((await cashier.post('/pos/shifts', {})).status).toBe(422);
+    expect(
+      (await cashier.post('/pos/shifts', { automatic: true, openingFloat: '50' })).status,
+    ).toBe(422);
+    const attempts = await Promise.all([
+      cashier.post<PosShift>('/pos/shifts', { automatic: true }),
+      cashier.post<PosShift>('/pos/shifts', { automatic: true }),
+    ]);
+    const first = ok(attempts[0]!);
+    expect(ok(attempts[1]!).id).toBe(first.id);
+    expect(first.registerId).toBe(autoTenant.registerId);
+    expect(first.openingFloat).toBe('0.00');
+    expect(ok(await cashier.get<PosShiftList>('/pos/shifts?status=OPEN')).total).toBe(1);
+    expect((await other.get(`/pos/shifts/${first.id}`)).status).toBe(404);
+    const closed = ok(
+      await cashier.post<PosShift>(
+        `/pos/shifts/${first.id}/close`,
+        {
+          version: first.version,
+          countedCash: '0',
+        },
+        idem(),
+      ),
+    );
+    expect(closed.status).toBe('CLOSED');
+    const counted = ok(
+      await cashier.post<PosShift>('/pos/shifts', {
+        registerId: autoTenant.registerId,
+        openingFloat: '25',
+      }),
+    );
+    ok(
+      await cashier.post<PosShift>(
+        `/pos/shifts/${counted.id}/close`,
+        {
+          version: counted.version,
+          countedCash: '25',
+        },
+        idem(),
+      ),
+    );
+    const reopened = ok(await cashier.post<PosShift>('/pos/shifts', { automatic: true }));
+    expect(reopened.id).not.toBe(counted.id);
+    expect(reopened.openingFloat).toBe('25.00');
+    expect(reopened.expectedCash).toBe('25.00');
+  });
+
   it('serializes opening, prevents cross-tenant reads, and posts cash movements and variance exactly once', async () => {
     const input = { registerId: tenant.registerId, openingFloat: '100.00' };
     const attempts = await Promise.all([

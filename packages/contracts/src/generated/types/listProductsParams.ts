@@ -14,6 +14,7 @@
  * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { EntityStatus } from './entityStatus.ts';
+import type { NonNegativeMoney } from './nonNegativeMoney.ts';
 import type { PageParameter } from './pageParameter.ts';
 import type { PageSizeParameter } from './pageSizeParameter.ts';
 import type { Uuid } from './uuid.ts';
@@ -35,6 +36,20 @@ export type ListProductsParams = {
    * @maxLength 100
    */
   q?: string;
+  /**
+   * Case-insensitive substring of barcode or SKU, including suffixes.
+   * @minLength 1
+   * @maxLength 100
+   */
+  barcode?: string;
+  /**
+   * Case-insensitive substring of product name, description, alternate name or variant name.
+   * @minLength 1
+   * @maxLength 100
+   */
+  description?: string;
+  /** Exact current retail price in the organization's currency, as displayed. */
+  retailPrice?: NonNegativeMoney;
   categoryId?: Uuid;
   brandId?: Uuid;
 };

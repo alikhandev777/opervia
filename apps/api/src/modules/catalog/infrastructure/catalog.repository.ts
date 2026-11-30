@@ -15,7 +15,7 @@ import {
   type Database,
   type TransactionContext,
 } from '@erp/db';
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { likePattern, offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
 type Db = Database | TransactionContext;
@@ -98,24 +98,71 @@ export class CatalogRepository {
   async listProducts(
     db: Db,
     orgId: string,
-    filters: { status?: Status; q?: string; categoryId?: string; brandId?: string },
+    filters: {
+      status?: Status;
+      q?: string;
+      categoryId?: string;
+      brandId?: string;
+      barcode?: string;
+      description?: string;
+      retailPrice?: string;
+    },
     today: string,
     page: PageRequest,
+    minorUnits: number,
   ) {
-    const matchingVariant = filters.q
-      ? sql`exists (select 1 from product_variants v left join product_barcodes b on b.org_id = v.org_id and b.variant_id = v.id
-          where v.org_id = ${orgId} and v.product_id = "products"."id"
-          and (v.sku ilike ${likePattern(filters.q.toUpperCase(), 'prefix')} or b.barcode = ${filters.q.trim()}))`
-      : undefined;
+    const q = filters.q?.trim();
+    const barcode = filters.barcode?.trim();
+    const description = filters.description?.trim();
+    const retailPrice = filters.retailPrice;
+    // All predicates must match the SAME variant before product pagination.
+    const barcodeText = (value: string) => sql`exists (select 1 from product_barcodes b
+      where b.org_id = v.org_id and b.variant_id = v.id and b.barcode ilike ${likePattern(value, 'contains')})`;
+    const exactBarcode = (value: string) => sql`exists (select 1 from product_barcodes b
+      where b.org_id = v.org_id and b.variant_id = v.id and b.barcode = ${value})`;
+    const textMatch = (
+      value: string,
+    ) => sql`(${products.name} ilike ${likePattern(value, 'contains')}
+      or ${products.description} ilike ${likePattern(value, 'contains')}
+      or ${products.alternateName} ilike ${likePattern(value, 'contains')}
+      or v.name ilike ${likePattern(value, 'contains')})`;
+    const priceMatch = (value: string) => sql`exists (select 1 from product_prices pp
+      where pp.org_id = v.org_id and pp.variant_id = v.id and pp.price_type = 'RETAIL'
+        and pp.effective_from <= ${today} and (pp.effective_to is null or pp.effective_to >= ${today})
+        and round(pp.amount, ${minorUnits}::int) = ${value}::numeric)`;
+    const queryPrice =
+      q && /^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$/.test(q) ? priceMatch(q) : sql`false`;
+    const columnMatch = sql`(${barcode ? sql`(${barcodeText(barcode)} or v.sku ilike ${likePattern(barcode, 'contains')})` : sql`true`})
+      and (${description ? textMatch(description) : sql`true`})
+      and (${retailPrice ? priceMatch(retailPrice) : sql`true`})`;
+    const generalMatch = q
+      ? sql`(${barcodeText(q)} or v.sku ilike ${likePattern(q, 'contains')}
+      or ${textMatch(q)} or ${queryPrice})`
+      : sql`true`;
+    const variantMatch = (condition: ReturnType<typeof sql>) => sql`exists (
+      select 1 from product_variants v
+      where v.org_id = ${orgId} and v.product_id = ${products.id}
+        and (${filters.status === 'ACTIVE' ? sql`v.status = 'ACTIVE'` : sql`true`})
+        and (${columnMatch}) and (${generalMatch}) and (${condition})
+    )`;
     const where = and(
       eq(products.orgId, orgId),
       filters.status ? eq(products.status, filters.status) : undefined,
       filters.categoryId ? eq(products.categoryId, filters.categoryId) : undefined,
       filters.brandId ? eq(products.brandId, filters.brandId) : undefined,
-      filters.q
-        ? or(ilike(products.name, likePattern(filters.q, 'contains')), matchingVariant)
-        : undefined,
+      q || barcode || description || retailPrice ? variantMatch(sql`true`) : undefined,
     );
+    const ranked = q || barcode;
+    const relevance = ranked
+      ? sql`case
+      when ${variantMatch(exactBarcode(ranked))} then 0
+      when ${variantMatch(sql`lower(v.sku) = lower(${ranked})`)} then 1
+      when lower(${products.name}) = lower(${ranked}) then 2
+      when ${variantMatch(sql`v.sku ilike ${likePattern(ranked, 'prefix')} or ${products.name} ilike ${likePattern(ranked, 'prefix')}`)} then 3
+      when ${variantMatch(sql`${barcodeText(ranked)} or v.sku ilike ${likePattern(ranked, 'contains')}`)} then 4
+      when ${variantMatch(textMatch(ranked))} then 5
+      else 6 end`
+      : sql`0 + 0`;
     const rows = await db
       .select({
         product: products,
@@ -135,7 +182,7 @@ export class CatalogRepository {
       })
       .from(products)
       .where(where)
-      .orderBy(asc(products.name), asc(products.id))
+      .orderBy(relevance, asc(products.name), asc(products.id))
       .limit(page.pageSize)
       .offset(offsetOf(page));
     const [total] = await db.select({ n: count() }).from(products).where(where);
@@ -309,6 +356,7 @@ export class CatalogRepository {
       left join product_unit_conversions u on u.org_id=p.org_id and u.product_id=p.id and u.unit_id=c.unit_id
       left join product_prices price on price.org_id=v.org_id and price.variant_id=v.id and price.price_type='RETAIL'
         and (current_timestamp at time zone o.timezone)::date between price.effective_from and coalesce(price.effective_to,'infinity'::date)
+      where p.status = 'ACTIVE' and v.status = 'ACTIVE'
     `);
     return result.rows[0];
   }

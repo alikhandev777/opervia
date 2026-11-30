@@ -8,6 +8,7 @@ services:
       DATABASE_URL: ${ERP_RUNTIME_DATABASE_URL:?set runtime role URL}
       CSRF_SECRET: ${ERP_CSRF_SECRET:?set CSRF secret}
       TRUSTED_ORIGINS: ${ERP_PUBLIC_ORIGIN:?set public HTTPS origin}
+      TRUST_PROXY_HOPS: 1
     volumes: [erp-media:/var/lib/erp/media]
     read_only: true
     tmpfs: [/tmp]

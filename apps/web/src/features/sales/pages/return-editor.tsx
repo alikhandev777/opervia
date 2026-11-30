@@ -56,7 +56,8 @@ export function ReturnEditor({
   const [error, setError] = useState('');
   const [pending, setPending] = useState<CreateSalesReturnRequest | null>(null);
   const inFlight = useRef(false);
-  const shiftAllowed = useCan('pos.shift');
+  const shiftless = invoice.channel === 'POS';
+  const shiftAllowed = useCan('pos.shift') && !shiftless;
   const shifts = useListPosShifts(
     { status: 'OPEN', pageSize: 100 },
     { query: { enabled: shiftAllowed } },
@@ -89,7 +90,9 @@ export function ReturnEditor({
           )),
     ) &&
     refunds.every(
-      (r) => positive(r.amount) && (r.method === 'CASH' ? !!shiftId : !!r.reference?.trim()),
+      (r) =>
+        positive(r.amount) &&
+        (r.method === 'CASH' ? shiftless || !!shiftId : !!r.reference?.trim()),
     );
   async function submit() {
     if (inFlight.current || (!pending && !valid)) return;
@@ -219,23 +222,25 @@ export function ReturnEditor({
             />
           )}
         </FormField>
-        <FormField label="Register shift (required for cash refund)">
-          {(c) => (
-            <NativeSelect
-              {...c}
-              disabled={busy}
-              value={shiftId}
-              onChange={(e) => setShiftId(e.target.value)}
-            >
-              <option value="">No shift</option>
-              {shifts.data?.items.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.registerCode} · {s.cashierName}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-        </FormField>
+        {!shiftless && (
+          <FormField label="Register shift (required for cash refund)">
+            {(c) => (
+              <NativeSelect
+                {...c}
+                disabled={busy}
+                value={shiftId}
+                onChange={(e) => setShiftId(e.target.value)}
+              >
+                <option value="">No shift</option>
+                {shifts.data?.items.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.registerCode} · {s.cashierName}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </FormField>
+        )}
         {refunds.map((r, i) => (
           <div className="grid gap-2 rounded border p-2" key={i}>
             <FormField label="Refund method">

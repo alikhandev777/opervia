@@ -12,11 +12,17 @@ export const REDACT_PATHS = [
   '*.token',
 ];
 
+/** SQL/validation errors may embed parameters, credentials and customer data. */
+export function safeErrorLog(error: unknown): { kind: string } {
+  return { kind: error instanceof Error ? 'Error' : 'ThrownValue' };
+}
+
 export function createLogger(config: Pick<AppConfig, 'logLevel' | 'logPretty'>): Logger {
   return pino({
     level: config.logLevel,
     base: { service: 'erp-api' },
     serializers: {
+      err: safeErrorLog,
       req: (req: { method: string; url: string }) => ({
         method: req.method,
         url: req.url.split('?')[0],
@@ -36,9 +42,13 @@ export class PinoNestLogger implements LoggerService {
     message: unknown,
     rest: unknown[],
   ) {
-    const context = typeof rest.at(-1) === 'string' ? (rest.at(-1) as string) : undefined;
+    const candidate = rest.at(-1);
+    const context =
+      typeof candidate === 'string' && /^[A-Za-z0-9._:-]{1,80}$/.test(candidate)
+        ? candidate
+        : undefined;
     const target = context ? this.logger.child({ context }) : this.logger;
-    if (message instanceof Error) target[level]({ err: message }, message.message);
+    if (message instanceof Error) target[level]({ err: message }, 'Framework error');
     else if (typeof message === 'object' && message !== null) target[level](message);
     else target[level](String(message));
   }

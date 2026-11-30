@@ -108,9 +108,7 @@ export class ProductImagesService {
         return presentImage(row);
       });
     } catch (error) {
-      await this.storage
-        .remove(key)
-        .catch((e: unknown) => this.logger.warn(`orphan image cleanup failed: ${String(e)}`));
+      await this.storage.remove(key).catch(() => this.logger.warn('Orphan image cleanup failed'));
       throw error;
     }
   }
@@ -176,9 +174,7 @@ export class ProductImagesService {
       });
       return image.storageKey;
     });
-    await this.storage
-      .remove(key)
-      .catch((e: unknown) => this.logger.warn(`image byte removal failed: ${String(e)}`));
+    await this.storage.remove(key).catch(() => this.logger.warn('Image byte removal failed'));
   }
 
   async content(auth: OrgAuthContext, id: string): Promise<{ bytes: Buffer; contentType: string }> {

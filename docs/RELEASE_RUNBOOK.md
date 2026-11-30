@@ -63,3 +63,38 @@ For recovery, suspend writes, record the incident time and last committed busine
 | Release authorization            | Product owner records the release commit, accepted constraints, recovery objectives, rollback authority and go-live decision.                                                      |
 
 Pending approvals and measured results are tracked in [implementation status](IMPLEMENTATION_STATUS.md).
+
+## Phase 8 hardening addendum
+
+The production origin allowlist is mandatory: set `ERP_PUBLIC_ORIGIN` to an exact HTTPS origin (no trailing slash). The reference Nginx-to-API topology uses one trusted proxy hop and overwrites incoming forwarding headers. Do not publish the API port. On a host TLS proxy deployment, configure trusted-real-IP processing only for verified edge addresses and rate-limit login at the edge; without that configuration, the API sees the proxy peer rather than individual clients. Verify the actual topology in staging.
+
+### Paired database and local media recovery
+
+For the current local-disk media adapter, stop every application/media writer and drain in-flight requests before starting a paired backup. The following is an operator procedure, not a live filesystem snapshot. Mount the media volume read-only on the protected backup host, and use approved encrypted off-host storage and a protected temporary directory. Keep the archive, manifest and `.media` directory together.
+
+```sh
+export BACKUP_MEDIA_DIR=/path/to/quiesced/media
+export BACKUP_QUIESCED=1
+pnpm db:backup /path/to/protected/backups --with-media
+pnpm db:restore-drill /path/to/protected/backups/<backup>.dump
+unset BACKUP_QUIESCED
+```
+
+The backup refuses missing objects, size mismatches, duplicate/unsafe object keys and symlink traversal. The restore drill compares active image metadata against the database restored from the same snapshot, restores media into a fresh temporary directory, verifies every SHA-256 and removes drill data unless `--keep` is supplied. Use `RESTORE_DRILL_ADMIN_URL` for a separate authorized server; in production the test URL fallback is forbidden. A same-host/port check is a safeguard, not a substitute for verifying server identity (aliases can identify the same server). Never run a drill against production. `mediaVerified: null` identifies a database-only archive. Resume writers only after the paired backup completes; run the isolated drill afterward if downtime is constrained.
+
+### Monitor and alert
+
+Schedule `pnpm ops:check` on a protected operations host using a read-only database account and access to backup manifests. Configure the agreed backup freshness threshold, not an assumed production RPO. Example for a daily logical backup with media:
+
+```sh
+export OPS_BACKUP_DIR=/path/to/protected/backups
+export OPS_BACKUP_MAX_AGE_MINUTES=1440
+export OPS_REQUIRE_MEDIA=1
+pnpm ops:check
+```
+
+The command emits one aggregate JSON record and exits nonzero for failed reconciliation or backup metadata/freshness. The monitor does not repair financial records. It reports outbox pending count, oldest pending age and attempted count; set `OPS_OUTBOX_MAX_AGE_SECONDS` only after a real consumer is deployed. Keep scheduling and notification transport in the hosting platform. Test an intentional failure in staging and verify it reaches the named on-call recipient.
+
+Collect structured `http_request` (route template, method, status, elapsed milliseconds), `api_error` (stable code), `db_pool`, `db_pool_error`, and `transaction_retry` events. Alert on error-rate/latency, pool waiting, posting conflicts, readiness failures, disk capacity, backup failures and reconciliations. Review lock waits through restricted PostgreSQL telemetry and clearing balances in the financial reports. External monitoring configuration and alert delivery remain deployment acceptance tasks.
+
+Use `pnpm test:operations` for the filesystem recovery regression suite and `pnpm test:load` for the extended database/paired-media rehearsal on a disposable server. Record actual results and reviewer approval in [Phase 8 acceptance](PHASE8_ACCEPTANCE.md).

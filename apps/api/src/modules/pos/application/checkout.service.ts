@@ -11,6 +11,7 @@ import {
 } from '../../../core/tenancy/tenant-settings.service.ts';
 import { SalesPostingService, SalesReadService } from '../../sales/public.ts';
 import { PosRepository } from '../infrastructure/pos.repository.ts';
+import { requireLocation, terminalWarehouse } from './terminal-location.ts';
 import { ShiftsService } from './shifts.service.ts';
 
 /** Permanent source identity independent of HTTP replay retention. */
@@ -44,34 +45,50 @@ export class CheckoutService {
         'COMMAND_KEY_MISMATCH',
         'Use the same UUID for clientCommandId and Idempotency-Key.',
       );
-    const visible = await this.repo.shift(this.uow.db, auth, input.shiftId);
-    if (!visible || visible.shift.cashierUserId !== auth.userId)
-      throw AppError.notFound('POS shift');
+    requireLocation(input.shiftId, input.warehouseId);
+    if (input.shiftId) {
+      const visible = await this.repo.shift(this.uow.db, auth, input.shiftId);
+      if (!visible || visible.shift.cashierUserId !== auth.userId)
+        throw AppError.notFound('POS shift');
+    }
     const invoiceId = checkoutInvoiceId(orgId, input.clientCommandId);
     await this.idem.execute(
       { orgId, actorUserId: auth.userId, operationId: 'finalizePosCheckout', key, request: input },
       async (tx) => {
-        const { shift } = await this.shifts.lockOpen(tx, auth, input.shiftId);
-        if (shift.cashierUserId !== auth.userId) throw AppError.notFound('POS shift');
+        const shift = input.shiftId
+          ? (await this.shifts.lockOpen(tx, auth, input.shiftId)).shift
+          : null;
         const settings = await this.tenant.get(tx, orgId, true);
-        if (shift.businessDate !== businessToday(settings.timezone))
-          throw AppError.conflict(
-            'SHIFT_DATE_CHANGED',
-            'Close the previous business-day shift first.',
-          );
-        const location = await this.repo.register(tx, auth, shift.registerId);
-        if (
-          !location ||
-          location.register.status !== 'ACTIVE' ||
-          location.branchStatus !== 'ACTIVE' ||
-          location.warehouseStatus !== 'ACTIVE' ||
-          location.register.warehouseId !== shift.warehouseId ||
-          location.register.branchId !== shift.branchId
-        )
-          throw AppError.unprocessable(
-            'INVALID_REGISTER',
-            'The shift location is no longer available.',
-          );
+        const date = businessToday(settings.timezone);
+        let branchId: string;
+        let warehouseId: string;
+        if (shift) {
+          if (shift.cashierUserId !== auth.userId) throw AppError.notFound('POS shift');
+          if (shift.businessDate !== date)
+            throw AppError.conflict(
+              'SHIFT_DATE_CHANGED',
+              'Close the previous business-day shift first.',
+            );
+          const location = await this.repo.register(tx, auth, shift.registerId);
+          if (
+            !location ||
+            location.register.status !== 'ACTIVE' ||
+            location.branchStatus !== 'ACTIVE' ||
+            location.warehouseStatus !== 'ACTIVE' ||
+            location.register.warehouseId !== shift.warehouseId ||
+            location.register.branchId !== shift.branchId
+          )
+            throw AppError.unprocessable(
+              'INVALID_REGISTER',
+              'The shift location is no longer available.',
+            );
+          branchId = shift.branchId;
+          warehouseId = shift.warehouseId;
+        } else {
+          const warehouse = await terminalWarehouse(this.repo, tx, auth, input.warehouseId!, true);
+          branchId = warehouse.branchId;
+          warehouseId = warehouse.id;
+        }
         if (await this.read.exists(tx, orgId, invoiceId))
           throw AppError.conflict(
             'IDEMPOTENCY_CONFLICT',
@@ -82,7 +99,7 @@ export class CheckoutService {
           if (
             !held ||
             held.cart.createdBy !== auth.userId ||
-            held.cart.registerId !== shift.registerId
+            (shift ? held.cart.registerId !== shift.registerId : held.warehouseId !== warehouseId)
           )
             throw AppError.notFound('Held cart');
         }
@@ -91,19 +108,19 @@ export class CheckoutService {
           invoiceId,
           expectedQuoteVersion: input.quoteVersion,
           channel: 'POS',
-          businessDate: shift.businessDate,
-          branchId: shift.branchId,
-          warehouseId: shift.warehouseId,
-          registerId: shift.registerId,
-          shiftId: shift.id,
+          businessDate: date,
+          branchId,
+          warehouseId,
+          registerId: shift?.registerId ?? null,
+          shiftId: shift?.id ?? null,
           // Membership of the organization is validated by the posting service.
           salespersonUserId: input.salespersonUserId ?? auth.userId,
         });
-        await this.repo.bumpVersion(tx, orgId, shift.id);
+        if (shift) await this.repo.bumpVersion(tx, orgId, shift.id);
         return { invoiceId };
       },
     );
     // Store only identity on replay; re-read with current scope and cost permission.
-    return this.read.invoice(auth, invoiceId, input.shiftId);
+    return this.read.invoice(auth, invoiceId, input.shiftId ?? null);
   }
 }

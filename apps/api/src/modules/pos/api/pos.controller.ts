@@ -81,7 +81,7 @@ export class PosController {
     @CurrentAuth() auth: OrgAuthContext,
     @ContractInput() input: OperationInput<'listHeldCarts'>,
   ) {
-    return this.carts.list(auth, input.query.registerId);
+    return this.carts.list(auth, input.query.registerId, input.query.warehouseId);
   }
 
   @ContractRoute('holdCart')

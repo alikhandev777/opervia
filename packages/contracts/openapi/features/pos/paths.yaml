@@ -63,13 +63,6 @@ x-anchors:
       required: false,
       schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
     }
-  requiredRegister:
-    &requiredRegister {
-      name: registerId,
-      in: query,
-      required: true,
-      schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
-    }
   shiftStatus:
     &shiftStatus {
       name: status,
@@ -99,8 +92,8 @@ posShifts:
   post:
     operationId: openPosShift
     tags: [pos]
-    summary: 'Open a register shift with existing counted cash'
-    description: 'Opening float is cash already in the drawer, not a deposit or income. Physical transfers must be recorded separately.'
+    summary: 'Open a register shift or automatically resume the cashier terminal'
+    description: 'Manual mode records counted cash. Automatic mode reuses the cashier’s open shift or opens a uniquely configured register using the last closed count (zero for a new drawer). Physical transfers must be recorded separately.'
     x-erp-permissions: [pos.shift]
     security: *write
     requestBody:
@@ -255,10 +248,10 @@ posHeldCarts:
   get:
     operationId: listHeldCarts
     tags: [pos]
-    summary: 'Held carts of a register'
+    summary: 'Held carts of a warehouse or legacy register'
     x-erp-permissions: [pos.sell]
     security: *read
-    parameters: [*requiredRegister]
+    parameters: [*registerId, *warehouseId]
     responses:
       '200':
         {
@@ -268,6 +261,7 @@ posHeldCarts:
       '400': *e400
       '401': *e401
       '403': *e403
+      '422': *e422
       '500': *e500
   post:
     operationId: holdCart
@@ -289,6 +283,7 @@ posHeldCarts:
       '400': *e400
       '401': *e401
       '403': *e403
+      '404': *e404
       '409': *e409
       '415': *e415
       '422': *e422

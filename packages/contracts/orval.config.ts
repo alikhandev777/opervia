@@ -13,6 +13,7 @@
  */
 import { defineConfig } from 'orval';
 
+// The root orchestrator cleans owned directories serially before generation.
 const input = { target: './dist/openapi.json' };
 const apiClientDir = '../api-client';
 
@@ -22,7 +23,7 @@ export default defineConfig({
     output: {
       schemas: { path: './src/generated/types', type: 'typescript' },
       headers: true,
-      clean: true,
+      clean: false,
       indexFiles: true,
       override: { useDates: false },
     },
@@ -33,7 +34,7 @@ export default defineConfig({
       target: './src/generated/zod/index.ts',
       client: 'zod',
       mode: 'tags-split',
-      clean: true,
+      clean: false,
       indexFiles: true,
       override: {
         zod: {
@@ -68,7 +69,7 @@ export default defineConfig({
       httpClient: 'fetch',
       mode: 'tags-split',
       headers: true,
-      clean: true,
+      clean: false,
       indexFiles: true,
       override: {
         mutator: { path: `${apiClientDir}/src/mutator.ts`, name: 'apiFetch' },

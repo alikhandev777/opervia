@@ -1,4 +1,11 @@
-import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Global,
+  Inject,
+  Injectable,
+  Logger,
+  Module,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { createDatabase, type DatabaseHandle } from '@erp/db';
 import { APP_CONFIG, type AppConfig } from '../config/app-config.ts';
 
@@ -7,7 +14,12 @@ export const DATABASE = Symbol('DATABASE');
 
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
-  constructor(@Inject(DATABASE) private readonly handle: DatabaseHandle) {}
+  private readonly logger = new Logger('DatabasePool');
+
+  constructor(@Inject(DATABASE) private readonly handle: DatabaseHandle) {
+    // An idle pg client can emit an error on network loss. Never leak its raw error or crash.
+    handle.pool.on('error', () => this.logger.error({ event: 'db_pool_error' }));
+  }
 
   async onApplicationShutdown(): Promise<void> {
     await this.handle.close();

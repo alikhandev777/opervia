@@ -19,8 +19,9 @@ import type { Uuid } from './uuid.ts';
 
 /**
  * Credit first reduces the invoice's open receivable; the rest is refunded with `refunds` or kept
- * as customer credit (walk-in customers must be refunded in full). Cash refunds need the caller's
- * open shift (`shiftId`); without a shift the business date defaults to today.
+ * as customer credit (walk-in customers must be refunded in full). POS cash refunds may post directly to the cash ledger without a shift (including historical sales).
+ * A supplied legacy shift must be open and in the same location. Without a shift the business
+ * date defaults to today.
  */
 export interface CreateSalesReturnRequest {
   invoiceId: Uuid;

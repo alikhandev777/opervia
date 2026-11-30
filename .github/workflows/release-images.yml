@@ -2,13 +2,8 @@ name: Release image smoke test
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - infra/release/**
-      - .dockerignore
-      - .github/workflows/release-images.yml
-      - pnpm-lock.yaml
-      - apps/api/package.json
-      - packages/db/tsconfig.build.json
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -32,6 +27,7 @@ jobs:
           "${compose[@]}" create api
           docker run -d --name rehearsal-db --network erp-release_default --network-alias db -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=erp postgres:19.0
           for i in {1..60}; do docker exec rehearsal-db pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker exec rehearsal-db pg_isready -h 127.0.0.1 -U postgres
           "${compose[@]}" run --rm migrate
           "${compose[@]}" run --rm migrate
           docker exec -i rehearsal-db psql -U postgres -d erp -v ON_ERROR_STOP=1 <<SQL
@@ -52,3 +48,12 @@ jobs:
           curl -fsS http://127.0.0.1:8080/pos | grep -q 'id="root"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/products)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/docs/)" = 404
+          curl -fsS -D /tmp/erp-headers -o /dev/null http://127.0.0.1:8080/api/v1/auth/csrf
+          grep -Eiq '^set-cookie: __Host-erp_csrf=.*[Ss]ecure' /tmp/erp-headers
+          grep -Eiq '^cache-control: no-store' /tmp/erp-headers
+          rm -f /tmp/erp-headers
+      - name: Tear down disposable rehearsal
+        if: always()
+        run: |
+          docker rm -f rehearsal-db || true
+          ERP_RELEASE_TAG=ci ERP_PUBLIC_ORIGIN=https://erp.example.test ERP_CSRF_SECRET=unused ERP_RUNTIME_DATABASE_URL=unused docker compose -f infra/release/compose.yaml --profile maintenance down -v --remove-orphans

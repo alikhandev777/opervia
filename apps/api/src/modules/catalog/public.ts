@@ -6,3 +6,4 @@
 export { CatalogModule } from './catalog.module.ts';
 export { CatalogRepository } from './infrastructure/catalog.repository.ts';
 export { CatalogMastersService } from './application/masters.service.ts';
+export { ProductsService } from './application/products.service.ts';

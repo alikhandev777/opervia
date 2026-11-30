@@ -184,12 +184,16 @@ export class SalesPostingService {
     });
     if (
       cmd.channel === 'POS' &&
-      (!cmd.shiftId ||
-        cmd.expectedQuoteVersion !==
-          quoteVersion(
-            { orgId, shiftId: cmd.shiftId, customerId: customer.id, date: cmd.businessDate },
-            priced,
-          ))
+      cmd.expectedQuoteVersion !==
+        quoteVersion(
+          {
+            orgId,
+            ...(cmd.shiftId ? { shiftId: cmd.shiftId } : { warehouseId: cmd.warehouseId }),
+            customerId: customer.id,
+            date: cmd.businessDate,
+          },
+          priced,
+        )
     ) {
       throw AppError.conflict(
         'QUOTE_CHANGED',

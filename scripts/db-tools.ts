@@ -59,13 +59,17 @@ export function connection(raw: string | undefined, database?: string): Conn {
   return {
     url,
     safe: safeUrl.toString(),
-    env: { ...process.env, PGPASSWORD: password },
+    env: { ...process.env, PGPASSWORD: password, PGCONNECT_TIMEOUT: '10' },
     database: url.pathname.replace(/^\//, ''),
   };
 }
 
 export function run(name: string, args: string[], conn: Conn) {
-  const result = spawnSync(exe(name), args, { env: conn.env, encoding: 'utf8' });
+  const result = spawnSync(exe(name), args, {
+    env: conn.env,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (result.error) throw result.error;
   // PostgreSQL's detailed error context can contain entire financial or personnel rows.
   if (result.status !== 0)

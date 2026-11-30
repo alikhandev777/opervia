@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { dirname, join, normalize, sep } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/app-config.ts';
@@ -11,6 +12,12 @@ import { APP_CONFIG, type AppConfig } from '../config/app-config.ts';
 @Injectable()
 export class ObjectStorageService {
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
+
+  /** Checks the mounted media directory, not just database connectivity. */
+  async checkReady(): Promise<void> {
+    await mkdir(this.config.mediaStorageDir, { recursive: true });
+    await access(this.config.mediaStorageDir, constants.R_OK | constants.W_OK | constants.X_OK);
+  }
 
   private pathFor(key: string): string {
     if (!/^[a-z0-9/_.-]{10,200}$/.test(key) || key.includes('..'))

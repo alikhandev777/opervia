@@ -1,9 +1,10 @@
-import { Controller, Get, Header, Inject, Module, Res } from '@nestjs/common';
+import { Controller, Get, Header, Inject, Logger, Module, Res } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { DatabaseHandle } from '@erp/db';
 import type { FastifyReply } from 'fastify';
 import { InfrastructureRoute } from '../contract/contract-route.decorator.ts';
 import { DATABASE } from '../db/database.module.ts';
+import { ObjectStorageService } from '../storage/object-storage.service.ts';
 
 /**
  * Orchestration probes outside the versioned public API (spec §15 Platform). They expose no
@@ -12,7 +13,12 @@ import { DATABASE } from '../db/database.module.ts';
 @Controller('health')
 @InfrastructureRoute('orchestration health probes')
 export class HealthController {
-  constructor(@Inject(DATABASE) private readonly database: DatabaseHandle) {}
+  private readonly logger = new Logger('Readiness');
+
+  constructor(
+    @Inject(DATABASE) private readonly database: DatabaseHandle,
+    private readonly storage: ObjectStorageService,
+  ) {}
 
   @Get('live')
   @Header('cache-control', 'no-store')
@@ -25,8 +31,10 @@ export class HealthController {
   async ready(
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<{ status: 'ok' | 'unavailable' }> {
+    const { totalCount, idleCount, waitingCount } = this.database.pool;
+    this.logger.log({ event: 'db_pool', totalCount, idleCount, waitingCount });
     try {
-      await this.database.db.execute(sql`select 1`);
+      await Promise.all([this.database.db.execute(sql`select 1`), this.storage.checkReady()]);
       return { status: 'ok' };
     } catch {
       void reply.status(503);

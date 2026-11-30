@@ -17,6 +17,6 @@ import { CatalogRepository } from './infrastructure/catalog.repository.ts';
     ProductImagesService,
     ProductImportService,
   ],
-  exports: [CatalogRepository, CatalogMastersService],
+  exports: [CatalogRepository, CatalogMastersService, ProductsService],
 })
 export class CatalogModule {}

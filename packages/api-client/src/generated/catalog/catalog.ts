@@ -893,6 +893,7 @@ export const useUpdateUnit = <TError = ErrorType<BadRequestResponse | Unauthoriz
 }
 
 /**
+ * Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.
  * @summary Product list with default SKU, retail price and primary image
  */
 export const listProducts = async (params?: ListProductsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ProductList> => {
@@ -939,7 +940,10 @@ export type ListProductsQueryResult = NonNullable<Awaited<ReturnType<typeof list
 export type ListProductsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
 
 
-/** @summary Product list with default SKU, retail price and primary image */
+/**
+ * Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.
+ * @summary Product list with default SKU, retail price and primary image
+ */
 export function useListProducts<TData = Awaited<ReturnType<typeof listProducts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params: undefined |  ListProductsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -950,7 +954,10 @@ export function useListProducts<TData = Awaited<ReturnType<typeof listProducts>>
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Product list with default SKU, retail price and primary image */
+/**
+ * Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.
+ * @summary Product list with default SKU, retail price and primary image
+ */
 export function useListProducts<TData = Awaited<ReturnType<typeof listProducts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params?: ListProductsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -961,12 +968,18 @@ export function useListProducts<TData = Awaited<ReturnType<typeof listProducts>>
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Product list with default SKU, retail price and primary image */
+/**
+ * Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.
+ * @summary Product list with default SKU, retail price and primary image
+ */
 export function useListProducts<TData = Awaited<ReturnType<typeof listProducts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params?: ListProductsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Product list with default SKU, retail price and primary image */
+/**
+ * Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.
+ * @summary Product list with default SKU, retail price and primary image
+ */
 export function useListProducts<TData = Awaited<ReturnType<typeof listProducts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
  params?: ListProductsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -1871,7 +1884,7 @@ export const useRemoveBarcode = <TError = ErrorType<BadRequestResponse | Unautho
 }
 
 /**
- * @summary Exact barcode or SKU lookup (scanner path)
+ * @summary Exact active barcode or SKU lookup (scanner path)
  */
 export const lookupBarcode = async (params: LookupBarcodeParams, options?: Parameters<typeof apiFetch>[1]): Promise<BarcodeLookup> => {
 
@@ -1917,7 +1930,7 @@ export type LookupBarcodeQueryResult = NonNullable<Awaited<ReturnType<typeof loo
 export type LookupBarcodeQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
 
 
-/** @summary Exact barcode or SKU lookup (scanner path) */
+/** @summary Exact active barcode or SKU lookup (scanner path) */
 export function useLookupBarcode<TData = Awaited<ReturnType<typeof lookupBarcode>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
  params: LookupBarcodeParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupBarcode>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1928,7 +1941,7 @@ export function useLookupBarcode<TData = Awaited<ReturnType<typeof lookupBarcode
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Exact barcode or SKU lookup (scanner path) */
+/** @summary Exact active barcode or SKU lookup (scanner path) */
 export function useLookupBarcode<TData = Awaited<ReturnType<typeof lookupBarcode>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
  params: LookupBarcodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupBarcode>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1939,12 +1952,12 @@ export function useLookupBarcode<TData = Awaited<ReturnType<typeof lookupBarcode
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Exact barcode or SKU lookup (scanner path) */
+/** @summary Exact active barcode or SKU lookup (scanner path) */
 export function useLookupBarcode<TData = Awaited<ReturnType<typeof lookupBarcode>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
  params: LookupBarcodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupBarcode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Exact barcode or SKU lookup (scanner path) */
+/** @summary Exact active barcode or SKU lookup (scanner path) */
 export function useLookupBarcode<TData = Awaited<ReturnType<typeof lookupBarcode>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
  params: LookupBarcodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof lookupBarcode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient

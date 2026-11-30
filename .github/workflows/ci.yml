@@ -54,6 +54,8 @@ jobs:
         run: pnpm build
       - name: Unit and component tests
         run: pnpm test
+      - name: Operations tooling tests
+        run: pnpm test:operations
       - name: Migration verification (clean install + idempotent re-run)
         run: |
           pnpm db:migrate

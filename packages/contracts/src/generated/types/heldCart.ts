@@ -19,7 +19,10 @@ import type { Uuid } from './uuid.ts';
 
 export interface HeldCart {
   id: Uuid;
-  registerId: Uuid;
+  /** @nullable */
+  registerId: string | null;
+  /** @nullable */
+  warehouseId?: string | null;
   label: string;
   cart: HeldCartPayload;
   createdAt: Timestamp;

@@ -1,10 +1,4 @@
-import {
-  type ArgumentsHost,
-  Catch,
-  type ExceptionFilter,
-  HttpException,
-  Logger,
-} from '@nestjs/common';
+import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { ProblemDetails } from '@erp/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { PG, pgError } from '../db/pg-errors.ts';
@@ -237,19 +231,20 @@ export function toProblem(
 
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
-  private readonly logger = new Logger('ProblemDetails');
-
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const request = http.getRequest<FastifyRequest>();
     const reply = http.getResponse<FastifyReply>();
     const { status, body, unexpected } = toProblem(exception, request);
-    if (unexpected) {
-      this.logger.error(
-        { err: exception, requestId: request.id, code: body.code },
-        'Unhandled error',
-      );
-    }
+    const log = {
+      event: 'api_error',
+      route: request.routeOptions?.url ?? 'unmatched',
+      requestId: request.id,
+      status,
+      code: body.code,
+    };
+    if (unexpected) request.log.error(log, 'Unhandled error');
+    else if (status >= 400) request.log.warn(log, 'Request rejected');
     void reply.status(status).header('content-type', PROBLEM_CONTENT_TYPE).send(body);
   }
 }

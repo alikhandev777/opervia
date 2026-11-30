@@ -25,8 +25,11 @@
     "db:generate": "pnpm --filter @erp/db run db:generate",
     "db:migrate": "pnpm --filter @erp/db run db:migrate",
     "db:seed": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run seed:dev",
+    "db:seed:cosmetics": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run seed:cosmetics",
     "db:local": "node scripts/local-postgres.ts",
     "db:backup": "node --env-file-if-exists=.env scripts/db-backup.ts",
+    "ops:check": "node --env-file-if-exists=.env scripts/ops-check.ts",
+    "test:operations": "node --test scripts/media-recovery.test.ts",
     "db:restore-drill": "node --env-file-if-exists=.env scripts/db-restore-drill.ts",
     "test:load": "turbo run build --filter=@erp/api && pnpm --filter @erp/api exec vitest run --project load",
     "lint:root": "eslint scripts eslint.config.js"

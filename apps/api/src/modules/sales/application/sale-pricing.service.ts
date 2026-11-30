@@ -302,7 +302,13 @@ export class SalePricingService {
 
 /** Stable economic fingerprint. Availability is deliberately excluded; posting must lock stock. */
 export function quoteVersion(
-  scope: { orgId: string; shiftId: string; customerId: string; date: string },
+  scope: {
+    orgId: string;
+    shiftId?: string;
+    warehouseId?: string;
+    customerId: string;
+    date: string;
+  },
   priced: PricedSale,
 ) {
   return createHash('sha256')

@@ -4,6 +4,9 @@ import type {
   PosShift,
   Product,
   SalesInvoice,
+  SalesReturn,
+  HeldCart,
+  HeldCartList,
   StockAdjustment,
   UnitList,
 } from '@erp/contracts';
@@ -38,6 +41,79 @@ describe('POS checkout on real PostgreSQL', () => {
   });
   afterAll(async () => {
     await t?.close();
+  });
+  it('posts and refunds without any register, even with an existing open legacy shift', async () => {
+    const isolated = await provisionTenant(t.app, 'SHIFTLESS');
+    const cashier = await ownerSession(t.app, isolated);
+    const shift = ok(
+      await cashier.post<PosShift>('/pos/shifts', {
+        registerId: isolated.registerId,
+        openingFloat: '0',
+      }),
+    );
+    const unit = ok(await cashier.get<UnitList>('/units')).items.find((u) => u.decimals === 0)!;
+    const variantId = ok(
+      await cashier.post<Product>('/products', {
+        name: 'Register independent service',
+        productType: 'SERVICE',
+        baseUnitId: unit.id,
+        defaultVariant: { retailPrice: '100', priceEffectiveFrom: shift.businessDate },
+      }),
+    ).variants[0]!.id;
+    const input = { warehouseId: isolated.warehouseId, lines: [{ variantId, quantity: '1' }] };
+    expect((await other.post('/pos/quotes', input)).status).toBe(404);
+    expect((await cashier.post('/pos/quotes', { ...input, shiftId: shift.id })).status).toBe(422);
+    const held = ok(
+      await cashier.post<HeldCart>('/pos/held-carts', {
+        warehouseId: input.warehouseId,
+        label: 'Test cart',
+        cart: { lines: input.lines },
+      }),
+    );
+    expect(held.registerId).toBeNull();
+    expect(
+      ok(await cashier.get<HeldCartList>(`/pos/held-carts?warehouseId=${input.warehouseId}`)).items,
+    ).toHaveLength(1);
+    const quote = ok(await cashier.post<PosQuote>('/pos/quotes', input));
+    const id = randomUUID();
+    const command = {
+      ...input,
+      heldCartId: held.id,
+      quoteVersion: quote.quoteVersion,
+      clientCommandId: id,
+      tenders: [{ method: 'CASH', amount: '100', tendered: '150' }],
+    };
+    const posted = ok(
+      await cashier.post<SalesInvoice>('/pos/checkouts', command, { 'Idempotency-Key': id }),
+    );
+    expect(posted.shiftId).toBeNull();
+    expect(posted.registerId).toBeNull();
+    expect(new ExactDecimal(posted.changeGiven).eq(50)).toBe(true);
+    expect(
+      ok(await cashier.post<SalesInvoice>('/pos/checkouts', command, { 'Idempotency-Key': id })).id,
+    ).toBe(posted.id);
+    expect(
+      ok(await cashier.get<HeldCartList>(`/pos/held-carts?warehouseId=${input.warehouseId}`)).items,
+    ).toHaveLength(0);
+    const returnId = randomUUID();
+    const refund = ok(
+      await cashier.post<SalesReturn>(
+        '/sales-returns',
+        {
+          invoiceId: posted.id,
+          clientCommandId: returnId,
+          reason: 'Shiftless cash refund',
+          lines: [{ invoiceLineId: posted.lines[0]!.id, quantity: '1', restock: true }],
+          refunds: [{ method: 'CASH', amount: '100' }],
+        },
+        { 'Idempotency-Key': returnId },
+      ),
+    );
+    expect(refund.shiftId).toBeNull();
+    expect(new ExactDecimal(refund.refundTotal).eq(100)).toBe(true);
+    const unchanged = ok(await cashier.get<PosShift>(`/pos/shifts/${shift.id}`));
+    expect(unchanged.version).toBe(shift.version);
+    expect(new ExactDecimal(unchanged.expectedCash).eq(0)).toBe(true);
   });
   it('rejects stale quotes and walk-in credit, posts a split sale once, and serializes overselling', async () => {
     const shift = ok(

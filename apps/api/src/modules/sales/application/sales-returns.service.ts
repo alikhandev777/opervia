@@ -109,6 +109,11 @@ export class SalesReturnsService {
             'Provide a reason for the return.',
           );
         let shift: Awaited<ReturnType<SalesRepository['openShiftForShare']>> = null;
+        if (input.shiftId && i.channel === 'POS' && i.shiftId === null)
+          throw AppError.unprocessable(
+            'INVALID_RETURN_LOCATION',
+            'Register-independent sales must be refunded without a register shift.',
+          );
         if (input.shiftId) {
           shift = await this.repo.openShiftForShare(tx, orgId, input.shiftId);
           if (
@@ -240,7 +245,7 @@ export class SalesReturnsService {
           );
         const { tenders, applied: refund } = validateTenders(
           input.refunds ?? [],
-          Boolean(shift),
+          Boolean(shift) || i.channel === 'POS',
           minor,
         );
         if (refund.gt(gross.minus(ar)))

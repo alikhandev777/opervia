@@ -172,7 +172,54 @@ export class ShiftsService {
         const settings = await this.tenant.get(tx, auth.organizationId, true);
         const date = businessToday(settings.timezone);
         await this.posting.assertPostingDate(tx, auth.organizationId, date, auth);
-        const location = await this.repo.register(tx, auth, input.registerId);
+        const automatic = input.automatic === true;
+        if (automatic && !auth.permissions.has('pos.sell'))
+          throw forbidden('Automatic terminal access requires pos.sell.');
+        if (
+          automatic
+            ? input.registerId !== undefined || input.openingFloat !== undefined
+            : !input.registerId || input.openingFloat === undefined
+        )
+          throw AppError.unprocessable(
+            'INVALID_SHIFT_MODE',
+            'Use automatic mode alone, or supply register and counted cash.',
+          );
+        let registerId = input.registerId;
+        let openingSource: string | null = null;
+        let opening = input.openingFloat;
+        if (automatic) {
+          const own = await this.repo.ownOpenShifts(tx, auth);
+          if (own.length > 1)
+            throw AppError.conflict(
+              'TERMINAL_AMBIGUOUS',
+              'More than one register is open for this cashier. Ask a manager to reconcile the extra register.',
+            );
+          if (own[0]) {
+            if (own[0].businessDate !== date)
+              throw AppError.conflict(
+                'SHIFT_DATE_CHANGED',
+                'A manager must reconcile the previous business day before sales can continue.',
+              );
+            const current = await this.repo.shift(tx, auth, own[0].id);
+            if (!current || current.shift.status !== 'OPEN')
+              throw AppError.conflict(
+                'SHIFT_CLOSED',
+                'The register was closed. Retry terminal setup.',
+              );
+            return this.present(tx, auth, current);
+          }
+          const candidates = await this.repo.terminalRegisters(tx, auth);
+          if (candidates.length !== 1)
+            throw AppError.unprocessable(
+              'TERMINAL_REGISTER_REQUIRED',
+              'Select a branch with one active register, or ask a manager to configure your terminal.',
+            );
+          registerId = candidates[0]!.id;
+        }
+        if (!registerId)
+          throw AppError.unprocessable('INVALID_REGISTER', 'A register is required.');
+        if (automatic) await this.repo.register(tx, auth, registerId, 'update');
+        const location = await this.repo.register(tx, auth, registerId);
         if (
           !location ||
           location.register.status !== 'ACTIVE' ||
@@ -184,7 +231,37 @@ export class ShiftsService {
             'Select an active register in your permitted branch.',
           );
         }
-        const openingFloat = amount(input.openingFloat, settings.currencyMinorUnits).toFixed(
+        if (automatic) {
+          // Serialize automatic initialization with manual openings on the register row. Recheck after acquiring the lock.
+          const previous = await this.repo.latestRegisterShift(tx, auth.organizationId, registerId);
+          if (previous?.status === 'OPEN') {
+            if (previous.cashierUserId !== auth.userId)
+              throw AppError.conflict(
+                'SHIFT_ALREADY_OPEN',
+                'The register is in use by another cashier.',
+              );
+            if (previous.businessDate !== date)
+              throw AppError.conflict(
+                'SHIFT_DATE_CHANGED',
+                'A manager must reconcile the previous business day before sales can continue.',
+              );
+            const current = await this.repo.shift(tx, auth, previous.id);
+            if (!current) throw AppError.notFound('POS shift');
+            return this.present(tx, auth, current);
+          }
+          // Operational policy: a new drawer starts empty; between shifts cash must remain unchanged.
+          // This is carry-forward of the last recorded count, not a new physical count or GL movement.
+          if (previous && previous.countedCash === null)
+            throw AppError.conflict(
+              'TERMINAL_CASH_UNKNOWN',
+              'The previous register cash count is unavailable. Ask a manager to reconcile the drawer.',
+            );
+          opening = previous?.countedCash ?? '0';
+          openingSource = previous?.id ?? null;
+        }
+        if (opening === undefined)
+          throw AppError.unprocessable('INVALID_SHIFT_MODE', 'Opening cash is required.');
+        const openingFloat = amount(opening, settings.currencyMinorUnits).toFixed(
           settings.currencyMinorUnits,
         );
         const { register } = location;
@@ -206,7 +283,7 @@ export class ShiftsService {
           action: 'pos.shift.opened',
           entityType: 'pos_shift',
           entityId: shift.id,
-          after: { openingFloat },
+          after: { openingFloat, automatic, openingSource },
         });
         const row = await this.repo.shift(tx, auth, shift.id);
         if (!row) throw AppError.notFound('POS shift');

@@ -9,3 +9,81 @@
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
 }
+
+/* Cashier workstation: fit the cart and payment controls into one desktop viewport.
+ * Large carts and split payments use paging, not independent scroll containers.
+ * Keep the normal accessible document flow on narrow/very short screens. */
+@media (min-width: 1024px) and (min-height: 580px) {
+  .pos-main {
+    height: 100dvh;
+  }
+  .pos-terminal {
+    min-height: 0;
+  }
+  .pos-workspace {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .pos-terminal [data-slot='label'] {
+    font-size: 0.75rem;
+  }
+  .pos-terminal [data-slot='input'],
+  .pos-terminal select {
+    height: 1.875rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+  }
+  .pos-terminal button {
+    min-height: 1.75rem;
+    height: auto;
+    padding-block: 0.25rem;
+    font-size: 0.75rem;
+  }
+  .pos-terminal table td,
+  .pos-terminal table th {
+    overflow-wrap: anywhere;
+  }
+  .pos-terminal table [data-slot='input'] {
+    padding-inline: 0.25rem;
+  }
+  .pos-terminal table td[colspan='9'] {
+    padding: 0.75rem;
+  }
+  .pos-terminal [aria-label='Sale totals and payment'] {
+    align-self: stretch;
+  }
+}
+@media (max-width: 1023px), (max-height: 579px) {
+  .pos-main {
+    overflow-y: auto;
+  }
+  .pos-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+  .pos-workspace > div > [data-slot='card']:has(table) {
+    min-height: 220px;
+  }
+}
+@media (min-width: 1024px) and (min-height: 580px) and (max-height: 680px) {
+  .pos-summary-lines {
+    grid-template-columns: minmax(0, 1fr) auto;
+    line-height: 1rem;
+  }
+  .pos-payment {
+    gap: 0.25rem;
+  }
+  .pos-tender {
+    padding: 0.25rem;
+  }
+  .pos-terminal [data-slot='card'] header {
+    padding-block: 0.25rem;
+  }
+  .pos-terminal .pos-tender [data-slot='input'],
+  .pos-terminal .pos-tender select {
+    height: 1.625rem;
+  }
+  .pos-terminal .pos-payment button {
+    min-height: 1.5rem;
+    padding-block: 0.125rem;
+  }
+}

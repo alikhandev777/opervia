@@ -19,10 +19,14 @@ export function ProductSearch({
   add,
   disabled,
   scanRef,
+  compact = false,
+  onScanPending,
 }: {
   add: (line: SaleLineInput, label: string) => void;
   disabled: boolean;
   scanRef: React.RefObject<HTMLInputElement | null>;
+  compact?: boolean;
+  onScanPending?: (pending: boolean) => void;
 }) {
   const [scan, setScan] = useState('');
   const [q, setQ] = useState('');
@@ -35,7 +39,10 @@ export function ProductSearch({
   const detail = useGetProduct(productId, { query: { enabled: !!productId } });
   const units = useListUnits({ status: 'ACTIVE', pageSize: 200 });
   const product = detail.data;
-  const variant = product?.variants.find((v) => v.id === variantId);
+  const activeVariants = product?.variants.filter((v) => v.status === 'ACTIVE') ?? [];
+  const variant =
+    activeVariants.find((v) => v.id === variantId) ??
+    (compact && activeVariants.length === 1 ? activeVariants[0] : undefined);
   const image = product?.images.find((i) => i.isPrimary);
   const allowed = new Set([
     product?.baseUnitId,
@@ -45,6 +52,7 @@ export function ProductSearch({
   async function submitScan() {
     if (!scan.trim() || scanning || disabled) return;
     setScanning(true);
+    onScanPending?.(true);
     setError('');
     try {
       const hit = await lookupBarcode({ code: scan.trim() });
@@ -57,17 +65,26 @@ export function ProductSearch({
       setError(problemMessage(e));
     } finally {
       setScanning(false);
-      scanRef.current?.focus();
+      onScanPending?.(false);
+      requestAnimationFrame(() => scanRef.current?.focus());
     }
   }
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Scan or find product</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-3">
+      {!compact && (
+        <CardHeader>
+          <CardTitle>Scan or find product</CardTitle>
+        </CardHeader>
+      )}
+      <CardContent
+        className={
+          compact
+            ? 'grid items-end gap-1.5 p-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'
+            : 'grid gap-3'
+        }
+      >
         <form
-          className="flex gap-2"
+          className={compact ? 'flex gap-2 sm:col-span-2 lg:col-span-5' : 'flex gap-2'}
           onSubmit={(e) => {
             e.preventDefault();
             void submitScan();
@@ -119,18 +136,16 @@ export function ProductSearch({
           {(c) => (
             <NativeSelect
               {...c}
-              value={variantId}
+              value={variant?.id ?? ''}
               onChange={(e) => setVariantId(e.target.value)}
               disabled={disabled}
             >
               <option value="">Select variant</option>
-              {product?.variants
-                .filter((v) => v.status === 'ACTIVE')
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.sku} · {v.name}
-                  </option>
-                ))}
+              {activeVariants.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.sku} · {v.name}
+                </option>
+              ))}
             </NativeSelect>
           )}
         </FormField>
@@ -153,7 +168,7 @@ export function ProductSearch({
             </NativeSelect>
           )}
         </FormField>
-        {image && (
+        {!compact && image && (
           <img
             src={image.url}
             alt={image.altText ?? product?.name ?? 'Product'}
@@ -161,16 +176,18 @@ export function ProductSearch({
           />
         )}
         <Button
-          disabled={disabled || !variant || !product}
+          disabled={disabled || scanning || !variant || !product}
           onClick={() => {
-            if (product && variant)
+            if (product && variant) {
               add(
-                { variantId, quantity: '1', unitId: unitId || null },
+                { variantId: variant.id, quantity: '1', unitId: unitId || null },
                 `${product.name} · ${variant.sku}`,
               );
+              if (compact) scanRef.current?.focus();
+            }
           }}
         >
-          Add selected product
+          {compact ? 'Add product' : 'Add selected product'}
         </Button>
       </CardContent>
     </Card>

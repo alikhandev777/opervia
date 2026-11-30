@@ -241,6 +241,7 @@ products:
     operationId: listProducts
     tags: [catalog]
     summary: Product list with default SKU, retail price and primary image
+    description: Search matches full or partial barcode, SKU, name, description, alternate name, variant name and exact effective retail price. Optional column filters combine with AND on the same variant before pagination. Results are ranked by relevance when q is supplied.
     x-erp-permissions: [catalog.read]
     security: *read
     parameters:
@@ -248,6 +249,18 @@ products:
       - *pageSize
       - *status
       - *q
+      - name: barcode
+        in: query
+        description: Case-insensitive substring of barcode or SKU, including suffixes.
+        schema: { type: string, minLength: 1, maxLength: 100 }
+      - name: description
+        in: query
+        description: Case-insensitive substring of product name, description, alternate name or variant name.
+        schema: { type: string, minLength: 1, maxLength: 100 }
+      - name: retailPrice
+        in: query
+        description: Exact current retail price in the organization's currency, as displayed.
+        schema: { $ref: '../../shared/schemas.yaml#/NonNegativeMoney' }
       - {
           name: categoryId,
           in: query,
@@ -263,7 +276,7 @@ products:
     responses:
       '200':
         {
-          description: Products by name.,
+          description: Products by relevance for searches or by name otherwise.,
           content: { application/json: { schema: { $ref: './schemas.yaml#/ProductList' } } },
         }
       '400': *e400
@@ -472,7 +485,7 @@ barcodeLookup:
   get:
     operationId: lookupBarcode
     tags: [catalog]
-    summary: Exact barcode or SKU lookup (scanner path)
+    summary: Exact active barcode or SKU lookup (scanner path)
     x-erp-permissions: [catalog.read]
     security: *read
     parameters:

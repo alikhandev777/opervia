@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "seed:dev": "node --env-file-if-exists=../../.env dist/cli/seed-dev.js"
+    "seed:dev": "node --env-file-if-exists=../../.env dist/cli/seed-dev.js",
+    "seed:cosmetics": "node --env-file-if-exists=../../.env dist/cli/seed-cosmetics.js"
   },
   "devDependencies": {
     "@erp/config-eslint": "workspace:*",
