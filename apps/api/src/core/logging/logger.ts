@@ -16,6 +16,12 @@ export function createLogger(config: Pick<AppConfig, 'logLevel' | 'logPretty'>):
   return pino({
     level: config.logLevel,
     base: { service: 'erp-api' },
+    serializers: {
+      req: (req: { method: string; url: string }) => ({
+        method: req.method,
+        url: req.url.split('?')[0],
+      }),
+    },
     redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
     ...(config.logPretty ? { transport: { target: 'pino-pretty' } } : {}),
   });

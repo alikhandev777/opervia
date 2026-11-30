@@ -561,49 +561,9 @@ export class ProductsService {
 
   /** Exact barcode then SKU match (indexed); returns today's retail price. */
   async lookup(auth: OrgAuthContext, code: string): Promise<BarcodeLookup> {
-    const db = this.uow.db;
-    const match = await this.repository.lookup(db, auth.organizationId, code.trim());
-    if (!match) throw AppError.notFound('Barcode or SKU');
-    const settings = await this.tenant.get(db, auth.organizationId);
-    const prices = await this.repository.currentPrices(
-      db,
-      auth.organizationId,
-      [match.variant.id],
-      businessToday(settings.timezone),
-    );
-    const factor = match.unitId
-      ? match.unitId === match.product.baseUnitId
-        ? '1'
-        : ((await this.repository.conversionFactor(
-            db,
-            auth.organizationId,
-            match.product.id,
-            match.unitId,
-          )) ?? '1')
-      : '1';
-    return {
-      code: code.trim(),
-      matchedBy: match.matchedBy,
-      productId: match.product.id,
-      productName: match.product.name,
-      productType: match.product.productType as ProductType,
-      trackLots: match.product.trackLots,
-      trackExpiry: match.product.trackExpiry,
-      variantId: match.variant.id,
-      sku: match.variant.sku,
-      variantName: match.variant.name,
-      unitId: match.unitId,
-      unitFactor:
-        Number(factor) === 1
-          ? '1'
-          : String(Number(factor)) === factor
-            ? factor
-            : factor.replace(/\.?0+$/, ''),
-      retailPrice: amountText(
-        prices.find((p) => p.priceType === 'RETAIL')?.amount,
-        settings.currencyMinorUnits,
-      ),
-      saleTaxGroupId: match.product.saleTaxGroupId,
-    };
+    const row = await this.repository.scan(this.uow.db, auth.organizationId, code.trim());
+    if (!row) throw AppError.notFound('Barcode or SKU');
+    const { precision, ...match } = row;
+    return { ...match, retailPrice: amountText(match.retailPrice, precision) };
   }
 }

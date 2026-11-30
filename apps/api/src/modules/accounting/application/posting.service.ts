@@ -301,11 +301,15 @@ export class PostingService {
       merged.set(key, prev ? { ...prev, amount: prev.amount.plus(line.amount) } : line);
     }
     const resolved = [];
+    const keys = [
+      ...new Set(
+        [...merged.values()].flatMap((l) => (!l.accountId && l.mappingKey ? [l.mappingKey] : [])),
+      ),
+    ];
+    const mapped = await this.mappings.accountsForKeys(tx, orgId, keys);
     for (const line of merged.values()) {
-      const mapping = line.accountId
-        ? { accountId: line.accountId }
-        : await this.mappings.get(tx, orgId, line.mappingKey as string);
-      if (!mapping) {
+      const accountId = line.accountId ?? mapped.get(line.mappingKey as string);
+      if (!accountId) {
         throw AppError.unprocessable(
           'MAPPING_MISSING',
           `Account mapping ${line.mappingKey} is not configured for this organization.`,
@@ -313,7 +317,7 @@ export class PostingService {
       }
       const abs = line.amount.abs().toFixed(settings.currencyMinorUnits);
       resolved.push({
-        accountId: mapping.accountId,
+        accountId,
         debit: line.amount.isPositive() ? abs : '0',
         credit: line.amount.isPositive() ? '0' : abs,
         description: line.description ?? null,

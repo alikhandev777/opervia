@@ -141,7 +141,11 @@ export interface Tenant extends ProvisionedTenant {
 }
 
 /** Provisions a complete organization through the real provisioning use case. */
-export async function provisionTenant(app: NestFastifyApplication, code: string): Promise<Tenant> {
+export async function provisionTenant(
+  app: NestFastifyApplication,
+  code: string,
+  fiscalYear = '2026',
+): Promise<Tenant> {
   const service = app.get(TenantProvisioningService, { strict: false });
   const ownerEmail = `owner-${code.toLowerCase()}-${randomUUID().slice(0, 8)}@test.local`;
   const result = await service.provision({
@@ -149,7 +153,7 @@ export async function provisionTenant(app: NestFastifyApplication, code: string)
     name: `${code} Retail`,
     baseCurrency: 'PKR',
     timezone: 'Asia/Karachi',
-    fiscalYear: { code: 'FY2026', startDate: '2026-01-01' },
+    fiscalYear: { code: 'FY' + fiscalYear, startDate: fiscalYear + '-01-01' },
     owner: { email: ownerEmail, displayName: `${code} Owner`, password: OWNER_PASSWORD },
   });
   if (!result.created) throw new Error(`Test tenant ${code} already exists`);

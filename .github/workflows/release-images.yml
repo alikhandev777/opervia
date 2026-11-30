@@ -1,0 +1,54 @@
+name: Release image smoke test
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - infra/release/**
+      - .dockerignore
+      - .github/workflows/release-images.yml
+      - pnpm-lock.yaml
+      - apps/api/package.json
+      - packages/db/tsconfig.build.json
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and rehearse on a disposable network
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ERP_RELEASE_TAG=ci ERP_PUBLIC_ORIGIN=https://erp.example.test
+          export ERP_CSRF_SECRET="$(openssl rand -hex 32)"
+          password="$(openssl rand -hex 24)"
+          runtime_password="$(openssl rand -hex 24)"
+          export ERP_MIGRATION_DATABASE_URL="postgresql://postgres:$password@db/erp"
+          export ERP_RUNTIME_DATABASE_URL="postgresql://erp_runtime:$runtime_password@db/erp"
+          compose=(docker compose -f infra/release/compose.yaml)
+          "${compose[@]}" build
+          "${compose[@]}" create api
+          docker run -d --name rehearsal-db --network erp-release_default --network-alias db -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=erp postgres:19.0
+          for i in {1..60}; do docker exec rehearsal-db pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          "${compose[@]}" run --rm migrate
+          "${compose[@]}" run --rm migrate
+          docker exec -i rehearsal-db psql -U postgres -d erp -v ON_ERROR_STOP=1 <<SQL
+          create role erp_runtime login password '$runtime_password';
+          grant usage on schema public, drizzle to erp_runtime;
+          grant select, insert, update, delete on all tables in schema public to erp_runtime;
+          grant select on all tables in schema drizzle to erp_runtime;
+          grant usage, select on all sequences in schema public to erp_runtime;
+          SQL
+          export ERP_ORG_CODE=STAGING ERP_ORG_NAME=Rehearsal ERP_CURRENCY=PKR ERP_CURRENCY_MINOR_UNITS=2
+          export ERP_TIMEZONE=Asia/Karachi ERP_FISCAL_START_MONTH=1 ERP_OWNER_NAME=Rehearsal
+          export ERP_OWNER_EMAIL=owner@example.test ERP_OWNER_PASSWORD="$(openssl rand -hex 24)"
+          "${compose[@]}" run --rm -e ERP_ORG_CODE -e ERP_ORG_NAME -e ERP_CURRENCY -e ERP_CURRENCY_MINOR_UNITS -e ERP_TIMEZONE -e ERP_FISCAL_START_MONTH -e ERP_OWNER_NAME -e ERP_OWNER_EMAIL -e ERP_OWNER_PASSWORD api node dist/cli/provision-organization.js
+          "${compose[@]}" up -d --wait api web
+          test "$("${compose[@]}" exec -T api id -u)" != 0
+          test "$("${compose[@]}" exec -T web id -u)" != 0
+          curl -fsS http://127.0.0.1:8080/health/ready | grep -q '"ok"'
+          curl -fsS http://127.0.0.1:8080/pos | grep -q 'id="root"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/products)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/docs/)" = 404

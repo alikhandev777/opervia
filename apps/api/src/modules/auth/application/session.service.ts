@@ -4,7 +4,6 @@ import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
 import type { AuthContext, SessionAuthenticator } from '../../../core/security/auth-context.ts';
 import { OrganizationRepository } from '../../organization/public.ts';
 import { RolesRepository } from '../../roles/public.ts';
-import { UsersRepository } from '../../users/public.ts';
 import { SessionsRepository } from '../infrastructure/sessions.repository.ts';
 
 export const SESSION_IDLE_MS = 2 * 60 * 60 * 1000;
@@ -24,7 +23,6 @@ export class SessionService implements SessionAuthenticator {
   constructor(
     private readonly uow: UnitOfWork,
     private readonly sessions: SessionsRepository,
-    private readonly users: UsersRepository,
     private readonly roles: RolesRepository,
     private readonly organizations: OrganizationRepository,
   ) {}
@@ -65,11 +63,9 @@ export class SessionService implements SessionAuthenticator {
   /** Membership/org/branch checks + effective permissions for a candidate scope. */
   async verifiedScope(userId: string, orgId: string | null, branchId: string | null) {
     const db = this.uow.db;
-    if (!orgId || !(await this.users.hasActiveMembership(db, orgId, userId))) {
+    if (!orgId || !(await this.organizations.hasActiveMember(db, orgId, userId))) {
       return { organizationId: null, branchId: null, permissions: [] as string[] };
     }
-    const [org] = await this.organizations.orgSummaries(db, [orgId]);
-    if (!org) return { organizationId: null, branchId: null, permissions: [] as string[] };
     let activeBranch: string | null = null;
     if (branchId) {
       const branches = await this.organizations.activeBranches(db, [orgId], userId);

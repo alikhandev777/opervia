@@ -5,7 +5,7 @@ Drizzle, React 19 + Vite + TanStack, Tailwind + shared shadcn-style UI, and an O
 from which Orval generates transport types, Zod validators, the fetch client, React Query hooks and
 test-only MSW mocks.
 
-**Current phase:** Identity and accounting kernel. See [implementation status](docs/IMPLEMENTATION_STATUS.md).
+**Current phase:** Phase 8, hardening and release. See [implementation status](docs/IMPLEMENTATION_STATUS.md).
 Rules for contributors and coding agents: [AGENTS.md](AGENTS.md). Full specification:
 [docs/ERP_MASTER_SPEC_V3.md](docs/ERP_MASTER_SPEC_V3.md).
 
@@ -107,3 +107,7 @@ scripts/             contract generation, drift check, architecture check, local
 - **`TEST_DATABASE_ADMIN_URL is not set`** — copy `.env.example` to `.env` and start a database.
 - **Port 54329 in use** — set `LOCAL_PG_PORT` and update the URLs in `.env`.
 - **API restarts or stays down in `pnpm dev`** — check `DATABASE_URL`; `/health/ready` returns 503 when the database is unreachable, while `/api/v1/system/status` reports `degraded`.
+
+## Release rehearsal
+
+Run `pnpm test:load` with the local PostgreSQL service running to exercise 20 register shifts and restore the resulting synthetic database. Run `pnpm db:backup` for a logical snapshot and `pnpm db:restore-drill` to validate the newest snapshot on the configured drill server. Build, deployment, recovery and acceptance procedures are in [the release runbook](docs/RELEASE_RUNBOOK.md).

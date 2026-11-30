@@ -1,6 +1,23 @@
 # Implementation status
 
-**Current phase:** Phase 7 (Reports, imports & usability) built and all gates green as of 2026-11-30. Phases 0–6 are done. Deferrals are listed below and in [DECISIONS.md](DECISIONS.md). Next: Phase 8 (Hardening & release).
+**Current phase:** Phase 8 (Hardening & release), in progress. Phase 7 recorded its verification on 2026-11-30.
+
+## Phase 8 release rehearsal, 2026-11-30
+
+The local register rehearsal used a disposable PostgreSQL database, the real Fastify request pipeline, 20 register shifts, 20 sessions for the same synthetic cashier, 200 products and 140 posted cash sales. Each workload had one warm-up round and 120 timed requests. Hardware was a Windows machine with an Intel i5-6200U, four logical CPUs and 16 GiB RAM, running Node 26.13.1. Browser, TLS and external payment latency are outside these measurements.
+
+| Endpoint workload     | Measured p95 |  Proposed local target |
+| --------------------- | -----------: | ---------------------: |
+| Barcode lookup        |       160 ms |                <200 ms |
+| Filtered product list |       197 ms |                <500 ms |
+| Cash checkout         |     1,089 ms |              <1,500 ms |
+| Trial balance         |       150 ms | No threshold specified |
+
+The 598,854-byte logical backup took 1,115 ms. After the source database had been removed, a second drill restored the archive in 3,722 ms and finished checksum verification, restore, reconciliation and cleanup in 7,240 ms. Backup-time migration history, key row counts and triggers matched. Individual posted journals, inventory quantity/value by warehouse and variant, and AR/AP control balances had zero differences. The source received another business write after backup. Reproduce with `pnpm test:load` and find the local evidence in `.local/release-rehearsals/`.
+
+**Local verification.** Workspace builds, type checks and unit/component tests passed. All 106 PostgreSQL integration tests and all seven Chrome E2E scenarios passed. The isolated production API package applied and re-ran migrations, provisioned an owner idempotently, served readiness, denied anonymous access to products and kept production API docs disabled. The dependency audit reported three moderate advisories and zero high or critical advisories. Docker was unavailable on the Windows host. The release image workflow exercises both containers on a Docker runner.
+
+Release packaging, recovery commands, operating procedures and signoff responsibilities are in [the release runbook](RELEASE_RUNBOOK.md). Outstanding release evidence includes representative multi-user staging load through TLS, staged image testing, off-host database and media recovery, monitoring/alert delivery, and real accountant, operator and owner acceptance. The measured database drill does not establish a production RPO or end-to-end RTO.
 
 ## Phase 4A patch
 

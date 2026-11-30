@@ -26,6 +26,9 @@
     "db:migrate": "pnpm --filter @erp/db run db:migrate",
     "db:seed": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run seed:dev",
     "db:local": "node scripts/local-postgres.ts",
+    "db:backup": "node --env-file-if-exists=.env scripts/db-backup.ts",
+    "db:restore-drill": "node --env-file-if-exists=.env scripts/db-restore-drill.ts",
+    "test:load": "turbo run build --filter=@erp/api && pnpm --filter @erp/api exec vitest run --project load",
     "lint:root": "eslint scripts eslint.config.js"
   },
   "devDependencies": {

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BarcodeLookup } from '@erp/contracts';
 import {
   brands,
   categories,
@@ -285,6 +286,33 @@ export class CatalogRepository {
   }
 
   // --- Lookup ------------------------------------------------------------------------------
+  async scan(db: Db, orgId: string, code: string) {
+    // Resolve the unit, organization-local price date and price in one database snapshot.
+    const result = await db.execute<
+      BarcodeLookup & Record<string, unknown> & { precision: number }
+    >(sql`
+      with candidate as (
+        select variant_id, unit_id, 0 as priority from product_barcodes where org_id=${orgId} and barcode=${code}
+        union all
+        select id, null::uuid, 1 from product_variants where org_id=${orgId} and sku=${code.toUpperCase()}
+        order by priority limit 1
+      )
+      select ${code}::text as code, case when c.priority=0 then 'BARCODE' else 'SKU' end as "matchedBy",
+        p.id as "productId", p.name as "productName", p.product_type as "productType",
+        p.track_lots as "trackLots", p.track_expiry as "trackExpiry", p.sale_tax_group_id as "saleTaxGroupId",
+        v.id as "variantId", v.sku, v.name as "variantName", c.unit_id as "unitId",
+        trim_scale(case when c.unit_id=p.base_unit_id then 1 else coalesce(u.factor,1) end)::text as "unitFactor",
+        price.amount::text as "retailPrice", s.currency_minor_units as precision
+      from candidate c join product_variants v on v.id=c.variant_id and v.org_id=${orgId}
+      join products p on p.org_id=v.org_id and p.id=v.product_id
+      join organizations o on o.id=p.org_id join organization_settings s on s.org_id=o.id
+      left join product_unit_conversions u on u.org_id=p.org_id and u.product_id=p.id and u.unit_id=c.unit_id
+      left join product_prices price on price.org_id=v.org_id and price.variant_id=v.id and price.price_type='RETAIL'
+        and (current_timestamp at time zone o.timezone)::date between price.effective_from and coalesce(price.effective_to,'infinity'::date)
+    `);
+    return result.rows[0];
+  }
+
   async lookup(db: Db, orgId: string, code: string) {
     const byBarcode = await db
       .select({ variant: productVariants, product: products, unitId: productBarcodes.unitId })

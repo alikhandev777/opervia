@@ -164,7 +164,12 @@ export class PartiesRepository {
 
   // --- Sales integration -------------------------------------------------------------------------
   /** Customer facts for a sale; locks the customer profile (credit-limit serialisation). */
-  async customerForSale(tx: TransactionContext, orgId: string, partyId: string, lock: boolean) {
+  async customerForSale(
+    tx: TransactionContext,
+    orgId: string,
+    partyId: string,
+    lock: boolean | 'share',
+  ) {
     const q = tx
       .select({
         id: parties.id,
@@ -191,7 +196,9 @@ export class PartiesRepository {
         ),
       )
       .where(and(eq(parties.orgId, orgId), eq(parties.id, partyId), eq(parties.isCustomer, true)));
-    const [row] = await (lock ? q.for('update', { of: customerProfiles }) : q);
+    const [row] = await (lock
+      ? q.for(lock === 'share' ? 'share' : 'update', { of: customerProfiles })
+      : q);
     return row ?? null;
   }
 

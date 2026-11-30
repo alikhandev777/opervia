@@ -546,7 +546,21 @@ export class PartiesService {
         'WALK_IN_MISSING',
         'No walk-in customer is configured; select a customer.',
       );
-    const customer = await this.repository.customerForSale(tx, orgId, id, lock);
+    // Walk-in sales must be paid in full. Registers may share this profile lock while
+    // named customers retain the exclusive lock that serializes credit-limit decisions.
+    const walkIn = customerId == null;
+    const customer = await this.repository.customerForSale(
+      tx,
+      orgId,
+      id,
+      lock && walkIn ? 'share' : lock,
+    );
+    if (walkIn && customer && !customer.isWalkIn) {
+      throw AppError.conflict(
+        'WALK_IN_CHANGED',
+        'The configured walk-in customer changed. Retry the sale.',
+      );
+    }
     if (!customer)
       throw AppError.unprocessable(
         'CUSTOMER_NOT_FOUND',

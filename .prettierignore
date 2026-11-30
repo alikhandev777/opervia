@@ -1,8 +1,10 @@
 node_modules
+.pnpm-store
 dist
 coverage
 .turbo
 .local
+backups
 pnpm-lock.yaml
 storybook-static
 playwright-report

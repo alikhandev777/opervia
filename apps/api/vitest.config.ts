@@ -24,6 +24,16 @@ export default defineConfig({
   ],
   test: {
     projects: [
+      {
+        extends: true,
+        test: {
+          name: 'load',
+          include: ['test/load/*.load.ts'],
+          env: { TEST_DATABASE_ADMIN_URL },
+          testTimeout: 600_000,
+          hookTimeout: 120_000,
+        },
+      },
       { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
       {
         extends: true,

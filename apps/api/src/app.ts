@@ -107,6 +107,21 @@ export function buildAdapter(
   });
   fastify.addHook('onSend', async (request, reply) => {
     void reply.header('x-request-id', request.id);
+    // Security headers (spec §6, Phase 8 hardening). The API serves JSON/CSV/images only, so a
+    // deny-all CSP is safe; the SPA is served by the web tier with its own policy.
+    void reply.header('x-content-type-options', 'nosniff');
+    void reply.header('x-frame-options', 'DENY');
+    void reply.header('referrer-policy', 'no-referrer');
+    void reply.header('cross-origin-opener-policy', 'same-origin');
+    void reply.header('cross-origin-resource-policy', 'same-origin');
+    void reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    if (!config.apiDocsEnabled || !/^\/api\/docs(?:[/?]|$)/.test(request.url)) {
+      void reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+    }
+    if (config.cookieSecure)
+      void reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    // Financial data must not be cached by browsers or proxies unless a route opted in.
+    if (!reply.getHeader('cache-control')) void reply.header('cache-control', 'no-store');
   });
   return adapter;
 }
@@ -125,6 +140,9 @@ export async function configureApp(app: NestFastifyApplication, config: AppConfi
       (_request, payload, done) => done(null, payload),
     );
   await app.register(fastifyHelmet, {
+    strictTransportSecurity: config.cookieSecure
+      ? { maxAge: 31_536_000, includeSubDomains: true }
+      : false,
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],

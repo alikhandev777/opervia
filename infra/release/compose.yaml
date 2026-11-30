@@ -1,0 +1,48 @@
+name: erp-release
+services:
+  api:
+    image: erp-api:${ERP_RELEASE_TAG:?set release tag}
+    build: { context: ../.., dockerfile: infra/release/Dockerfile, target: api }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${ERP_RUNTIME_DATABASE_URL:?set runtime role URL}
+      CSRF_SECRET: ${ERP_CSRF_SECRET:?set CSRF secret}
+      TRUSTED_ORIGINS: ${ERP_PUBLIC_ORIGIN:?set public HTTPS origin}
+    volumes: [erp-media:/var/lib/erp/media]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  migrate:
+    profiles: [maintenance]
+    image: erp-api:${ERP_RELEASE_TAG:?set release tag}
+    command: [node, node_modules/@erp/db/dist/cli/migrate.js]
+    environment:
+      DATABASE_MIGRATION_URL: ${ERP_MIGRATION_DATABASE_URL:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  web:
+    image: erp-web:${ERP_RELEASE_TAG:?set release tag}
+    build: { context: ../.., dockerfile: infra/release/Dockerfile, target: web }
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    ports: ['127.0.0.1:8080:8080']
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  erp-media: {}

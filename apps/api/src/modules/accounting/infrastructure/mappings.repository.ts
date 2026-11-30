@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { accountMappings, accounts, type Database, type TransactionContext } from '@erp/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 type Db = Database | TransactionContext;
 
@@ -38,5 +38,14 @@ export class MappingsRepository {
       .from(accountMappings)
       .where(and(eq(accountMappings.orgId, orgId), eq(accountMappings.mappingKey, mappingKey)));
     return row ?? null;
+  }
+
+  async accountsForKeys(db: Db, orgId: string, keys: string[]) {
+    if (!keys.length) return new Map<string, string>();
+    const rows = await db
+      .select({ key: accountMappings.mappingKey, id: accountMappings.accountId })
+      .from(accountMappings)
+      .where(and(eq(accountMappings.orgId, orgId), inArray(accountMappings.mappingKey, keys)));
+    return new Map(rows.map((r) => [r.key, r.id]));
   }
 }

@@ -61,6 +61,17 @@ describe('system feature against real PostgreSQL', () => {
       expect(res.headers['x-request-id']).toBeTruthy();
     });
 
+    it('sends security headers and no-store caching on API responses and errors', async () => {
+      for (const url of ['/api/v1/system/status', '/api/v1/products', '/health/live']) {
+        const res = await t.app.inject({ method: 'GET', url });
+        expect(res.headers['x-content-type-options']).toBe('nosniff');
+        expect(res.headers['x-frame-options']).toBe('DENY');
+        expect(res.headers['referrer-policy']).toBe('no-referrer');
+        expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+        expect(res.headers['cache-control']).toBe('no-store');
+      }
+    });
+
     it('propagates a well-formed incoming request id', async () => {
       const res = await t.app.inject({
         method: 'GET',

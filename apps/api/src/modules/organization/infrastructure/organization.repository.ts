@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   branches,
+  organizationMemberships,
   organizationSettings,
   organizations,
   userRoleAssignments,
@@ -121,6 +122,23 @@ export class OrganizationRepository {
       .innerJoin(organizationSettings, eq(organizationSettings.orgId, organizations.id))
       .where(and(inArray(organizations.id, ids), eq(organizations.status, 'ACTIVE')))
       .orderBy(asc(organizations.name));
+  }
+
+  async hasActiveMember(db: Db, orgId: string, userId: string) {
+    const [org] = await db
+      .select({ id: organizations.id })
+      .from(organizations)
+      .innerJoin(organizationSettings, eq(organizationSettings.orgId, organizations.id))
+      .innerJoin(organizationMemberships, eq(organizationMemberships.orgId, organizations.id))
+      .where(
+        and(
+          eq(organizations.id, orgId),
+          eq(organizations.status, 'ACTIVE'),
+          eq(organizationMemberships.userId, userId),
+          eq(organizationMemberships.status, 'ACTIVE'),
+        ),
+      );
+    return Boolean(org);
   }
 
   activeBranches(db: Db, orgIds: string[], userId: string) {

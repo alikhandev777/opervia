@@ -2,5 +2,5 @@
   "extends": "@erp/config-typescript/node.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/cli"]
+  "exclude": ["src/**/*.test.ts", "src/cli/backup-snapshot.ts", "src/cli/reset-database.ts"]
 }

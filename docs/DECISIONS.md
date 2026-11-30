@@ -240,3 +240,10 @@ Pending owner review: an open, same-business-date, cashier-owned shift is requir
 - **Exports**: CSV only (UTF-8 with BOM, header and totals rows); text cells beginning with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` and quoted. Requires `reports.export`. XLSX and async/large export jobs are not implemented.
 - **Imports**: client-parsed CSV posted as JSON rows; dry run validates with the same generated Zod schemas as the API; real runs create row by row through the owning module's service and skip existing keys (SKU/barcode; party code or name within the role), so re-runs never duplicate. Opening stock is all-or-nothing into one DRAFT opening adjustment that a user reviews and posts. No customer/vendor opening balances in the import (use the opening balance screen).
 - **Dashboard**: live queries at request time (no cache/materialized view), refreshed by the page every minute; sections depend on permissions. Alerts: expired lots (critical), near-expiry within 30 days, low stock, stale open shifts, overdue receivables, pending leave, unpaid payroll.
+
+## Phase 8 release assumptions
+
+- Benchmark results use one organization, 20 sessions for the same synthetic cashier and 20 distinct open registers. Amounts, authorization, durable idempotency and posting constraints run through the normal API. Staging needs the owner's expected workload and target hardware.
+- Named-customer credit checks keep their exclusive profile lock. The implicitly selected walk-in customer takes a shared profile lock because posting rejects any unpaid walk-in balance.
+- Database backup and manifest use a common exported PostgreSQL snapshot. Recovery uses a separate admin connection and a newly created drill database. Operations owns retention, encryption keys, WAL archiving, off-host storage and media snapshots. These require a hosting decision.
+- The reference deployment assumes a host TLS proxy and separately managed PostgreSQL. Container smoke tests use a disposable database. Go-live, accountant approval and operator acceptance are outstanding.
