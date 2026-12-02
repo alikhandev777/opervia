@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { getActiveNavigationSection, getVisibleNavigation } from './navigation.ts';
+
+describe('sidebar navigation', () => {
+  it('removes unauthorized links and empty folders, and hides development links in production', () => {
+    const groups = getVisibleNavigation(new Set(['catalog.read']), false);
+    expect(groups.map((group) => group.section)).toEqual(['Overview', 'Organization', 'Catalog']);
+    expect(groups.flatMap((group) => group.items.map((item) => item.to))).toEqual([
+      '/',
+      '/imports',
+      '/catalog/products',
+      '/catalog/price-lists',
+      '/catalog/setup',
+    ]);
+    expect(getVisibleNavigation(new Set(), true)[0]?.items.map((item) => item.to)).toEqual([
+      '/',
+      '/system/contract-probe',
+    ]);
+  });
+
+  it('keeps distinct section icons and relevant page icons after permission filtering', () => {
+    const groups = getVisibleNavigation(
+      new Set(['catalog.read', 'pos.sell', 'sales.read', 'pos.shift.read_all']),
+      false,
+    );
+    expect(new Set(groups.map((group) => group.icon)).size).toBe(groups.length);
+    const pos = groups.find((group) => group.section === 'Point of sale');
+    expect(pos?.items).toHaveLength(3);
+    expect(new Set(pos?.items.map((item) => item.icon)).size).toBe(3);
+  });
+
+  it('selects folders for deep links and uses route boundaries', () => {
+    const groups = getVisibleNavigation(
+      new Set(['catalog.read', 'journal.read', 'organization.read', 'reports.financial.read']),
+      false,
+    );
+    expect(getActiveNavigationSection(groups, '/')).toBe('Overview');
+    expect(getActiveNavigationSection(groups, '/catalog/products/123')).toBe('Catalog');
+    expect(getActiveNavigationSection(groups, '/accounting/journals/new')).toBe('Accounting');
+    expect(getActiveNavigationSection(groups, '/organization/locations/')).toBe('Organization');
+    expect(getActiveNavigationSection(groups, '/reports/trial-balance')).toBe('Reports');
+    expect(getActiveNavigationSection(groups, '/catalog/products-other')).toBeNull();
+    expect(getActiveNavigationSection(groups, '/organization/unknown')).toBeNull();
+    expect(getActiveNavigationSection(groups, '/treasury/accounts')).toBeNull();
+  });
+
+  it('groups register history with POS without changing its permission', () => {
+    const groups = getVisibleNavigation(new Set(['pos.shift.read_all']), false);
+    expect(getActiveNavigationSection(groups, '/pos-shifts')).toBe('Point of sale');
+    expect(groups.find((group) => group.section === 'Point of sale')?.items.map((item) => item.to))
+      .toEqual(['/pos-shifts']);
+    expect(getActiveNavigationSection(groups, '/pos-terminal')).toBeNull();
+  });
+});

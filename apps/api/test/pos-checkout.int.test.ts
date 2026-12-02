@@ -11,6 +11,10 @@ import type {
   UnitList,
 } from '@erp/contracts';
 import { ExactDecimal } from '@erp/domain';
+import { parties, customerProfiles } from '@erp/db';
+import { and, eq } from 'drizzle-orm';
+import { UnitOfWork } from '../src/core/db/unit-of-work.ts';
+import { PartiesService } from '../src/modules/parties/public.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   idem,
@@ -42,6 +46,58 @@ describe('POS checkout on real PostgreSQL', () => {
   afterAll(async () => {
     await t?.close();
   });
+  it('repairs a missing walk-in without changing existing customers and remains idempotent', async () => {
+    const legacy = await provisionTenant(t.app, 'WALKREPAIR');
+    const uow = t.app.get(UnitOfWork, { strict: false });
+    await uow.run(async (tx) => {
+      const [walk] = await tx
+        .select()
+        .from(parties)
+        .where(and(eq(parties.orgId, legacy.orgId), eq(parties.isWalkIn, true)));
+      await tx
+        .delete(customerProfiles)
+        .where(
+          and(eq(customerProfiles.orgId, legacy.orgId), eq(customerProfiles.partyId, walk!.id)),
+        );
+      await tx
+        .delete(parties)
+        .where(and(eq(parties.orgId, legacy.orgId), eq(parties.id, walk!.id)));
+    });
+    const cashier = await ownerSession(t.app, legacy);
+    const unit = ok(await cashier.get<UnitList>('/units')).items.find((u) => u.decimals === 0)!;
+    const product = ok(
+      await cashier.post<Product>('/products', {
+        name: 'Walk-in repair service',
+        productType: 'SERVICE',
+        baseUnitId: unit.id,
+        defaultVariant: { retailPrice: '100', priceEffectiveFrom: '2020-01-01' },
+      }),
+    );
+    const quoteInput = {
+      warehouseId: legacy.warehouseId,
+      lines: [{ variantId: product.variants[0]!.id, quantity: '2' }],
+    };
+    const missing = await cashier.post('/pos/quotes', quoteInput);
+    expect(missing.status).toBe(422);
+    expect(missing.body).toMatchObject({ code: 'WALK_IN_MISSING' });
+    const svc = t.app.get(PartiesService, { strict: false });
+    const auth = {
+      organizationId: legacy.orgId,
+      branchId: null,
+      userId: legacy.ownerUserId,
+      sessionId: randomUUID(),
+      sessionExpiresAt: new Date(Date.now() + 60000),
+      permissions: new Set(['parties.manage']),
+    };
+    const created = await svc.repairWalkIn(auth);
+    expect(created.created).toBe(true);
+    expect(await svc.repairWalkIn(auth)).toEqual({ id: created.id, created: false });
+    const customer = await uow.run((tx) => svc.customerForSale(tx, legacy.orgId, null));
+    expect(customer.isWalkIn).toBe(true);
+    expect(new ExactDecimal(customer.creditLimit).isZero()).toBe(true);
+    const quote = ok(await cashier.post<PosQuote>('/pos/quotes', quoteInput));
+    expect(new ExactDecimal(quote.totals.gross).eq(200)).toBe(true);
+  });
   it('posts and refunds without any register, even with an existing open legacy shift', async () => {
     const isolated = await provisionTenant(t.app, 'SHIFTLESS');
     const cashier = await ownerSession(t.app, isolated);
@@ -71,6 +127,26 @@ describe('POS checkout on real PostgreSQL', () => {
       }),
     );
     expect(held.registerId).toBeNull();
+    const update = {
+      warehouseId: input.warehouseId,
+      label: 'Updated cart',
+      cart: { lines: input.lines },
+      replaceHeldCartId: held.id,
+      expectedRevision: held.revision,
+    };
+    expect((await other.post('/pos/held-carts', update)).status).toBe(404);
+    const updated = ok(await cashier.post<HeldCart>('/pos/held-carts', update));
+    expect(updated.id).toBe(held.id);
+    expect(updated.revision).not.toBe(held.revision);
+    expect((await cashier.post('/pos/held-carts', update)).status).toBe(409);
+    expect(
+      (
+        await cashier.request(
+          'DELETE',
+          `/pos/held-carts/${held.id}?expectedRevision=${held.revision}`,
+        )
+      ).status,
+    ).toBe(409);
     expect(
       ok(await cashier.get<HeldCartList>(`/pos/held-carts?warehouseId=${input.warehouseId}`)).items,
     ).toHaveLength(1);
@@ -79,10 +155,21 @@ describe('POS checkout on real PostgreSQL', () => {
     const command = {
       ...input,
       heldCartId: held.id,
+      heldCartRevision: updated.revision,
       quoteVersion: quote.quoteVersion,
       clientCommandId: id,
       tenders: [{ method: 'CASH', amount: '100', tendered: '150' }],
     };
+    const staleCommandId = randomUUID();
+    expect(
+      (
+        await cashier.post(
+          '/pos/checkouts',
+          { ...command, heldCartRevision: held.revision, clientCommandId: staleCommandId },
+          { 'Idempotency-Key': staleCommandId },
+        )
+      ).status,
+    ).toBe(409);
     const posted = ok(
       await cashier.post<SalesInvoice>('/pos/checkouts', command, { 'Idempotency-Key': id }),
     );

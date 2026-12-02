@@ -1,0 +1,271 @@
+import {
+  Activity,
+  ArrowLeftRight,
+  BadgePercent,
+  Banknote,
+  BookOpen,
+  Boxes,
+  Building2,
+  CalendarClock,
+  CalendarDays,
+  CalendarRange,
+  ChartColumn,
+  ChartLine,
+  ClipboardCheck,
+  Coins,
+  FileClock,
+  FlaskConical,
+  GitBranch,
+  Handshake,
+  History,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
+  ListTree,
+  MapPin,
+  Monitor,
+  Package,
+  Receipt,
+  Scale,
+  Settings,
+  ShieldCheck,
+  ShoppingCart,
+  SlidersHorizontal,
+  Tags,
+  Truck,
+  Upload,
+  UserRound,
+  Users,
+  Wallet,
+  Warehouse,
+  type LucideIcon,
+} from 'lucide-react';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  permission?: string;
+  devOnly?: boolean;
+  exact?: boolean;
+}
+
+export interface NavGroup {
+  section: string;
+  icon: LucideIcon;
+  items: NavItem[];
+}
+
+const NAV: NavGroup[] = [
+  {
+    section: 'Overview',
+    icon: LayoutDashboard,
+    items: [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        permission: 'reports.operational.read',
+      },
+      { to: '/', label: 'System status', icon: Activity, exact: true },
+      { to: '/system/contract-probe', label: 'Contract probe', icon: FlaskConical, devOnly: true },
+    ],
+  },
+  {
+    section: 'Organization',
+    icon: Building2,
+    items: [
+      {
+        to: '/organization',
+        label: 'Settings',
+        icon: Settings,
+        permission: 'organization.read',
+        exact: true,
+      },
+      {
+        to: '/organization/locations',
+        label: 'Locations',
+        icon: MapPin,
+        permission: 'organization.read',
+      },
+      { to: '/users', label: 'Users', icon: Users, permission: 'users.read' },
+      { to: '/roles', label: 'Roles', icon: KeyRound, permission: 'roles.read' },
+      { to: '/imports', label: 'Data import', icon: Upload },
+    ],
+  },
+  {
+    section: 'Catalog',
+    icon: Package,
+    items: [
+      { to: '/catalog/products', label: 'Products', icon: Package, permission: 'catalog.read' },
+      { to: '/catalog/price-lists', label: 'Price lists', icon: Tags, permission: 'catalog.read' },
+      {
+        to: '/catalog/setup',
+        label: 'Catalog setup',
+        icon: SlidersHorizontal,
+        permission: 'catalog.read',
+      },
+      { to: '/tax', label: 'Taxes', icon: BadgePercent, permission: 'tax.read' },
+    ],
+  },
+  {
+    section: 'Parties',
+    icon: Handshake,
+    items: [
+      { to: '/parties/customers', label: 'Customers', icon: UserRound, permission: 'parties.read' },
+      { to: '/parties/vendors', label: 'Vendors', icon: Truck, permission: 'parties.read' },
+      {
+        to: '/parties/credit-terms',
+        label: 'Credit terms',
+        icon: CalendarClock,
+        permission: 'parties.read',
+      },
+    ],
+  },
+  {
+    section: 'Point of sale',
+    icon: ShoppingCart,
+    items: [
+      { to: '/pos-terminal', label: 'POS terminal', icon: Monitor, permission: 'pos.sell' },
+      { to: '/sales', label: 'Sales history', icon: Receipt, permission: 'sales.read' },
+      {
+        to: '/pos-shifts',
+        label: 'Legacy register history',
+        icon: History,
+        permission: 'pos.shift.read_all',
+      },
+    ],
+  },
+  {
+    section: 'Stock and purchasing',
+    icon: Warehouse,
+    items: [
+      { to: '/inventory', label: 'Inventory', icon: Boxes, permission: 'inventory.read' },
+      { to: '/purchasing', label: 'Purchasing', icon: ShoppingCart, permission: 'purchasing.read' },
+    ],
+  },
+  {
+    section: 'Accounting',
+    icon: BookOpen,
+    items: [
+      { to: '/accounting/journals', label: 'Journals', icon: BookOpen, permission: 'journal.read' },
+      {
+        to: '/accounting/accounts',
+        label: 'Chart of accounts',
+        icon: ListTree,
+        permission: 'accounting.account.read',
+      },
+      {
+        to: '/accounting/mappings',
+        label: 'Account mappings',
+        icon: GitBranch,
+        permission: 'accounting.mapping.read',
+      },
+      {
+        to: '/accounting/periods',
+        label: 'Fiscal periods',
+        icon: CalendarRange,
+        permission: 'accounting.period.read',
+      },
+    ],
+  },
+  {
+    section: 'Reports',
+    icon: ChartColumn,
+    items: [
+      {
+        to: '/reports/trial-balance',
+        label: 'Trial balance',
+        icon: Scale,
+        permission: 'reports.financial.read',
+      },
+      {
+        to: '/reports/operational',
+        label: 'Operational reports',
+        icon: ChartColumn,
+        permission: 'reports.operational.read',
+      },
+      {
+        to: '/reports/financial',
+        label: 'Financial reports',
+        icon: ChartLine,
+        permission: 'reports.financial.read',
+      },
+    ],
+  },
+  {
+    section: 'People and payroll',
+    icon: Users,
+    items: [
+      { to: '/hr/employees', label: 'Employees', icon: Users, permission: 'hr.read' },
+      { to: '/hr/leave', label: 'Leave', icon: CalendarDays, permission: 'hr.read' },
+      { to: '/hr/setup', label: 'HR setup', icon: Settings, permission: 'hr.read' },
+      {
+        to: '/commissions',
+        label: 'Commission',
+        icon: BadgePercent,
+        permission: 'commissions.read',
+      },
+      { to: '/payroll/runs', label: 'Payroll', icon: Banknote, permission: 'payroll.read' },
+      { to: '/payroll/advances', label: 'Advances', icon: Coins, permission: 'payroll.read' },
+    ],
+  },
+  {
+    section: 'Treasury',
+    icon: Wallet,
+    items: [
+      {
+        to: '/treasury/accounts',
+        label: 'Cash and bank',
+        icon: Landmark,
+        permission: 'treasury.read',
+      },
+      {
+        to: '/treasury/payments',
+        label: 'Receipts and payments',
+        icon: Receipt,
+        permission: 'treasury.read',
+      },
+      {
+        to: '/treasury/transfers',
+        label: 'Transfers',
+        icon: ArrowLeftRight,
+        permission: 'treasury.read',
+      },
+      {
+        to: '/treasury/reconciliation',
+        label: 'Bank reconciliation',
+        icon: ClipboardCheck,
+        permission: 'treasury.read',
+      },
+    ],
+  },
+  {
+    section: 'Governance',
+    icon: ShieldCheck,
+    items: [{ to: '/audit', label: 'Audit trail', icon: FileClock, permission: 'audit.read' }],
+  },
+];
+
+export function getVisibleNavigation(permissions: ReadonlySet<string>, development: boolean) {
+  return NAV.map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) =>
+        (!item.devOnly || development) && (!item.permission || permissions.has(item.permission)),
+    ),
+  })).filter((group) => group.items.length > 0);
+}
+
+/** Match route boundaries so nested detail pages open the correct navigation folder. */
+export function getActiveNavigationSection(groups: NavGroup[], path: string): string | null {
+  const normalizedPath = path.replace(/\/+$/, '') || '/';
+  return (
+    groups.find((group) =>
+      group.items.some(
+        (item) =>
+          normalizedPath === item.to || (!item.exact && normalizedPath.startsWith(`${item.to}/`)),
+      ),
+    )?.section ?? null
+  );
+}

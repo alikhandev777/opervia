@@ -26,4 +26,6 @@ export interface HeldCart {
   label: string;
   cart: HeldCartPayload;
   createdAt: Timestamp;
+  /** @pattern ^[a-f0-9]{64}$ */
+  revision: string;
 }

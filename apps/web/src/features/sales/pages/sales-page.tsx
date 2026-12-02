@@ -25,13 +25,21 @@ import { formatAmount } from '../../../shared/format.ts';
 import { problemMessage } from '../../../shared/forms.ts';
 import { useCan, useSession } from '../../../shared/session.tsx';
 
-export function SalesPage() {
+export function SalesPage({
+  initialInvoiceId,
+  initialAction,
+}: {
+  initialInvoiceId?: string | undefined;
+  initialAction?: 'RETURN' | 'VOID' | undefined;
+} = {}) {
   const allowed = useCan('sales.read');
   const canReturn = useCan('sales.return');
   const canVoid = useCan('sales.void') && canReturn;
   const canInvoice = useCan('sales.invoice');
   const canSell = useCan('pos.sell');
-  const [editor, setEditor] = useState<'RETURN' | 'VOID'>('RETURN');
+  const [editor, setEditor] = useState<'RETURN' | 'VOID'>(
+    initialAction === 'VOID' && canVoid ? 'VOID' : 'RETURN',
+  );
   const [creating, setCreating] = useState<{ exchangeReturnId: string | null } | null>(null);
   const [salesperson, setSalesperson] = useState('');
   const [channel, setChannel] = useState('');
@@ -39,7 +47,13 @@ export function SalesPage() {
   const people = useListSalespeople({ query: { enabled: allowed } });
   const [returned, setReturned] = useState<SalesReturn | null>(null);
   const [returnId, setReturnId] = useState('');
-  const [showReturn, setShowReturn] = useState(false);
+  const [showReturn, setShowReturn] = useState(
+    Boolean(
+      initialInvoiceId &&
+      canReturn &&
+      (initialAction === 'RETURN' || (initialAction === 'VOID' && canVoid)),
+    ),
+  );
   const [returnPage, setReturnPage] = useState(1);
   const partiesAllowed = useCan('parties.read');
   const session = useSession();
@@ -48,7 +62,7 @@ export function SalesPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [customer, setCustomer] = useState('');
-  const [id, setId] = useState('');
+  const [id, setId] = useState(initialInvoiceId ?? '');
   const customers = useListCustomers(
     { pageSize: 100 },
     { query: { enabled: allowed && partiesAllowed } },
@@ -293,17 +307,21 @@ export function SalesPage() {
               )}
             </div>
           )}
-          {showReturn && canReturn && (
-            <ReturnEditor
-              key={`${id}-${editor}`}
-              mode={editor}
-              invoice={detail.data}
-              onPosted={(r) => {
-                setReturned(r);
-                setShowReturn(false);
-              }}
-            />
-          )}
+          {showReturn &&
+            canReturn &&
+            (editor !== 'VOID' || canVoid) &&
+            detail.data.returnStatus !== 'FULL' &&
+            !detail.data.voided && (
+              <ReturnEditor
+                key={`${id}-${editor}`}
+                mode={editor}
+                invoice={detail.data}
+                onPosted={(r) => {
+                  setReturned(r);
+                  setShowReturn(false);
+                }}
+              />
+            )}
         </section>
       )}
       {returned && (

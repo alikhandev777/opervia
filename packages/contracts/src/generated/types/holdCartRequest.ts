@@ -17,7 +17,7 @@ import type { HeldCartPayload } from './heldCartPayload.ts';
 import type { Uuid } from './uuid.ts';
 
 /**
- * Provide exactly one of warehouseId or legacy registerId.
+ * Provide exactly one of warehouseId or legacy registerId. To update an existing held draft, supply both replaceHeldCartId and expectedRevision.
  */
 export interface HoldCartRequest {
   registerId?: Uuid;
@@ -27,5 +27,8 @@ export interface HoldCartRequest {
      * @maxLength 100
      */
   label: string;
+  replaceHeldCartId?: Uuid;
+  /** @pattern ^[a-f0-9]{64}$ */
+  expectedRevision?: string;
   cart: HeldCartPayload;
 }

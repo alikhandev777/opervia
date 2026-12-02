@@ -164,6 +164,7 @@ export * from './databaseStatusStatus.ts';
 export * from './decideLeaveRequestRequest.ts';
 export * from './decideLeaveRequestRequestDecision.ts';
 export * from './defaultVariantInput.ts';
+export * from './deleteHeldCartParams.ts';
 export * from './department.ts';
 export * from './departmentList.ts';
 export * from './departmentStatus.ts';

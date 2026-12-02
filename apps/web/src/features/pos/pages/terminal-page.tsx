@@ -1,4 +1,5 @@
 import {
+  getSalesInvoice,
   isApiError,
   useListWarehouses,
   quotePosCart,
@@ -36,16 +37,17 @@ import {
   toast,
 } from '@erp/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatAmount, newIdempotencyKey } from '../../../shared/format.ts';
 import { problemMessage } from '../../../shared/forms.ts';
 import { invalidatePaths, useCan, useSession } from '../../../shared/session.tsx';
 import { PosProductLookup, type LookupMode } from '../components/product-lookup.tsx';
 import { SalespersonSelect } from '../../../shared/salesperson-select.tsx';
+import { readDraft, writeDraft, type CartLine, type DraftPaymentMode } from '../draft-storage.ts';
 
-type CartLine = SaleLineInput & { label: string; key: string };
-type PaymentMode = TenderInput['method'] | 'CREDIT' | 'SPLIT';
+type PaymentMode = DraftPaymentMode;
 const paymentModes: { value: PaymentMode; label: string }[] = [
   { value: 'CASH', label: 'Cash' },
   { value: 'CARD', label: 'Card' },
@@ -56,55 +58,136 @@ const paymentModes: { value: PaymentMode; label: string }[] = [
 ];
 const positive = (v: string) => DECIMAL_STRING_PATTERN.test(v) && new ExactDecimal(v).gt(0);
 const nonnegative = (v: string) => DECIMAL_STRING_PATTERN.test(v) && new ExactDecimal(v).gte(0);
-const clean = ({ label: _label, key: _key, ...line }: CartLine): SaleLineInput => line;
+const clean = ({
+  label: _label,
+  key: _key,
+  catalogPrice: _price,
+  ...line
+}: CartLine): SaleLineInput => line;
+
+function quoteProblem(error: unknown): string {
+  const message =
+    isApiError(error) && error.code === 'WALK_IN_MISSING'
+      ? 'Walk-in customer is not configured. Ask an administrator to repair the paid-only walk-in profile, or select an active customer (F4).'
+      : problemMessage(error);
+  const traceId = isApiError(error) ? error.problem?.traceId : undefined;
+  return traceId ? `${message} (Reference: ${traceId})` : message;
+}
+
+type PricingSnapshot = {
+  customerId: string;
+  lines: Map<string, { input: CartLine; priced: PosQuote['lines'][number] }>;
+};
+
+function pricingSnapshot(result: PosQuote, cart: CartLine[], customerId: string): PricingSnapshot {
+  const lines: PricingSnapshot['lines'] = new Map();
+  cart.forEach((line, i) => {
+    const priced = result.lines[i];
+    if (priced) lines.set(line.key, { input: line, priced });
+  });
+  return { customerId, lines };
+}
 
 function CheckoutTerminal({
   warehouseId,
   onLock,
+  draftKey,
 }: {
+  draftKey: string;
   warehouseId: string;
   onLock: (locked: boolean) => void;
 }) {
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [initial] = useState(() => readDraft(draftKey, warehouseId));
+  const [cart, setCart] = useState<CartLine[]>(initial?.cart ?? []);
   const [lookupMode, setLookupMode] = useState<LookupMode | null>(null);
-  const [customerId, setCustomer] = useState('');
-  const [salesperson, setSalesperson] = useState('');
+  const [customerId, setCustomer] = useState(initial?.customerId ?? '');
+  const [salesperson, setSalesperson] = useState(initial?.salesperson ?? '');
   // Exchange: the sales page opens the terminal with ?exchange=<returnId> after posting a return.
   const [exchangeReturnId, setExchangeReturnId] = useState(
-    () => new URLSearchParams(window.location.search).get('exchange') ?? '',
+    () =>
+      initial?.exchangeReturnId ??
+      new URLSearchParams(window.location.search).get('exchange') ??
+      '',
   );
   const [customerQ, setCustomerQ] = useState('');
-  const [discount, setDiscount] = useState('0');
-  const [notes, setNotes] = useState('');
-  const [heldId, setHeldId] = useState<string | null>(null);
-  const [label, setLabel] = useState('');
+  const [discount, setDiscount] = useState(initial?.discount ?? '0');
+  const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [heldId, setHeldId] = useState<string | null>(initial?.heldId ?? null);
+  const [heldRevision, setHeldRevision] = useState<string | null>(initial?.heldRevision ?? null);
+  const [label, setLabel] = useState(initial?.label ?? '');
   const [quote, setQuote] = useState<PosQuote | null>(null);
+  // Display-only snapshot. A changed cart always invalidates the authoritative quote.
+  const [lastPricing, setLastPricing] = useState<PricingSnapshot | null>(null);
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [previewError, setPreviewError] = useState('');
   const previewAbort = useRef<AbortController | null>(null);
-  const [payment, setPayment] = useState(false);
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
-  const [tenders, setTenders] = useState<TenderInput[]>([]);
-  const [pending, setPending] = useState<PosCheckoutRequest | null>(null);
+  const [payment, setPayment] = useState(Boolean(initial?.pending));
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>(initial?.paymentMode ?? 'CASH');
+  const [tenders, setTenders] = useState<TenderInput[]>(initial?.pending?.tenders ?? []);
+  const [pending, setPending] = useState<PosCheckoutRequest | null>(initial?.pending ?? null);
   const [receipt, setReceipt] = useState<SalesInvoice | null>(null);
-  const [cartPage, setCartPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(3);
-  const tableSpace = useRef<HTMLDivElement>(null);
-  const [tenderPage, setTenderPage] = useState(0);
+  const [lastInvoiceId, setLastInvoiceId] = useState(() => {
+    try {
+      return draftKey ? (sessionStorage.getItem(`${draftKey}:last-invoice`) ?? '') : '';
+    } catch {
+      return '';
+    }
+  });
+  const [printEnabled, setPrintEnabled] = useState(() => {
+    try {
+      return !draftKey || sessionStorage.getItem(`${draftKey}:print`) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [printing, setPrinting] = useState<SalesInvoice | null>(null);
+  const [openingInvoice, setOpeningInvoice] = useState(false);
+  const printStarted = useRef<string | null>(null);
+  const reopenInFlight = useRef(false);
   useEffect(() => {
-    const el = tableSpace.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setRowsPerPage(Math.max(1, Math.floor((entry.contentRect.height - 65) / 46)));
+    if (!draftKey) return;
+    try {
+      sessionStorage.setItem(`${draftKey}:print`, printEnabled ? 'on' : 'off');
+    } catch {
+      /* storage unavailable */
+    }
+  }, [draftKey, printEnabled]);
+  useEffect(() => {
+    if (!printing || printStarted.current === printing.id) return;
+    const finished = () => setPrinting(null);
+    window.addEventListener('afterprint', finished);
+    const fallback = window.setTimeout(finished, 120_000);
+    const frame = requestAnimationFrame(() => {
+      if (printStarted.current === printing.id) return;
+      printStarted.current = printing.id;
+      try {
+        window.print();
+      } catch {
+        toast.error(
+          'Invoice saved, but printing could not start. Reopen the last invoice to reprint.',
+        );
+        finished();
+      }
+      // Keep the receipt available until afterprint. Browsers differ on whether print() blocks.
     });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const lastPage = Math.max(0, Math.ceil(cart.length / rowsPerPage) - 1);
-  const visiblePage = Math.min(cartPage, lastPage);
-  const activeTender = Math.min(tenderPage, Math.max(0, tenders.length - 1));
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(fallback);
+      window.removeEventListener('afterprint', finished);
+    };
+  }, [printing]);
+  const [storageError, setStorageError] = useState(false);
   const [error, setError] = useState('');
   const scanRef = useRef<HTMLInputElement>(null);
+  const cartScrollRef = useRef<HTMLDivElement>(null);
+  const previousCartLength = useRef(cart.length);
+  useEffect(() => {
+    // Reveal appended lines without moving the workspace or jumping on quantity changes.
+    if (cart.length > previousCartLength.current && cartScrollRef.current) {
+      cartScrollRef.current.scrollTop = cartScrollRef.current.scrollHeight;
+    }
+    previousCartLength.current = cart.length;
+  }, [cart.length]);
   const quantityRef = useRef<HTMLInputElement>(null);
   const discountRef = useRef<HTMLInputElement>(null);
   const customerRef = useRef<HTMLSelectElement>(null);
@@ -118,6 +201,9 @@ function CheckoutTerminal({
   const canOverride = useCan('pos.price_override');
   const canCredit = useCan('sales.credit');
   const canViewSales = useCan('sales.read');
+  const canReturn = useCan('sales.return');
+  const canVoid = useCan('sales.void') && canReturn;
+  const navigate = useNavigate();
   const session = useSession();
   const qc = useQueryClient();
   const quoteCall = useQuotePosCart();
@@ -131,10 +217,78 @@ function CheckoutTerminal({
   });
   const held = useListHeldCarts({ warehouseId }, { query: { enabled: Boolean(warehouseId) } });
   useEffect(() => {
-    onLock(cart.length > 0 || Boolean(pending) || payment || scanning || Boolean(lookupMode));
-  }, [cart.length, pending, payment, scanning, lookupMode, onLock]);
+    onLock(
+      cart.length > 0 ||
+        Boolean(pending) ||
+        payment ||
+        scanning ||
+        Boolean(lookupMode) ||
+        Boolean(receipt) ||
+        openingInvoice ||
+        Boolean(printing),
+    );
+  }, [
+    cart.length,
+    pending,
+    payment,
+    scanning,
+    lookupMode,
+    receipt,
+    openingInvoice,
+    printing,
+    onLock,
+  ]);
+  // Drafts survive refresh within this browser tab, scoped to the signed-in user and location.
+  // Never restore a quote as authority. An uncertain checkout retains its exact command/key.
+  const draft = {
+    cart,
+    customerId,
+    salesperson,
+    exchangeReturnId,
+    discount,
+    notes,
+    heldId,
+    heldRevision,
+    label,
+    paymentMode,
+    pending,
+  };
+  useEffect(() => {
+    if (!draftKey) return;
+    setStorageError(
+      !writeDraft(draftKey, {
+        cart,
+        customerId,
+        salesperson,
+        exchangeReturnId,
+        discount,
+        notes,
+        heldId,
+        heldRevision,
+        label,
+        paymentMode,
+        pending,
+      }),
+    );
+  }, [
+    draftKey,
+    cart,
+    customerId,
+    salesperson,
+    exchangeReturnId,
+    discount,
+    notes,
+    heldId,
+    heldRevision,
+    label,
+    paymentMode,
+    pending,
+  ]);
   const busy =
     scanning ||
+    openingInvoice ||
+    Boolean(printing) ||
+    Boolean(receipt) ||
     Boolean(pending) ||
     quoteCall.isPending ||
     checkout.isPending ||
@@ -193,13 +347,14 @@ function CheckoutTerminal({
         .then((result) => {
           if (!controller.signal.aborted) {
             setQuote(result);
+            setLastPricing(pricingSnapshot(result, cart, customerId));
             setPreviewStatus('idle');
           }
         })
         .catch((e: unknown) => {
           if (!controller.signal.aborted) {
             setPreviewStatus('error');
-            setPreviewError(problemMessage(e));
+            setPreviewError(quoteProblem(e));
           }
         });
     }, 220);
@@ -207,46 +362,53 @@ function CheckoutTerminal({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [previewPayload]);
+  }, [previewPayload, cart, customerId]);
   useEffect(() => {
     scanRef.current?.focus();
   }, []);
   useEffect(() => {
     if (!payment) return;
-    if (paymentMode === 'CREDIT' || tenders.length === 0)
+    if (pending || paymentMode === 'CREDIT' || tenders.length === 0)
       document.getElementById('pos-complete')?.focus();
     else if (paymentMode === 'CASH' || paymentMode === 'SPLIT') cashReceivedRef.current?.focus();
     else referenceRef.current?.focus();
     // Focus once when starting review; do not steal focus while editing tenders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payment]);
-  function add(line: SaleLineInput, name: string) {
+  function add(line: SaleLineInput, name: string, catalogPrice: string | null) {
     invalidateQuote();
     const existing = cart.findIndex(
       (r) =>
         r.variantId === line.variantId &&
         (r.unitId ?? null) === (line.unitId ?? null) &&
-        !r.unitPrice &&
+        r.unitPrice == null &&
         !r.discount &&
         positive(r.quantity),
     );
-    setCartPage(Math.floor((existing < 0 ? cart.length : existing) / rowsPerPage));
+    if (existing < 0 && cart.length >= 300) {
+      setError('A sale may contain at most 300 lines.');
+      return;
+    }
     setCart((rows) => {
       const match = rows.find(
         (r) =>
           r.variantId === line.variantId &&
           (r.unitId ?? null) === (line.unitId ?? null) &&
-          !r.unitPrice &&
+          r.unitPrice == null &&
           !r.discount &&
           positive(r.quantity),
       );
       return match
         ? rows.map((r) =>
             r.key === match.key
-              ? { ...r, quantity: new ExactDecimal(r.quantity).plus(line.quantity).toFixed() }
+              ? {
+                  ...r,
+                  catalogPrice: catalogPrice ?? r.catalogPrice,
+                  quantity: new ExactDecimal(r.quantity).plus(line.quantity).toFixed(),
+                }
               : r,
           )
-        : [...rows, { ...line, label: name, key: newIdempotencyKey() }];
+        : [...rows, { ...line, label: name, key: newIdempotencyKey(), catalogPrice }];
     });
   }
   function edit(key: string, change: Partial<SaleLineInput>) {
@@ -257,14 +419,16 @@ function CheckoutTerminal({
     previewAbort.current?.abort();
     setPreviewError('');
     setPreviewStatus('idle');
+    writeDraft(draftKey, null);
     setCart([]);
-    setCartPage(0);
-    setTenderPage(0);
+    setExchangeReturnId('');
     setCustomer('');
     setDiscount('0');
     setNotes('');
     setHeldId(null);
+    setHeldRevision(null);
     setQuote(null);
+    setLastPricing(null);
     setTenders([]);
     setPaymentMode('CASH');
     setLabel('');
@@ -285,8 +449,8 @@ function CheckoutTerminal({
     try {
       const result = await quoteCall.mutateAsync({ data: input() });
       setQuote(result);
+      setLastPricing(pricingSnapshot(result, cart, customerId));
       if (openPayment) {
-        setTenderPage(0);
         setTenders(
           paymentMode !== 'CREDIT' && new ExactDecimal(result.totals.gross).gt(0)
             ? [
@@ -300,18 +464,30 @@ function CheckoutTerminal({
         setPayment(true);
       }
     } catch (e) {
-      setError(problemMessage(e));
+      setError(quoteProblem(e));
     } finally {
       reviewInFlight.current = false;
     }
   }
-  async function holdCart() {
-    if (busy || !warehouseId || !validCart || heldId) return;
+  async function holdCart(update = false) {
+    if (
+      busy ||
+      scanPending.current ||
+      reviewInFlight.current ||
+      inFlight.current ||
+      !warehouseId ||
+      !validCart ||
+      (update ? !heldId || !heldRevision : Boolean(heldId))
+    )
+      return;
     setError('');
     try {
-      await hold.mutateAsync({
+      const saved = await hold.mutateAsync({
         data: {
           warehouseId,
+          ...(update && heldId && heldRevision
+            ? { replaceHeldCartId: heldId, expectedRevision: heldRevision }
+            : {}),
           label: label.trim() || `Cart ${new Date().toLocaleString()}`,
           cart: {
             customerId: customerId || null,
@@ -320,17 +496,21 @@ function CheckoutTerminal({
           },
         },
       });
-      clear();
+      if (update) {
+        setHeldRevision(saved.revision);
+        setLabel(saved.label);
+      } else clear();
       await refresh();
-      toast.success('Cart held');
+      toast.success(update ? 'Held draft updated' : 'Cart held');
     } catch (e) {
       setError(problemMessage(e));
     }
   }
   async function discardHeld() {
-    if (busy || !heldId || !window.confirm('Permanently discard this held draft?')) return;
+    if (busy || !heldId || !heldRevision || !window.confirm('Permanently discard this held draft?'))
+      return;
     try {
-      await discard.mutateAsync({ id: heldId });
+      await discard.mutateAsync({ id: heldId, params: { expectedRevision: heldRevision } });
       clear();
       await refresh();
     } catch (e) {
@@ -342,40 +522,66 @@ function CheckoutTerminal({
     const row = held.data?.items.find((c) => c.id === id);
     if (!row) return;
     setHeldId(row.id);
+    setHeldRevision(row.revision);
+    setLabel(row.label);
     setCart(row.cart.lines.map((l) => ({ ...l, key: newIdempotencyKey(), label: l.variantId })));
     setCustomer(row.cart.customerId ?? '');
     setDiscount(row.cart.orderDiscount ?? '0');
     invalidateQuote();
   }
-  async function finalize() {
-    if (inFlight.current || !quote || !warehouseId || (!pending && !paymentValid)) return;
+  async function finalize(prepared?: { quote: PosQuote; tenders: TenderInput[] }) {
+    if (inFlight.current || !warehouseId || (!pending && !prepared && (!quote || !paymentValid)))
+      return;
+    if (!pending && heldId && !heldRevision) {
+      setError(
+        'This held draft predates revision tracking. Cancel the local cart and recall the saved draft before posting.',
+      );
+      return;
+    }
     inFlight.current = true;
     setError('');
     const command = pending ?? {
       ...input(),
       warehouseId,
-      quoteVersion: quote.quoteVersion,
+      quoteVersion: (prepared?.quote ?? quote!).quoteVersion,
       clientCommandId: newIdempotencyKey(),
       notes: notes.trim() || null,
       overrideReason: notes.trim().length >= 3 ? notes.trim() : null,
       heldCartId: heldId,
+      ...(heldId && heldRevision ? { heldCartRevision: heldRevision } : {}),
       salespersonUserId: salesperson || null,
       exchangeReturnId: exchangeReturnId || null,
-      tenders,
+      tenders: prepared?.tenders ?? tenders,
     };
+    // Persist BEFORE the network request so refreshing after a lost response cannot create a new sale.
+    if (!writeDraft(draftKey, { ...draft, pending: command })) {
+      setError(
+        'Unable to save a valid checkout for recovery. Check the sale inputs and browser storage before completing payment.',
+      );
+      inFlight.current = false;
+      return;
+    }
     setPending(command);
+    setPayment(true);
     try {
       const result = await checkout.mutateAsync({
         data: command,
         headers: { 'Idempotency-Key': command.clientCommandId },
       });
-      setReceipt(result);
+      writeDraft(draftKey, null);
+      setLastInvoiceId(result.id);
+      try {
+        if (draftKey) sessionStorage.setItem(`${draftKey}:last-invoice`, result.id);
+      } catch {
+        /* the sale is committed even if browser storage is unavailable */
+      }
+      if (printEnabled) setPrinting(result);
       setPending(null);
       setPayment(false);
       setExchangeReturnId('');
       clear();
       await refresh();
-      toast.success('Sale posted');
+      toast.success(`Sale saved · ${result.documentNumber}`);
       requestAnimationFrame(() => scanRef.current?.focus());
     } catch (e) {
       setError(problemMessage(e));
@@ -384,7 +590,7 @@ function CheckoutTerminal({
         setPending(null);
         setPayment(false);
         setQuote(null);
-      } else if (isApiError(e) && e.code === 'QUOTE_CHANGED') {
+      } else if (isApiError(e) && ['QUOTE_CHANGED', 'STALE_VERSION'].includes(e.code)) {
         setPending(null);
         setPayment(false);
         setQuote(null);
@@ -393,9 +599,138 @@ function CheckoutTerminal({
       inFlight.current = false;
     }
   }
+  function createInvoice() {
+    if (busy || !warehouseId || inFlight.current || reviewInFlight.current || scanPending.current)
+      return;
+    if (
+      cart.length &&
+      !window.confirm(
+        'Start a new invoice and discard unsaved changes? Held invoices remain saved.',
+      )
+    )
+      return;
+    clear();
+    setError('');
+    setExchangeReturnId('');
+    scanRef.current?.focus();
+  }
+  function deleteInvoice() {
+    if (busy || !cart.length || inFlight.current || reviewInFlight.current || scanPending.current)
+      return;
+    if (heldId) {
+      void discardHeld();
+      return;
+    }
+    if (window.confirm('Delete the current unposted invoice?')) createInvoiceAfterConfirmation();
+  }
+  function createInvoiceAfterConfirmation() {
+    clear();
+    setError('');
+    setExchangeReturnId('');
+    scanRef.current?.focus();
+  }
+  async function reopenLastInvoice() {
+    if (
+      busy ||
+      !lastInvoiceId ||
+      !canViewSales ||
+      reopenInFlight.current ||
+      lookupMode ||
+      scanPending.current ||
+      reviewInFlight.current ||
+      inFlight.current
+    )
+      return;
+    reopenInFlight.current = true;
+    setOpeningInvoice(true);
+    try {
+      const result = await getSalesInvoice(lastInvoiceId);
+      if (result.warehouseId !== warehouseId || result.channel !== 'POS')
+        throw new Error('Invoice is outside this terminal location.');
+      setReceipt(result);
+    } catch (e) {
+      setError(problemMessage(e));
+    } finally {
+      reopenInFlight.current = false;
+      setOpeningInvoice(false);
+    }
+  }
+  function correctPostedInvoice(action: 'RETURN' | 'VOID') {
+    if (
+      !receipt ||
+      receipt.voided ||
+      receipt.returnStatus === 'FULL' ||
+      !canViewSales ||
+      !canReturn ||
+      (action === 'VOID' && !canVoid)
+    )
+      return;
+    void navigate({ to: '/sales', search: { invoice: receipt.id, correction: action } });
+  }
+  async function saveInvoice() {
+    if (
+      inFlight.current ||
+      reviewInFlight.current ||
+      scanPending.current ||
+      receipt ||
+      lookupMode ||
+      printing ||
+      openingInvoice
+    )
+      return;
+    if (payment) {
+      await finalize();
+      return;
+    }
+    if (busy || !validCart) return;
+    // Saving directly from Cash mode explicitly confirms exact cash, as stated next to Save.
+    // Any other method or unconfirmed/changed quote requires payment review first.
+    if (paymentMode !== 'CASH' || !quote) {
+      await getQuote(true);
+      return;
+    }
+    reviewInFlight.current = true;
+    previewAbort.current?.abort();
+    setPreviewStatus('idle');
+    setPreviewError('');
+    setError('');
+    try {
+      const current = await quoteCall.mutateAsync({ data: input() });
+      setQuote(current);
+      setLastPricing(pricingSnapshot(current, cart, customerId));
+      const prepared: TenderInput[] = new ExactDecimal(current.totals.gross).gt(0)
+        ? [{ method: 'CASH', amount: current.totals.gross, tendered: current.totals.gross }]
+        : [];
+      setTenders(prepared);
+      if (current.quoteVersion !== quote.quoteVersion) {
+        setPayment(true);
+        setError('Price or tax changed. Review the updated total before saving.');
+        return;
+      }
+      await finalize({ quote: current, tenders: prepared });
+    } catch (e) {
+      setError(quoteProblem(e));
+    } finally {
+      reviewInFlight.current = false;
+    }
+  }
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || receipt) return;
+      if (e.defaultPrevented) return;
+      if (receipt) {
+        if (
+          e.ctrlKey &&
+          !e.altKey &&
+          !e.metaKey &&
+          !e.shiftKey &&
+          ['s', 'd', 'x', 'u'].includes(e.key.toLowerCase())
+        ) {
+          e.preventDefault();
+          if (!e.repeat && e.key.toLowerCase() === 'u') correctPostedInvoice('RETURN');
+          if (!e.repeat && e.key.toLowerCase() === 'd') correctPostedInvoice('VOID');
+        }
+        return;
+      }
       if (e.key === 'F1' || e.key === 'F6') {
         e.preventDefault();
         if (!busy && !scanPending.current && warehouseId)
@@ -404,6 +739,31 @@ function CheckoutTerminal({
       }
       // A lookup dialog owns its arrow/Enter/Escape navigation; never pay behind it.
       if (lookupMode || document.querySelector('[role="dialog"]')) return;
+      if (
+        e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        ['s', 'd', 'x', 'u'].includes(e.key.toLowerCase())
+      ) {
+        e.preventDefault();
+        if (e.repeat) return;
+        switch (e.key.toLowerCase()) {
+          case 's':
+            void saveInvoice();
+            break;
+          case 'd':
+            deleteInvoice();
+            break;
+          case 'x':
+            void reopenLastInvoice();
+            break;
+          case 'u':
+            void holdCart(true);
+            break;
+        }
+        return;
+      }
       if (e.repeat) return;
       if (e.key === 'F2') {
         e.preventDefault();
@@ -491,11 +851,53 @@ function CheckoutTerminal({
     ),
   );
   const currency = quote?.currency ?? session?.activeOrganization?.baseCurrency ?? '';
-  const zero = new ExactDecimal(0).toFixed(session?.activeOrganization?.currencyMinorUnits ?? 2);
-  const shown = (v: string | undefined) => formatAmount(v ?? (cart.length ? undefined : zero));
+  const minorUnits = session?.activeOrganization?.currencyMinorUnits ?? 2;
+  const zero = new ExactDecimal(0).toFixed(minorUnits);
+  const remembered = (line: CartLine) => {
+    const entry = lastPricing?.lines.get(line.key);
+    return entry &&
+      entry.input.variantId === line.variantId &&
+      (entry.input.unitId ?? null) === (line.unitId ?? null)
+      ? entry
+      : undefined;
+  };
+  const estimatedPrice = (line: CartLine) => {
+    const entry = remembered(line);
+    // A price from a different customer or an old manual override is not a retail estimate.
+    return lastPricing?.customerId === customerId && entry && entry.input.unitPrice == null
+      ? entry.priced.unitPrice
+      : line.catalogPrice;
+  };
+  const estimates = cart.map((line) => {
+    const price = line.unitPrice ?? estimatedPrice(line);
+    if (
+      !price ||
+      !nonnegative(price) ||
+      !positive(line.quantity) ||
+      !nonnegative(line.discount || '0')
+    )
+      return null;
+    const gross = new ExactDecimal(price).times(line.quantity);
+    const reduction = new ExactDecimal(line.discount || '0');
+    return reduction.gt(gross) ? null : { gross, reduction, net: gross.minus(reduction) };
+  });
+  const estimate =
+    validCart && estimates.every((line) => line !== null)
+      ? estimates.reduce(
+          (sum, line) => ({
+            gross: sum.gross.plus(line!.gross),
+            discount: sum.discount.plus(line!.reduction),
+          }),
+          { gross: new ExactDecimal(0), discount: new ExactDecimal(discount || '0') },
+        )
+      : null;
+  const estimateValid = estimate && estimate.gross.gte(estimate.discount) ? estimate : null;
+  const estimatedTotal = estimateValid?.gross.minus(estimateValid.discount).toFixed(minorUnits);
+  const shown = (v: string | undefined, fallback?: string) =>
+    formatAmount(v ?? fallback ?? (cart.length ? undefined : zero));
   return (
     <div className="pos-workspace grid min-h-0 min-w-0 flex-1 gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(265px,310px)]">
-      <div className="flex min-h-0 min-w-0 flex-col gap-2">
+      <div className="pos-cart-column flex min-h-0 min-w-0 flex-col gap-2">
         <Card>
           <CardContent className="grid gap-2 p-2 sm:grid-cols-3">
             <FormField label="Find customer">
@@ -552,6 +954,7 @@ function CheckoutTerminal({
         <PosProductLookup
           add={add}
           warehouseId={warehouseId}
+          minorUnits={minorUnits}
           mode={lookupMode}
           setMode={setLookupMode}
           disabled={
@@ -570,6 +973,11 @@ function CheckoutTerminal({
             setScanning(value);
           }}
         />
+        {storageError && (
+          <p role="alert" className="text-xs text-destructive">
+            Draft cannot be saved in this browser. Do not refresh.
+          </p>
+        )}
         {error && !payment && (
           <p role="alert" className="text-xs text-destructive">
             {error}
@@ -577,23 +985,39 @@ function CheckoutTerminal({
         )}
         {previewError && !payment && (
           <p role="alert" className="text-xs text-destructive">
-            {previewError}
+            {previewError}{' '}
+            <button
+              type="button"
+              className="underline"
+              disabled={busy || !validCart}
+              onClick={() => void getQuote()}
+            >
+              Retry quotation
+            </button>
           </p>
         )}
-        <Card className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <CardHeader className="flex-row items-center justify-between px-2 py-1.5">
+        <Card className="pos-cart-card flex min-h-0 min-w-0 flex-1 flex-col">
+          <CardHeader className="shrink-0 flex-row items-center justify-between px-2 py-1.5">
             <CardTitle>Sale items</CardTitle>
             <span className="text-xs text-muted-foreground">
               {cart.length} {cart.length === 1 ? 'line' : 'lines'} ·{' '}
-              {previewStatus === 'loading' && !quote
-                ? 'Updating prices…'
+              {previewStatus === 'error'
+                ? 'Prices not confirmed'
                 : quote
                   ? 'Server-priced'
-                  : 'Scan or add a product'}
+                  : cart.length
+                    ? 'Confirming prices…'
+                    : 'Scan or add a product'}
             </span>
           </CardHeader>
-          <div ref={tableSpace} className="min-h-0 flex-1">
-            <table className="w-full table-fixed text-xs" aria-label="Sale items">
+          <div
+            ref={cartScrollRef}
+            className="pos-cart-scroll scrollbar-hidden min-h-0 min-w-0 flex-1"
+            role="region"
+            aria-label="Scrollable sale items"
+            tabIndex={0}
+          >
+            <table className="pos-cart-table w-full table-fixed text-xs" aria-label="Sale items">
               <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="w-[5%] p-1 text-left">
@@ -633,91 +1057,114 @@ function CheckoutTerminal({
                     </td>
                   </tr>
                 )}
-                {cart
-                  .slice(visiblePage * rowsPerPage, (visiblePage + 1) * rowsPerPage)
-                  .map((line, pageIndex) => {
-                    const i = visiblePage * rowsPerPage + pageIndex;
-                    const priced = quote?.lines[i];
-                    return (
-                      <tr
-                        key={line.key}
-                        className="h-[46px] border-b align-middle hover:bg-muted/30"
+                {cart.map((line, i) => {
+                  const priced = quote?.lines[i];
+                  const metadata = priced ?? remembered(line)?.priced;
+                  const price = priced?.unitPrice ?? estimatedPrice(line);
+                  const automaticPrice =
+                    price != null && nonnegative(price)
+                      ? new ExactDecimal(price).toFixed(
+                          Math.max(minorUnits, new ExactDecimal(price).decimalPlaces()),
+                        )
+                      : '';
+                  const estimated = !priced && line.unitPrice == null && !!automaticPrice;
+                  return (
+                    <tr key={line.key} className="h-9 border-b align-middle hover:bg-muted/30">
+                      <td className="p-1 text-muted-foreground tabular-nums">{i + 1}</td>
+                      <td className="p-1">
+                        <p
+                          className="truncate font-medium"
+                          title={metadata?.description ?? line.label}
+                        >
+                          {metadata?.description ?? line.label}
+                        </p>
+                        <p className="pos-cart-meta truncate text-xs text-muted-foreground">
+                          {metadata
+                            ? `${metadata.sku} · ${metadata.available === null ? 'Service' : `${priced ? 'Stock' : 'Last stock'} ${metadata.available}`}`
+                            : '\u00a0'}
+                        </p>
+                      </td>
+                      <td className="p-1 text-muted-foreground">{metadata?.unitCode ?? '—'}</td>
+                      <td
+                        className="p-1 text-right tabular-nums"
+                        title={
+                          estimated ? 'Catalog estimate — server quotation required' : 'Sale price'
+                        }
                       >
-                        <td className="p-1 text-muted-foreground tabular-nums">{i + 1}</td>
-                        <td className="p-1">
-                          <p
-                            className="truncate font-medium"
-                            title={priced?.description ?? line.label}
-                          >
-                            {priced?.description ?? line.label}
-                          </p>
-                          {priced && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {priced.sku} ·{' '}
-                              {priced.available === null ? 'Service' : `Stock ${priced.available}`}
-                            </p>
-                          )}
-                        </td>
-                        <td className="p-1 text-muted-foreground">{priced?.unitCode ?? '—'}</td>
-                        <td className="p-1 text-right tabular-nums">
-                          {canOverride ? (
-                            <MoneyInput
-                              aria-label={`Sale price ${i + 1}`}
-                              scale={6}
-                              disabled={busy}
-                              value={line.unitPrice ?? ''}
-                              placeholder={priced?.unitPrice ?? 'Auto'}
-                              onValueChange={(v) => edit(line.key, { unitPrice: v || null })}
-                            />
-                          ) : (
-                            formatAmount(priced?.unitPrice)
-                          )}
-                        </td>
-                        <td className="p-1">
-                          <Input
-                            aria-label={`Quantity ${i + 1}`}
-                            ref={pageIndex === 0 ? quantityRef : undefined}
-                            value={line.quantity}
-                            inputMode="decimal"
-                            className="text-right tabular-nums"
+                        {canOverride ? (
+                          <MoneyInput
+                            aria-label={`Sale price ${i + 1}`}
+                            scale={6}
                             disabled={busy}
-                            onChange={(e) => edit(line.key, { quantity: e.target.value })}
-                          />
-                        </td>
-                        <td className="p-1 text-right tabular-nums">
-                          {canDiscount ? (
-                            <MoneyInput
-                              aria-label={`Line discount ${i + 1}`}
-                              scale={6}
-                              disabled={busy}
-                              value={line.discount ?? ''}
-                              placeholder="0"
-                              onValueChange={(v) => edit(line.key, { discount: v || null })}
-                            />
-                          ) : (
-                            formatAmount(priced?.discount)
-                          )}
-                        </td>
-                        <td className="p-1 text-right tabular-nums">{formatAmount(priced?.tax)}</td>
-                        <td className="p-1 text-right font-semibold tabular-nums">
-                          {formatAmount(priced?.gross)}
-                        </td>
-                        <td className="p-1 text-right">
-                          <Button
-                            className="px-1 text-xs"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() => {
-                              setCart((rows) => rows.filter((r) => r.key !== line.key));
-                              invalidateQuote();
+                            className="[&>input]:h-7 [&>input]:px-1.5"
+                            value={line.unitPrice ?? automaticPrice}
+                            placeholder="—"
+                            onValueChange={(v) => edit(line.key, { unitPrice: v })}
+                            onBlur={() => {
+                              if (line.unitPrice === '') edit(line.key, { unitPrice: null });
                             }}
-                          >
-                            Remove
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          />
+                        ) : (
+                          formatAmount(line.unitPrice ?? (automaticPrice || undefined))
+                        )}
+                        {estimated && <span className="sr-only">Estimate</span>}
+                      </td>
+                      <td className="p-1">
+                        <Input
+                          aria-label={`Quantity ${i + 1}`}
+                          ref={i === 0 ? quantityRef : undefined}
+                          value={line.quantity}
+                          inputMode="decimal"
+                          className="h-7 text-right tabular-nums"
+                          disabled={busy}
+                          onChange={(e) => edit(line.key, { quantity: e.target.value })}
+                        />
+                      </td>
+                      <td className="p-1 text-right tabular-nums">
+                        {canDiscount ? (
+                          <MoneyInput
+                            aria-label={`Line discount ${i + 1}`}
+                            scale={6}
+                            disabled={busy}
+                            value={line.discount ?? ''}
+                            placeholder="0"
+                            onValueChange={(v) => edit(line.key, { discount: v || null })}
+                          />
+                        ) : (
+                          formatAmount(priced?.discount)
+                        )}
+                      </td>
+                      <td className="p-1 text-right tabular-nums">{formatAmount(priced?.tax)}</td>
+                      <td
+                        className="p-1 text-right font-semibold tabular-nums"
+                        title={
+                          priced
+                            ? 'Confirmed line total'
+                            : 'Estimated line total; tax and receipt discount not confirmed'
+                        }
+                      >
+                        {formatAmount(priced?.gross ?? estimates[i]?.net.toFixed(minorUnits))}
+                      </td>
+                      <td className="p-1 text-right">
+                        <Button
+                          className="px-1 text-xs"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => {
+                            setCart((rows) => rows.filter((r) => r.key !== line.key));
+                            invalidateQuote();
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {/* Fill short carts without stretching actual product rows. Hidden from assistive technology. */}
+                <tr className="pos-cart-spacer" aria-hidden="true">
+                  <td colSpan={9} />
+                </tr>
               </tbody>
               <tfoot className="border-t bg-muted/30 font-medium">
                 <tr>
@@ -729,38 +1176,19 @@ function CheckoutTerminal({
                       ? cart.reduce((sum, l) => sum.plus(l.quantity), new ExactDecimal(0)).toFixed()
                       : '—'}
                   </td>
-                  <td className="p-1 text-right tabular-nums">{shown(quote?.totals.discount)}</td>
+                  <td className="p-1 text-right tabular-nums">
+                    {shown(quote?.totals.discount, estimateValid?.discount.toFixed(minorUnits))}
+                  </td>
                   <td className="p-1 text-right tabular-nums">{shown(quote?.totals.tax)}</td>
-                  <td className="p-1 text-right tabular-nums">{shown(quote?.totals.gross)}</td>
+                  <td className="p-1 text-right tabular-nums">
+                    {shown(quote?.totals.gross, estimatedTotal)}
+                  </td>
                   <td />
                 </tr>
               </tfoot>
             </table>
           </div>
         </Card>
-        <div className="flex shrink-0 items-center justify-between gap-2 text-xs">
-          <span>
-            {cart.length} items · Page {visiblePage + 1} of {lastPage + 1}
-          </span>
-          <div className="flex gap-1">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={visiblePage === 0}
-              onClick={() => setCartPage(visiblePage - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={visiblePage >= lastPage}
-              onClick={() => setCartPage(visiblePage + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
         <Card className="shrink-0">
           <CardContent className="grid gap-1.5 p-2">
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] gap-1.5">
@@ -770,7 +1198,8 @@ function CheckoutTerminal({
                 placeholder="Hold label (F8)"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                disabled={busy || !!heldId}
+                disabled={busy}
+                maxLength={100}
               />
               <Button
                 disabled={busy || !warehouseId || !validCart || !!heldId}
@@ -820,20 +1249,80 @@ function CheckoutTerminal({
                   Returns / history
                 </Link>
               )}
-              {heldId && (
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  variant="outline"
-                  onClick={() => void discardHeld()}
-                >
-                  Discard held
-                </Button>
-              )}
+            </div>
+            <div
+              className="flex flex-wrap items-center gap-1 border-t pt-1"
+              role="group"
+              aria-label="Invoice actions"
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !warehouseId}
+                onClick={createInvoice}
+              >
+                Create
+              </Button>
+              <Button
+                size="sm"
+                disabled={
+                  payment ? checkout.isPending || (!pending && !paymentValid) : busy || !validCart
+                }
+                onClick={() => void saveInvoice()}
+              >
+                Save (Ctrl+S)
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !validCart || !heldId || !heldRevision}
+                onClick={() => void holdCart(true)}
+              >
+                Update (Ctrl+U)
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !cart.length || Boolean(heldId && !heldRevision)}
+                onClick={deleteInvoice}
+              >
+                Delete (Ctrl+D)
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !lastInvoiceId || !canViewSales}
+                onClick={() => void reopenLastInvoice()}
+              >
+                Last invoice (Ctrl+X)
+              </Button>
+              <label className="ml-auto flex items-center gap-1 whitespace-nowrap text-xs">
+                <input
+                  type="checkbox"
+                  checked={printEnabled}
+                  disabled={
+                    Boolean(pending) ||
+                    quoteCall.isPending ||
+                    checkout.isPending ||
+                    Boolean(printing)
+                  }
+                  onChange={(e) => setPrintEnabled(e.target.checked)}
+                />{' '}
+                Print
+              </label>
+              <span className="basis-full text-[10px] text-muted-foreground">
+                {paymentMode === 'CASH' && !payment
+                  ? 'Save confirms exact cash received; use F10 to enter cash/change.'
+                  : 'Review payment before saving.'}{' '}
+                Update/Delete apply to unposted drafts only.
+              </span>
             </div>
             {held.error && (
               <p role="alert" className="text-xs text-destructive">
-                {problemMessage(held.error)}
+                Held carts could not be loaded: {quoteProblem(held.error)}{' '}
+                <button type="button" className="underline" onClick={() => void held.refetch()}>
+                  Retry
+                </button>
               </p>
             )}
           </CardContent>
@@ -847,14 +1336,53 @@ function CheckoutTerminal({
             }
           }}
         >
-          <DialogContent title="Sale posted" description={receipt?.documentNumber}>
+          <DialogContent
+            title="Last saved invoice (read-only)"
+            description={receipt?.documentNumber}
+          >
             {receipt && (
-              <SaleReceipt sale={receipt} store={session?.activeOrganization?.name ?? 'ERP'} />
+              <SaleReceipt
+                sale={receipt}
+                store={session?.activeOrganization?.name ?? 'ERP'}
+                duplicate
+              />
             )}
+            <p className="text-xs text-muted-foreground">
+              Posted invoices cannot be overwritten or deleted. Corrections create a return and
+              replacement sale; voids create a compensating reversal.
+            </p>
+            {receipt &&
+              !receipt.voided &&
+              receipt.returnStatus !== 'FULL' &&
+              canViewSales &&
+              canReturn && (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => correctPostedInvoice('RETURN')}>
+                    Correct invoice (Ctrl+U)
+                  </Button>
+                  {canVoid && (
+                    <Button variant="destructive" onClick={() => correctPostedInvoice('VOID')}>
+                      Void invoice (Ctrl+D)
+                    </Button>
+                  )}
+                </div>
+              )}
           </DialogContent>
         </Dialog>
+        {printing &&
+          !receipt &&
+          createPortal(
+            <div className="pos-auto-print" aria-hidden="true">
+              <SaleReceipt sale={printing} store={session?.activeOrganization?.name ?? 'ERP'} />
+            </div>,
+            document.body,
+          )}
       </div>
-      <Card className="min-h-0 min-w-0" role="region" aria-label="Sale totals and payment">
+      <Card
+        className="pos-summary min-h-0 min-w-0"
+        role="region"
+        aria-label="Sale totals and payment"
+      >
         <CardHeader className="px-3 py-1.5">
           <CardTitle>Sale summary</CardTitle>
           <p className="text-xs text-muted-foreground"> {currency}</p>
@@ -862,11 +1390,17 @@ function CheckoutTerminal({
         <CardContent className="grid gap-1.5 p-2">
           <dl className="pos-summary-lines grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs tabular-nums">
             <dt className="text-muted-foreground">Gross amount</dt>
-            <dd className="text-right">{shown(quote?.totals.lineAmount)}</dd>
+            <dd className="text-right">
+              {shown(quote?.totals.lineAmount, estimateValid?.gross.toFixed(minorUnits))}
+            </dd>
             <dt className="text-muted-foreground">Discount</dt>
-            <dd className="text-right">{shown(quote?.totals.discount)}</dd>
-            <dt className="text-muted-foreground">Net before tax</dt>
-            <dd className="text-right">{shown(quote?.totals.net)}</dd>
+            <dd className="text-right">
+              {shown(quote?.totals.discount, estimateValid?.discount.toFixed(minorUnits))}
+            </dd>
+            <dt className="text-muted-foreground">
+              {quote || !cart.length ? 'Net before tax' : 'Subtotal after discount'}
+            </dt>
+            <dd className="text-right">{shown(quote?.totals.net, estimatedTotal)}</dd>
             <dt className="text-muted-foreground">Tax</dt>
             <dd className="text-right">{shown(quote?.totals.tax)}</dd>
           </dl>
@@ -887,11 +1421,23 @@ function CheckoutTerminal({
               )}
             </FormField>
           )}
-          <div className="rounded-lg bg-muted px-2 py-1 text-right" aria-live="polite">
-            <p className="text-sm font-medium">Net total</p>
+          <div
+            className="pos-net-total rounded-lg bg-muted px-2 py-1 text-right"
+            aria-live="polite"
+          >
+            <p className="text-sm font-medium">
+              {!quote && cart.length ? 'Estimated total' : 'Net total'}
+            </p>
+            <p className="pos-total-status text-[10px] text-muted-foreground">
+              {!quote && cart.length > 0
+                ? 'Tax and final price not confirmed'
+                : quote
+                  ? 'Server confirmed'
+                  : '\u00a0'}
+            </p>
             <p className="break-words text-3xl font-bold tracking-tight tabular-nums">
               <span className="mr-1 text-sm font-medium">{currency}</span>
-              {shown(quote?.totals.gross)}
+              {shown(quote?.totals.gross, estimatedTotal)}
             </p>
           </div>
           <div className="pos-payment grid gap-1.5 border-t pt-1.5">
@@ -959,131 +1505,106 @@ function CheckoutTerminal({
                     Command: {pending.clientCommandId}
                   </p>
                 )}
-                {tenders.map((t, i) =>
-                  i === activeTender ? (
-                    <div key={i} className="pos-tender grid grid-cols-2 gap-1 rounded border p-1.5">
-                      <FormField label={`Tender ${i + 1}`}>
-                        {(c) => (
-                          <NativeSelect
-                            {...c}
-                            disabled={!!pending || paymentMode !== 'SPLIT'}
-                            value={t.method}
-                            onChange={(e) =>
-                              setTenders((rows) =>
-                                rows.map((r, j) =>
-                                  j === i
-                                    ? {
-                                        method: e.target.value as TenderInput['method'],
-                                        amount: r.amount,
-                                      }
-                                    : r,
-                                ),
-                              )
-                            }
-                          >
-                            {(['CASH', 'CARD', 'BANK', 'WALLET'] as const).map((m) => (
-                              <option key={m} value={m}>
-                                {m === 'CASH'
-                                  ? 'Cash'
-                                  : m === 'CARD'
-                                    ? 'Card'
-                                    : m === 'BANK'
-                                      ? 'Bank transfer'
-                                      : 'Mobile wallet'}
-                              </option>
-                            ))}
-                          </NativeSelect>
-                        )}
-                      </FormField>
-                      <FormField label="Applied amount">
+                {tenders.map((t, i) => (
+                  <div key={i} className="pos-tender grid grid-cols-2 gap-1 rounded border p-1.5">
+                    <FormField label={`Tender ${i + 1}`}>
+                      {(c) => (
+                        <NativeSelect
+                          {...c}
+                          disabled={!!pending || paymentMode !== 'SPLIT'}
+                          value={t.method}
+                          onChange={(e) =>
+                            setTenders((rows) =>
+                              rows.map((r, j) =>
+                                j === i
+                                  ? {
+                                      method: e.target.value as TenderInput['method'],
+                                      amount: r.amount,
+                                    }
+                                  : r,
+                              ),
+                            )
+                          }
+                        >
+                          {(['CASH', 'CARD', 'BANK', 'WALLET'] as const).map((m) => (
+                            <option key={m} value={m}>
+                              {m === 'CASH'
+                                ? 'Cash'
+                                : m === 'CARD'
+                                  ? 'Card'
+                                  : m === 'BANK'
+                                    ? 'Bank transfer'
+                                    : 'Mobile wallet'}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      )}
+                    </FormField>
+                    <FormField label="Applied amount">
+                      {(c) => (
+                        <MoneyInput
+                          {...c}
+                          disabled={!!pending}
+                          scale={6}
+                          value={t.amount}
+                          onValueChange={(v) =>
+                            setTenders((rows) =>
+                              rows.map((r, j) => (j === i ? { ...r, amount: v } : r)),
+                            )
+                          }
+                        />
+                      )}
+                    </FormField>
+                    {t.method === 'CASH' ? (
+                      <FormField className="col-span-2" label="Cash received (optional)">
                         {(c) => (
                           <MoneyInput
                             {...c}
+                            ref={cashReceivedRef}
                             disabled={!!pending}
                             scale={6}
-                            value={t.amount}
+                            value={t.tendered ?? ''}
                             onValueChange={(v) =>
                               setTenders((rows) =>
-                                rows.map((r, j) => (j === i ? { ...r, amount: v } : r)),
+                                rows.map((r, j) => (j === i ? { ...r, tendered: v || null } : r)),
                               )
                             }
                           />
                         )}
                       </FormField>
-                      {t.method === 'CASH' ? (
-                        <FormField className="col-span-2" label="Cash received (optional)">
-                          {(c) => (
-                            <MoneyInput
-                              {...c}
-                              ref={cashReceivedRef}
-                              disabled={!!pending}
-                              scale={6}
-                              value={t.tendered ?? ''}
-                              onValueChange={(v) =>
-                                setTenders((rows) =>
-                                  rows.map((r, j) => (j === i ? { ...r, tendered: v || null } : r)),
-                                )
-                              }
-                            />
-                          )}
-                        </FormField>
-                      ) : (
-                        <FormField className="col-span-2" label="Confirmed transaction reference">
-                          {(c) => (
-                            <Input
-                              {...c}
-                              ref={referenceRef}
-                              disabled={!!pending}
-                              maxLength={80}
-                              value={t.reference ?? ''}
-                              onChange={(e) =>
-                                setTenders((rows) =>
-                                  rows.map((r, j) =>
-                                    j === i ? { ...r, reference: e.target.value } : r,
-                                  ),
-                                )
-                              }
-                            />
-                          )}
-                        </FormField>
-                      )}
-                      {paymentMode === 'SPLIT' && (
-                        <Button
-                          className="col-span-2"
-                          size="sm"
-                          variant="outline"
-                          disabled={!!pending}
-                          onClick={() => setTenders((rows) => rows.filter((_, j) => j !== i))}
-                        >
-                          Remove tender
-                        </Button>
-                      )}
-                    </div>
-                  ) : null,
-                )}
-                {tenders.length > 1 && (
-                  <div className="flex items-center justify-between text-xs">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={activeTender === 0}
-                      onClick={() => setTenderPage(activeTender - 1)}
-                    >
-                      Prev
-                    </Button>
-                    <span>
-                      Tender {activeTender + 1}/{tenders.length}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={activeTender === tenders.length - 1}
-                      onClick={() => setTenderPage(activeTender + 1)}
-                    >
-                      Next
-                    </Button>
+                    ) : (
+                      <FormField className="col-span-2" label="Confirmed transaction reference">
+                        {(c) => (
+                          <Input
+                            {...c}
+                            ref={referenceRef}
+                            disabled={!!pending}
+                            maxLength={80}
+                            value={t.reference ?? ''}
+                            onChange={(e) =>
+                              setTenders((rows) =>
+                                rows.map((r, j) =>
+                                  j === i ? { ...r, reference: e.target.value } : r,
+                                ),
+                              )
+                            }
+                          />
+                        )}
+                      </FormField>
+                    )}
+                    {paymentMode === 'SPLIT' && (
+                      <Button
+                        className="col-span-2"
+                        size="sm"
+                        variant="outline"
+                        disabled={!!pending}
+                        onClick={() => setTenders((rows) => rows.filter((_, j) => j !== i))}
+                      >
+                        Remove tender
+                      </Button>
+                    )}
                   </div>
-                )}
+                ))}
                 {paymentMode === 'SPLIT' && (
                   <div className="flex gap-1">
                     <Button
@@ -1092,7 +1613,6 @@ function CheckoutTerminal({
                       variant="outline"
                       disabled={!!pending || tenders.length >= 10}
                       onClick={() => {
-                        setTenderPage(tenders.length);
                         setTenders((rows) => [
                           ...rows,
                           { method: 'CASH', amount: remainder?.gt(0) ? remainder.toFixed() : '0' },
@@ -1164,7 +1684,17 @@ export function PosTerminalPage() {
     { status: 'ACTIVE', pageSize: 200, branchId: session?.activeBranch?.id },
     { query: { enabled: allowed } },
   );
-  const [selected, setSelected] = useState('');
+  const scope =
+    session?.activeOrganization && session.user.id
+      ? `erp:pos:v1:${session.user.id}:${session.activeOrganization.id}:${session.activeBranch?.id ?? 'all'}`
+      : '';
+  const [selected, setSelected] = useState(() => {
+    try {
+      return scope ? (sessionStorage.getItem(`${scope}:warehouse`) ?? '') : '';
+    } catch {
+      return '';
+    }
+  });
   const [locationLocked, setLocationLocked] = useState(false);
   const options =
     warehouses.data?.items.filter(
@@ -1191,7 +1721,14 @@ export function PosTerminalPage() {
             disabled={locationLocked}
             className="h-8 max-w-56"
             value={warehouseId}
-            onChange={(e) => setSelected(e.target.value)}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              try {
+                if (scope) sessionStorage.setItem(`${scope}:warehouse`, e.target.value);
+              } catch {
+                /* unavailable */
+              }
+            }}
           >
             <option value="">Choose warehouse</option>
             {options.map((w) => (
@@ -1219,7 +1756,12 @@ export function PosTerminalPage() {
               : 'No active warehouse is available in your scope.'}
         </p>
       ) : null}
-      <CheckoutTerminal key={warehouseId} warehouseId={warehouseId} onLock={setLocationLocked} />
+      <CheckoutTerminal
+        key={`${scope}:${warehouseId}`}
+        draftKey={scope && warehouseId ? `${scope}:${warehouseId}` : ''}
+        warehouseId={warehouseId}
+        onLock={setLocationLocked}
+      />
     </div>
   );
 }

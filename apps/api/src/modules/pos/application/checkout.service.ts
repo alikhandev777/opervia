@@ -10,7 +10,7 @@ import {
   TenantSettingsService,
 } from '../../../core/tenancy/tenant-settings.service.ts';
 import { SalesPostingService, SalesReadService } from '../../sales/public.ts';
-import { PosRepository } from '../infrastructure/pos.repository.ts';
+import { heldCartRevision, PosRepository } from '../infrastructure/pos.repository.ts';
 import { requireLocation, terminalWarehouse } from './terminal-location.ts';
 import { ShiftsService } from './shifts.service.ts';
 
@@ -102,6 +102,11 @@ export class CheckoutService {
             (shift ? held.cart.registerId !== shift.registerId : held.warehouseId !== warehouseId)
           )
             throw AppError.notFound('Held cart');
+          if (input.heldCartRevision && heldCartRevision(held.cart) !== input.heldCartRevision)
+            throw AppError.conflict(
+              'STALE_VERSION',
+              'Held cart changed. Recall the latest draft before checkout.',
+            );
         }
         await this.sales.post(tx, auth, {
           ...input,

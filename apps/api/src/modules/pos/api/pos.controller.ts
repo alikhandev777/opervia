@@ -94,6 +94,6 @@ export class PosController {
     @CurrentAuth() auth: OrgAuthContext,
     @ContractInput() input: OperationInput<'deleteHeldCart'>,
   ) {
-    return this.carts.delete(auth, input.params.id);
+    return this.carts.delete(auth, input.params.id, input.query.expectedRevision);
   }
 }

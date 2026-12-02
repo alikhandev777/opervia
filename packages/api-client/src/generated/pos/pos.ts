@@ -19,6 +19,7 @@ import type {
   ClosePosShiftHeaders,
   ClosePosShiftRequest,
   ConflictResponse,
+  DeleteHeldCartParams,
   FinalizePosCheckoutHeaders,
   ForbiddenResponse,
   HeldCart,
@@ -802,7 +803,7 @@ export const getHoldCartUrl = () => {
 }
 
 /**
- * @summary Hold a cart (draft only; no stock reservation)
+ * @summary Hold or update a cart (draft only; no stock reservation)
  */
 export const holdCart = async (holdCartRequest: HoldCartRequest, options?: Parameters<typeof apiFetch>[1]): Promise<HeldCart> => {
 
@@ -853,7 +854,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type HoldCartMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
     export type HoldCartMutationVariables = {data: HoldCartRequest}
 
-    /** @summary Hold a cart (draft only; no stock reservation) */
+    /** @summary Hold or update a cart (draft only; no stock reservation) */
 export const useHoldCart = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof holdCart>>, TError,HoldCartMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -864,20 +865,29 @@ export const useHoldCart = <TError = ErrorType<BadRequestResponse | Unauthorized
       > => {
       return useMutation(getHoldCartMutationOptions(options), queryClient);
     }
-    export const getDeleteHeldCartUrl = (id: string,) => {
+    export const getDeleteHeldCartUrl = (id: string,
+    params?: DeleteHeldCartParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/pos/held-carts/${id}`
+  return stringifiedParams.length > 0 ? `/pos/held-carts/${id}?${stringifiedParams}` : `/pos/held-carts/${id}`
 }
 
 /**
  * @summary Discard a held cart
  */
-export const deleteHeldCart = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const deleteHeldCart = async (id: string,
+    params?: DeleteHeldCartParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
-  return apiFetch<void>(getDeleteHeldCartUrl(id),
+  return apiFetch<void>(getDeleteHeldCartUrl(id,params),
   {
     ...options,
     method: 'DELETE'
@@ -907,9 +917,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteHeldCart>>, DeleteHeldCartMutationVariables> = (props) => {
-          const {id} = props ?? {};
+          const {id,params} = props ?? {};
 
-          return  deleteHeldCart(id,requestOptions)
+          return  deleteHeldCart(id,params,requestOptions)
         }
 
 
@@ -922,7 +932,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteHeldCartMutationResult = NonNullable<Awaited<ReturnType<typeof deleteHeldCart>>>
 
     export type DeleteHeldCartMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
-    export type DeleteHeldCartMutationVariables = {id: string}
+    export type DeleteHeldCartMutationVariables = {id: string;params?: DeleteHeldCartParams}
 
     /** @summary Discard a held cart */
 export const useDeleteHeldCart = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,

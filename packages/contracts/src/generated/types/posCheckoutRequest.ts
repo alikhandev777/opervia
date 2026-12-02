@@ -56,6 +56,8 @@ export interface PosCheckoutRequest {
   quoteVersion: string;
   /** @nullable */
   heldCartId?: string | null;
+  /** @pattern ^[a-f0-9]{64}$ */
+  heldCartRevision?: string;
   /**
      * @minItems 1
      * @maxItems 300

@@ -266,7 +266,7 @@ posHeldCarts:
   post:
     operationId: holdCart
     tags: [pos]
-    summary: 'Hold a cart (draft only; no stock reservation)'
+    summary: 'Hold or update a cart (draft only; no stock reservation)'
     x-erp-permissions: [pos.sell]
     security: *write
     requestBody:
@@ -295,7 +295,14 @@ posHeldCart:
     summary: 'Discard a held cart'
     x-erp-permissions: [pos.sell]
     security: *write
-    parameters: [*id]
+    parameters:
+      - *id
+      - {
+          name: expectedRevision,
+          in: query,
+          required: false,
+          schema: { type: string, pattern: '^[a-f0-9]{64}$' },
+        }
     responses:
       '204': { description: 'Discarded.' }
       '400': *e400

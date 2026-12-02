@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   branches,
@@ -18,6 +19,13 @@ import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
 import { offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
 type Db = Database | TransactionContext;
+
+/** Opaque optimistic revision derived from persisted draft content, not a client clock. */
+export function heldCartRevision(row: typeof posHeldCarts.$inferSelect): string {
+  return createHash('sha256')
+    .update(JSON.stringify([row.id, row.label, row.cart]))
+    .digest('hex');
+}
 
 /** All POS-owned queries are tenant-qualified; the register join also enforces branch scope. */
 @Injectable()
@@ -300,7 +308,7 @@ export class PosRepository {
     return row!;
   }
 
-  async deleteHeldCart(tx: TransactionContext, auth: OrgAuthContext, id: string) {
+  async lockHeldCart(tx: TransactionContext, auth: OrgAuthContext, id: string) {
     const [row] = await tx
       .select({
         cart: posHeldCarts,
@@ -329,6 +337,26 @@ export class PosRepository {
         ),
       )
       .for('update', { of: posHeldCarts });
+    return row ?? null;
+  }
+
+  async updateHeldCart(
+    tx: TransactionContext,
+    orgId: string,
+    id: string,
+    label: string,
+    cart: unknown,
+  ) {
+    const [row] = await tx
+      .update(posHeldCarts)
+      .set({ label, cart })
+      .where(and(eq(posHeldCarts.orgId, orgId), eq(posHeldCarts.id, id)))
+      .returning();
+    return row!;
+  }
+
+  async deleteHeldCart(tx: TransactionContext, auth: OrgAuthContext, id: string) {
+    const row = await this.lockHeldCart(tx, auth, id);
     if (!row) return null;
     await tx
       .delete(posHeldCarts)

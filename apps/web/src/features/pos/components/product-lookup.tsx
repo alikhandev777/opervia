@@ -1,6 +1,7 @@
 import {
   getGetProductQueryOptions,
   getListInventoryItemsQueryOptions,
+  getProduct,
   isApiError,
   lookupBarcode,
   useListProducts,
@@ -9,18 +10,38 @@ import {
 import type { Product, ProductVariant, SaleLineInput } from '@erp/contracts';
 import { ExactDecimal, DECIMAL_STRING_PATTERN } from '@erp/domain';
 import { Button, Card, CardContent, Dialog, DialogContent, Input, NativeSelect } from '@erp/ui';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { formatAmount } from '../../../shared/format.ts';
 import { problemMessage } from '../../../shared/forms.ts';
-import { useCan } from '../../../shared/session.tsx';
+import { invalidatePaths, useCan } from '../../../shared/session.tsx';
 
 export type LookupMode = 'products' | 'stock';
-type AddLine = (line: SaleLineInput, label: string) => void;
+type AddLine = (line: SaleLineInput, label: string, catalogPrice: string | null) => void;
+
+// Display estimate only: the server still resolves customer pricing, tax and rounding.
+function packRetailPrice(
+  product: Product,
+  retail: string | null,
+  unitId: string | null,
+  minorUnits: number,
+): string | null {
+  const saleUnit = unitId ?? product.saleUnitId ?? product.baseUnitId;
+  const factor =
+    saleUnit === product.baseUnitId
+      ? '1'
+      : product.unitConversions.find((c) => c.unitId === saleUnit)?.factor;
+  return retail !== null && factor
+    ? new ExactDecimal(retail).times(factor).toFixed(minorUnits)
+    : null;
+}
 type LookupRow = { product: Product; variant: ProductVariant; rank: number };
 const PRODUCT_PAGE_SIZE = 8;
 const ROW_PAGE_SIZE = 12;
+// Use the existing organization/branch-scoped QueryClient. Never cache a checkout quote here.
+// Reopening F1 reuses visited result pages and details. Invalidations and expiry still refresh them.
+const catalogCache = { staleTime: 10 * 60_000, gcTime: 30 * 60_000 };
 
 type ColumnFilters = { barcode: string; description: string; retailPrice: string };
 const emptyFilters: ColumnFilters = { barcode: '', description: '', retailPrice: '' };
@@ -74,12 +95,14 @@ function ProductLookupDialog({
   mode,
   initialQuery,
   warehouseId,
+  minorUnits,
   onClose,
   add,
 }: {
   mode: LookupMode;
   initialQuery: string;
   warehouseId: string;
+  minorUnits: number;
   onClose: () => void;
   add: AddLine;
 }) {
@@ -97,7 +120,8 @@ function ProductLookupDialog({
   const [active, setActive] = useState(0);
   const [sort, setSort] = useState<'relevance' | 'asc' | 'desc'>('relevance');
   const [unitChoice, setUnitChoice] = useState<{ variantId: string; unitId: string } | null>(null);
-  const units = useListUnits({ status: 'ACTIVE', pageSize: 200 });
+  const queryClient = useQueryClient();
+  const units = useListUnits({ status: 'ACTIVE', pageSize: 200 }, { query: catalogCache });
   const searchRef = useRef<HTMLInputElement>(null);
   const rowRef = useRef<HTMLButtonElement>(null);
   const selectionCommitted = useRef(false);
@@ -127,13 +151,16 @@ function ProductLookupDialog({
     },
     {
       query: {
+        ...catalogCache,
         enabled:
           !priceInvalid && (!appliedFilters.retailPrice || validPrice(appliedFilters.retailPrice)),
       },
     },
   );
   const details = useQueries({
-    queries: (products.data?.items ?? []).map((p) => getGetProductQueryOptions(p.id)),
+    queries: (products.data?.items ?? []).map((p) =>
+      getGetProductQueryOptions(p.id, { query: catalogCache }),
+    ),
   });
   const rows: LookupRow[] = details.flatMap(({ data }) =>
     data?.status === 'ACTIVE'
@@ -183,7 +210,7 @@ function ProductLookupDialog({
       : '';
   const current = query.trim() === search && filterKey === appliedKey;
   const loading =
-    !priceInvalid && (!current || products.isFetching || details.some((d) => d.isPending));
+    !priceInvalid && (!current || products.isPending || details.some((d) => d.isPending));
   const failure = products.error ?? details.find((d) => d.error)?.error;
   const inventory = useQueries({
     queries:
@@ -203,16 +230,14 @@ function ProductLookupDialog({
     const barcode = row.variant.barcodes.find(
       (b) => b.barcode === search || b.barcode === appliedFilters.barcode,
     );
+    const unitId =
+      row.variant.id === selectedRow?.variant.id && selectedUnit
+        ? selectedUnit
+        : (barcode?.unitId ?? null);
     add(
-      {
-        variantId: row.variant.id,
-        unitId:
-          row.variant.id === selectedRow?.variant.id && selectedUnit
-            ? selectedUnit
-            : (barcode?.unitId ?? null),
-        quantity: '1',
-      },
+      { variantId: row.variant.id, unitId, quantity: '1' },
       `${row.product.name} · ${row.variant.sku}`,
+      packRetailPrice(row.product, row.variant.currentPrices.retail, unitId, minorUnits),
     );
     onClose();
   }
@@ -252,7 +277,7 @@ function ProductLookupDialog({
       <DialogContent
         title={stock ? 'Stock lookup (F6)' : 'Product lookup (F1)'}
         description="Search all fields or filter individual columns (combine filters). ↑/↓ select · Enter adds · PgUp/PgDn browse · Esc closes."
-        className="!max-w-[1100px] !w-[calc(100vw-2rem)] !h-[min(84dvh,720px)] !overflow-hidden gap-2"
+        className="!max-w-[1200px] !w-[calc(100vw-2rem)] !h-[min(88dvh,760px)] !overflow-hidden !gap-3 p-4"
         onCloseAutoFocus={(e) => e.preventDefault()}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -290,7 +315,7 @@ function ProductLookupDialog({
           }
         }}
       >
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2">
           <Input
             ref={searchRef}
             aria-label="Lookup barcode, description or price"
@@ -307,6 +332,7 @@ function ProductLookupDialog({
           <Button
             size="sm"
             variant="outline"
+            className="h-9 whitespace-nowrap"
             onClick={() => {
               setQuery('');
               setFilters(emptyFilters);
@@ -320,6 +346,7 @@ function ProductLookupDialog({
           <Button
             size="sm"
             variant="outline"
+            className="h-9 whitespace-nowrap"
             onClick={() => {
               setSort('relevance');
               setRowPage(0);
@@ -328,8 +355,22 @@ function ProductLookupDialog({
           >
             Relevance
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 whitespace-nowrap"
+            disabled={products.isFetching || details.some((d) => d.isFetching) || units.isFetching}
+            onClick={() =>
+              void invalidatePaths(
+                queryClient,
+                stock ? ['/products', '/units', '/inventory'] : ['/products', '/units'],
+              )
+            }
+          >
+            Refresh
+          </Button>
         </div>
-        <div className="flex shrink-0 justify-between text-xs text-muted-foreground">
+        <div className="flex shrink-0 flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
           <span>Retail price per base unit · customer and pack pricing confirmed in cart.</span>
           {stock && (
             <span>On-hand stock in selling warehouse (base units, not sellable availability).</span>
@@ -340,24 +381,28 @@ function ProductLookupDialog({
             {problemMessage(failure)}
           </p>
         )}
-        <div className="min-h-0 flex-1 overflow-auto rounded border">
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-md border">
           <table
             aria-label={stock ? 'Stock lookup results' : 'Product lookup results'}
-            className="w-full text-sm"
+            className="w-full min-w-[560px] table-fixed border-separate border-spacing-0 text-sm"
           >
-            <thead className="sticky top-0 bg-muted text-left text-xs">
+            <colgroup>
+              <col className="w-[27%]" />
+              <col />
+              <col className="w-[144px]" />
+              {stock && <col className="w-[104px]" />}
+              <col className="w-[76px]" />
+            </colgroup>
+            <thead className="sticky top-0 z-10 bg-muted text-left text-xs">
               <tr>
-                <th className="p-2" scope="col">
+                <th className="px-3 pt-2 pb-1 font-semibold" scope="col">
                   SKU / barcode
                 </th>
-                <th className="p-2" scope="col">
-                  Product
-                </th>
-                <th className="p-2" scope="col">
-                  Description
+                <th className="px-3 pt-2 pb-1 font-semibold" scope="col">
+                  Product / description
                 </th>
                 <th
-                  className="p-2 text-right"
+                  className="px-3 pt-2 pb-1 text-right font-semibold"
                   scope="col"
                   aria-sort={
                     sort === 'relevance' ? 'none' : sort === 'asc' ? 'ascending' : 'descending'
@@ -365,7 +410,7 @@ function ProductLookupDialog({
                 >
                   <button
                     type="button"
-                    className="underline"
+                    className="whitespace-nowrap underline"
                     onClick={() => {
                       setSort(sort === 'asc' ? 'desc' : 'asc');
                       setRowPage(0);
@@ -376,17 +421,18 @@ function ProductLookupDialog({
                   </button>
                 </th>
                 {stock && (
-                  <th scope="col" className="p-2 text-right">
+                  <th scope="col" className="px-3 pt-2 pb-1 text-right font-semibold">
                     Stock qty
                   </th>
                 )}
-                <th scope="col" className="p-2">
-                  Add
+                <th scope="col" className="px-2 pt-2 pb-1 text-center font-semibold">
+                  Action
                 </th>
               </tr>
-              <tr>
-                <th className="px-2 pb-2">
+              <tr className="font-normal">
+                <td className="border-b px-3 pb-2">
                   <Input
+                    className="h-8 text-xs font-normal"
                     aria-label="Filter barcode or SKU"
                     placeholder="Any digits, e.g. 1234"
                     value={filters.barcode}
@@ -394,10 +440,10 @@ function ProductLookupDialog({
                     onChange={(e) => setFilters((f) => ({ ...f, barcode: e.target.value }))}
                     autoComplete="off"
                   />
-                </th>
-                <th />
-                <th className="px-2 pb-2">
+                </td>
+                <td className="border-b px-3 pb-2">
                   <Input
+                    className="h-8 text-xs font-normal"
                     aria-label="Filter description"
                     placeholder="Name / description"
                     value={filters.description}
@@ -405,8 +451,8 @@ function ProductLookupDialog({
                     onChange={(e) => setFilters((f) => ({ ...f, description: e.target.value }))}
                     autoComplete="off"
                   />
-                </th>
-                <th className="px-2 pb-2">
+                </td>
+                <td className="border-b px-3 pb-2">
                   <Input
                     aria-label="Filter retail price"
                     placeholder="Exact price"
@@ -416,29 +462,29 @@ function ProductLookupDialog({
                     aria-invalid={priceInvalid}
                     onChange={(e) => setFilters((f) => ({ ...f, retailPrice: e.target.value }))}
                     autoComplete="off"
-                    className="text-right"
+                    className="h-8 text-right text-xs font-normal tabular-nums"
                   />
-                </th>
-                {stock && <th />}
-                <th />
+                </td>
+                {stock && <td className="border-b" />}
+                <td className="border-b" />
               </tr>
             </thead>
             <tbody>
               {priceInvalid ? (
                 <tr>
-                  <td colSpan={stock ? 6 : 5} className="p-4 text-destructive" role="status">
+                  <td colSpan={stock ? 5 : 4} className="p-4 text-destructive" role="status">
                     Enter a valid non-negative exact price.
                   </td>
                 </tr>
               ) : loading ? (
                 <tr>
-                  <td colSpan={stock ? 6 : 5} className="p-4 text-muted-foreground" role="status">
+                  <td colSpan={stock ? 5 : 4} className="p-4 text-muted-foreground" role="status">
                     Searching products…
                   </td>
                 </tr>
               ) : !failure && !visible.length ? (
                 <tr>
-                  <td colSpan={stock ? 6 : 5} className="p-4 text-muted-foreground">
+                  <td colSpan={stock ? 5 : 4} className="p-4 text-muted-foreground">
                     No matching active variants.
                   </td>
                 </tr>
@@ -446,30 +492,51 @@ function ProductLookupDialog({
                 visible.map((row, i) => (
                   <tr
                     key={row.variant.id}
-                    className={`border-t ${i === selected ? 'bg-primary/10' : 'hover:bg-muted/40'}`}
+                    className={`h-14 ${i === selected ? 'bg-primary/10' : 'hover:bg-muted/40'}`}
                     onClick={() => setActive(i)}
                     onDoubleClick={() => select(row)}
                   >
-                    <td className="p-2">
-                      <span className="font-medium">{row.variant.sku}</span>
-                      <p className="max-w-48 break-all text-xs text-muted-foreground">
+                    <td className="border-b px-3 py-1.5">
+                      <p className="truncate font-medium" title={row.variant.sku}>
+                        {row.variant.sku}
+                      </p>
+                      <p
+                        className="truncate text-xs text-muted-foreground"
+                        title={row.variant.barcodes.map((b) => b.barcode).join(', ')}
+                      >
                         {row.variant.barcodes.map((b) => b.barcode).join(', ') || '—'}
                       </p>
                     </td>
-                    <td className="p-2">
-                      {row.product.name}
-                      <p className="text-xs text-muted-foreground">{row.variant.name}</p>
+                    <td className="border-b px-3 py-1.5">
+                      <p className="truncate font-medium" title={row.product.name}>
+                        {row.product.name}
+                      </p>
+                      <p
+                        className="truncate text-xs text-muted-foreground"
+                        title={[row.variant.name, row.product.description]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      >
+                        {[row.variant.name, row.product.description]
+                          .filter(
+                            (v, index, all) =>
+                              v && v !== row.product.name && all.indexOf(v) === index,
+                          )
+                          .join(' · ')}
+                      </p>
                     </td>
-                    <td className="max-w-md p-2 text-muted-foreground">
-                      {row.product.description || '—'}
-                    </td>
-                    <td className="p-2 text-right font-medium tabular-nums">
+                    <td className="border-b px-3 py-1.5 text-right font-medium tabular-nums">
                       {formatAmount(row.variant.currentPrices.retail)}
                     </td>
-                    {stock && <td className="p-2 text-right tabular-nums">{stockText(row, i)}</td>}
-                    <td className="p-2">
+                    {stock && (
+                      <td className="border-b px-3 py-1.5 text-right tabular-nums">
+                        {stockText(row, i)}
+                      </td>
+                    )}
+                    <td className="border-b px-2 py-1.5 text-center">
                       <Button
                         size="sm"
+                        className="h-8 w-full"
                         variant={i === selected ? 'default' : 'outline'}
                         ref={i === selected ? rowRef : undefined}
                         disabled={!!failure}
@@ -486,7 +553,7 @@ function ProductLookupDialog({
             </tbody>
           </table>
         </div>
-        <div className="flex shrink-0 items-center justify-between gap-2 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
           <label className="flex items-center gap-2">
             Sale unit{' '}
             <NativeSelect
@@ -510,8 +577,9 @@ function ProductLookupDialog({
             </NativeSelect>
           </label>
           <span>
-            Product page {page}/{maxPage} · variant page {shownPage + 1}/{lastRowPage + 1} · price
-            sorting within product page
+            Page {page}/{maxPage}
+            {lastRowPage > 0 && ` · variants ${shownPage + 1}/${lastRowPage + 1}`}
+            {sort !== 'relevance' && ' · price sort within page'}
           </span>
           <div className="flex gap-2">
             <Button
@@ -551,6 +619,7 @@ export function PosProductLookup({
   scanRef,
   onScanPending,
   warehouseId,
+  minorUnits,
   mode,
   setMode,
 }: {
@@ -559,6 +628,7 @@ export function PosProductLookup({
   scanRef: RefObject<HTMLInputElement | null>;
   onScanPending: (pending: boolean) => void;
   warehouseId: string;
+  minorUnits: number;
   mode: LookupMode | null;
   setMode: (mode: LookupMode | null) => void;
 }) {
@@ -608,9 +678,27 @@ export function PosProductLookup({
         try {
           const hit = await lookupBarcode({ code: value }, { signal: abort.signal });
           if (abort.signal.aborted) return;
+          let catalogPrice: string | null = null;
+          if (hit.retailPrice !== null) {
+            if (hit.unitId !== null) {
+              catalogPrice = new ExactDecimal(hit.retailPrice)
+                .times(hit.unitFactor)
+                .toFixed(minorUnits);
+            } else {
+              // A null barcode unit uses the product's sale default, which may be a pack.
+              // Metadata failure must not discard a valid scan.
+              const product = await getProduct(hit.productId, { signal: abort.signal }).catch(
+                () => null,
+              );
+              if (product)
+                catalogPrice = packRetailPrice(product, hit.retailPrice, null, minorUnits);
+            }
+          }
+          if (abort.signal.aborted) return;
           latest.current.add(
             { variantId: hit.variantId, unitId: hit.unitId, quantity: '1' },
             `${hit.productName} · ${hit.sku}`,
+            catalogPrice,
           );
         } catch (e) {
           if (abort.signal.aborted) return;
@@ -693,9 +781,10 @@ export function PosProductLookup({
             mode={mode}
             initialQuery={scan}
             warehouseId={warehouseId}
+            minorUnits={minorUnits}
             onClose={close}
-            add={(line, label) => {
-              add(line, label);
+            add={(line, label, catalogPrice) => {
+              add(line, label, catalogPrice);
               setScan('');
               setError('');
             }}

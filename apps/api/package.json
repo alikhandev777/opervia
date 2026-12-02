@@ -15,6 +15,7 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "seed:dev": "node --env-file-if-exists=../../.env dist/cli/seed-dev.js",
+    "repair:pos-walk-in": "node --env-file-if-exists=../../.env dist/cli/repair-pos-walk-in.js",
     "seed:cosmetics": "node --env-file-if-exists=../../.env dist/cli/seed-cosmetics.js"
   },
   "devDependencies": {

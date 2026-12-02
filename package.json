@@ -25,6 +25,7 @@
     "db:generate": "pnpm --filter @erp/db run db:generate",
     "db:migrate": "pnpm --filter @erp/db run db:migrate",
     "db:seed": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run seed:dev",
+    "db:repair:pos-walk-in": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run repair:pos-walk-in",
     "db:seed:cosmetics": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run seed:cosmetics",
     "db:local": "node scripts/local-postgres.ts",
     "db:backup": "node --env-file-if-exists=.env scripts/db-backup.ts",

@@ -1467,11 +1467,11 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
-    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"expectedRevision","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
       params: z.DeleteHeldCartParams,
-      query: null,
+      query: z.DeleteHeldCartQueryParams,
       header: null,
       body: null,
       response: null,

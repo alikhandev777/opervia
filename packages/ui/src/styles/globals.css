@@ -1,7 +1,7 @@
 /*
  * @erp/ui design tokens. Import AFTER `@import "tailwindcss";` in the app stylesheet.
  * All brand values live in CSS variables so the theme can be swapped without code changes.
- * Original palette (not derived from any existing ERP product).
+ * Zinc workspace neutrals with a primary-teal light sidebar and dark green dark sidebar.
  */
 @source "../";
 
@@ -9,19 +9,29 @@
 
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.985 0.002 247);
-  --foreground: oklch(0.21 0.02 257);
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.21 0.006 285.885);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 257);
-  --muted: oklch(0.955 0.006 247);
-  --muted-foreground: oklch(0.5 0.02 257);
-  --border: oklch(0.91 0.008 247);
-  --input: oklch(0.88 0.01 247);
+  --card-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.442 0.017 285.786);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.871 0.006 286.286);
+  /* Match the light-mode primary action button exactly. */
+  --sidebar: var(--primary);
+  --sidebar-hover: #005b63;
+  --sidebar-active: #00454d;
+  --sidebar-foreground: #ffffff;
+  --sidebar-muted-foreground: #e0f4f5;
+  --sidebar-active-foreground: #ffffff;
+  --sidebar-icon: #d1f5f7;
+  --sidebar-border: #81c2c5;
+  --sidebar-control: #00545c;
   --ring: oklch(0.55 0.14 200);
   --primary: oklch(0.47 0.11 200);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.94 0.012 220);
-  --secondary-foreground: oklch(0.26 0.03 240);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.274 0.006 286.033);
   --success: oklch(0.55 0.13 155);
   --success-foreground: oklch(0.99 0 0);
   --warning: oklch(0.74 0.15 75);
@@ -33,21 +43,30 @@
 }
 
 .dark {
-  --background: oklch(0.17 0.015 257);
-  --foreground: oklch(0.95 0.005 247);
-  --card: oklch(0.21 0.017 257);
-  --card-foreground: oklch(0.95 0.005 247);
-  --muted: oklch(0.25 0.017 257);
-  --muted-foreground: oklch(0.7 0.015 257);
-  --border: oklch(0.3 0.017 257);
-  --input: oklch(0.34 0.017 257);
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --border: oklch(0.37 0.013 285.805);
+  --input: oklch(0.442 0.017 285.786);
+  --sidebar: #172b24;
+  --sidebar-hover: #244439;
+  --sidebar-active: #297553;
+  --sidebar-foreground: #e7f5eb;
+  --sidebar-muted-foreground: #bad4c5;
+  --sidebar-active-foreground: #ffffff;
+  --sidebar-icon: #8ed9b0;
+  --sidebar-border: #365b49;
+  --sidebar-control: #20392e;
   --ring: oklch(0.68 0.12 200);
   --primary: oklch(0.68 0.12 200);
-  --primary-foreground: oklch(0.17 0.015 257);
-  --secondary: oklch(0.28 0.02 240);
-  --secondary-foreground: oklch(0.93 0.01 240);
+  --primary-foreground: oklch(0.141 0.005 285.823);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.967 0.001 286.375);
   --success: oklch(0.68 0.14 155);
-  --success-foreground: oklch(0.17 0.015 257);
+  --success-foreground: oklch(0.141 0.005 285.823);
   --warning: oklch(0.78 0.14 75);
   --warning-foreground: oklch(0.2 0.03 70);
   --destructive: oklch(0.65 0.19 27);
@@ -63,6 +82,15 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-icon: var(--sidebar-icon);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-control: var(--sidebar-control);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);

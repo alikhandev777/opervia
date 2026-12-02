@@ -219,6 +219,15 @@ export class PartiesRepository {
     return row ?? null;
   }
 
+  async walkInProfiles(tx: TransactionContext, orgId: string) {
+    return tx
+      .select()
+      .from(parties)
+      .where(and(eq(parties.orgId, orgId), eq(parties.isWalkIn, true)))
+      .orderBy(asc(parties.id))
+      .for('update');
+  }
+
   async walkInId(db: Db, orgId: string) {
     const [row] = await db
       .select({ id: parties.id })

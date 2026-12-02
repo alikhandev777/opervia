@@ -1,0 +1,9 @@
+# POS cart sizing, refresh recovery and walk-in repair
+
+- Baseline: `opervia-main (3).zip` with `opervia-pos-layout-price-fix-v2.patch`.
+- The cashier layout measures header/footer height and fits compact 36px rows into the available space. Long carts continue to page rather than scrolling the whole workstation.
+- When a quote is unavailable, retail/unit estimates and line discounts are display-only. The summary explicitly marks the estimate and tax as unconfirmed; payment still requires a fresh server quote.
+- The active cart is saved in per-tab session storage keyed by authenticated user, organization, branch and warehouse. Refresh restores draft inputs, not price authority. A pending checkout is saved before dispatch and retried with its original identity and exact payload. Do not enter card credentials in payment reference fields. This is refresh recovery, not cross-device or durable offline payment recovery. Closing the tab or clearing browser storage can lose unheld drafts. For lasting storage use Hold.
+- Held carts are persisted by the existing API; refresh does not delete them. The earlier registerless schema migration `0016_shiftless_pos` must have been applied for the warehouse-based held-cart query. A generic API 500 alone cannot prove that the migration is missing; use server logs/trace ID if it persists.
+- Run `pnpm db:repair:pos-walk-in` with explicit `POS_ORG_CODE` and `POS_OPERATOR_EMAIL` on a development database. The CLI verifies organization-wide parties.manage and creates a paid-only walk-in or reactivates an existing valid one; it refuses ambiguous or conflicting records. Writes are audited, no financial entries are posted. Existing stock is untouched.
+- Added storage unit tests, PostgreSQL repair integration test and browser refresh/hold/three-row regression steps. Architecture and TypeScript parser checks run; full runtime and browser tests require the pinned local toolchain.

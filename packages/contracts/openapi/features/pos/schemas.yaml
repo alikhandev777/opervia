@@ -266,6 +266,7 @@ PosCheckoutRequest:
       }
     quoteVersion: { type: string, pattern: '^[a-f0-9]{64}$' }
     heldCartId: *nullableUuid
+    heldCartRevision: { type: string, pattern: '^[a-f0-9]{64}$' }
     lines:
       {
         type: array,
@@ -278,7 +279,7 @@ PosCheckoutRequest:
 HeldCart:
   type: object
   additionalProperties: false
-  required: [id, registerId, label, cart, createdAt]
+  required: [id, registerId, label, cart, createdAt, revision]
   properties:
     id: *uuid
     registerId: *nullableUuid
@@ -286,6 +287,7 @@ HeldCart:
     label: { type: string }
     cart: { $ref: '#/HeldCartPayload' }
     createdAt: *ts
+    revision: { type: string, pattern: '^[a-f0-9]{64}$' }
 HeldCartList:
   type: object
   additionalProperties: false
@@ -293,7 +295,7 @@ HeldCartList:
   properties:
     items: { type: array, items: { $ref: '#/HeldCart' } }
 HoldCartRequest:
-  description: Provide exactly one of warehouseId or legacy registerId.
+  description: Provide exactly one of warehouseId or legacy registerId. To update an existing held draft, supply both replaceHeldCartId and expectedRevision.
   type: object
   additionalProperties: false
   required: [label, cart]
@@ -301,6 +303,8 @@ HoldCartRequest:
     registerId: *uuid
     warehouseId: *uuid
     label: { type: string, minLength: 1, maxLength: 100 }
+    replaceHeldCartId: *uuid
+    expectedRevision: { type: string, pattern: '^[a-f0-9]{64}$' }
     cart: { $ref: '#/HeldCartPayload' }
 
 HeldCartPayload:

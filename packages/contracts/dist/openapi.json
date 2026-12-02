@@ -10294,7 +10294,7 @@
         "tags": [
           "pos"
         ],
-        "summary": "Hold a cart (draft only; no stock reservation)",
+        "summary": "Hold or update a cart (draft only; no stock reservation)",
         "x-erp-permissions": [
           "pos.sell"
         ],
@@ -10371,6 +10371,15 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/Id"
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
@@ -24428,6 +24437,10 @@
             ],
             "format": "uuid"
           },
+          "heldCartRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
           "lines": {
             "type": "array",
             "minItems": 1,
@@ -24483,7 +24496,8 @@
           "registerId",
           "label",
           "cart",
-          "createdAt"
+          "createdAt",
+          "revision"
         ],
         "properties": {
           "id": {
@@ -24511,6 +24525,10 @@
           },
           "createdAt": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         }
       },
@@ -24530,7 +24548,7 @@
         }
       },
       "HoldCartRequest": {
-        "description": "Provide exactly one of warehouseId or legacy registerId.",
+        "description": "Provide exactly one of warehouseId or legacy registerId. To update an existing held draft, supply both replaceHeldCartId and expectedRevision.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -24548,6 +24566,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "replaceHeldCartId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           },
           "cart": {
             "$ref": "#/components/schemas/HeldCartPayload"

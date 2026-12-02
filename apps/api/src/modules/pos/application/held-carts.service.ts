@@ -9,7 +9,7 @@ import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
 import { CatalogRepository } from '../../catalog/public.ts';
 import { PartiesService } from '../../parties/public.ts';
 import { requireLocation, terminalWarehouse } from './terminal-location.ts';
-import { PosRepository } from '../infrastructure/pos.repository.ts';
+import { heldCartRevision, PosRepository } from '../infrastructure/pos.repository.ts';
 
 const present = (row: typeof posHeldCarts.$inferSelect): HeldCart => ({
   id: row.id,
@@ -18,6 +18,7 @@ const present = (row: typeof posHeldCarts.$inferSelect): HeldCart => ({
   label: row.label,
   cart: row.cart as HeldCart['cart'],
   createdAt: row.createdAt.toISOString(),
+  revision: heldCartRevision(row),
 });
 
 /** Held carts are unpriced draft inputs only; they never reserve stock or post a journal. */
@@ -155,24 +156,48 @@ export class HeldCartsService {
           'Forbidden',
           'Discounts require pos.discount.',
         );
-      const row = await this.repo.insertHeldCart(tx, {
-        orgId,
-        registerId: input.registerId ?? null,
-        warehouseId: input.warehouseId ?? null,
-        label,
-        cart: {
-          lines,
-          customerId: customerId ?? null,
-          ...(orderDiscount === undefined ? {} : { orderDiscount }),
-        },
-        createdBy: auth.userId,
-      });
+      if (Boolean(input.replaceHeldCartId) !== Boolean(input.expectedRevision))
+        throw AppError.unprocessable(
+          'INVALID_CART',
+          'Updating a held cart requires its ID and revision.',
+        );
+      const payload = {
+        lines,
+        customerId: customerId ?? null,
+        ...(orderDiscount === undefined ? {} : { orderDiscount }),
+      };
+      let row: typeof posHeldCarts.$inferSelect;
+      if (input.replaceHeldCartId) {
+        const existing = await this.repo.lockHeldCart(tx, auth, input.replaceHeldCartId);
+        if (
+          !existing ||
+          existing.cart.createdBy !== auth.userId ||
+          existing.cart.registerId !== (input.registerId ?? null) ||
+          existing.cart.warehouseId !== (input.warehouseId ?? null)
+        )
+          throw AppError.notFound('Held cart');
+        if (heldCartRevision(existing.cart) !== input.expectedRevision)
+          throw AppError.conflict(
+            'STALE_VERSION',
+            'Held cart changed. Recall the latest draft before updating.',
+          );
+        row = await this.repo.updateHeldCart(tx, orgId, existing.cart.id, label, payload);
+      } else {
+        row = await this.repo.insertHeldCart(tx, {
+          orgId,
+          registerId: input.registerId ?? null,
+          warehouseId: input.warehouseId ?? null,
+          label,
+          cart: payload,
+          createdBy: auth.userId,
+        });
+      }
       await this.audit.record(tx, {
         orgId,
         branchId,
         actorUserId: auth.userId,
         correlationId: auth.requestId ?? null,
-        action: 'pos.cart.held',
+        action: input.replaceHeldCartId ? 'pos.cart.updated' : 'pos.cart.held',
         entityType: 'pos_held_cart',
         entityId: row.id,
       });
@@ -180,10 +205,15 @@ export class HeldCartsService {
     });
   }
 
-  delete(auth: OrgAuthContext, id: string): Promise<void> {
+  delete(auth: OrgAuthContext, id: string, expectedRevision?: string): Promise<void> {
     return this.uow.run(async (tx) => {
       const row = await this.repo.deleteHeldCart(tx, auth, id);
       if (!row) throw AppError.notFound('Held cart');
+      if (expectedRevision && heldCartRevision(row.cart) !== expectedRevision)
+        throw AppError.conflict(
+          'STALE_VERSION',
+          'Held cart changed. Recall the latest draft before deleting.',
+        );
       await this.audit.record(tx, {
         orgId: auth.organizationId,
         branchId: row.branchId,

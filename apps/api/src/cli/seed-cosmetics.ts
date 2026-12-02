@@ -8,7 +8,11 @@ import { AppModule } from '../app.ts';
 import { loadConfig } from '../core/config/app-config.ts';
 import { UnitOfWork } from '../core/db/unit-of-work.ts';
 import type { OrgAuthContext } from '../core/security/auth-context.ts';
-import { CatalogMastersService, CatalogRepository, ProductsService } from '../modules/catalog/public.ts';
+import {
+  CatalogMastersService,
+  CatalogRepository,
+  ProductsService,
+} from '../modules/catalog/public.ts';
 import { RolesRepository } from '../modules/roles/public.ts';
 import { cosmeticBrands, cosmeticCategories, cosmeticProducts } from './cosmetics-catalog.ts';
 
@@ -30,9 +34,10 @@ try {
     throw new Error('Choose an existing active PKR organization. No organization was created.');
   }
   const orgId = org.id;
-  const [user] = await db.select({ id: users.id }).from(users).where(
-    and(eq(users.emailNormalized, email), eq(users.status, 'ACTIVE')),
-  );
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.emailNormalized, email), eq(users.status, 'ACTIVE')));
   if (!user) throw new Error('Choose an existing active operator.');
   const roles = app.get(RolesRepository, { strict: false });
   const permissions = new Set(await roles.effectivePermissions(db, orgId, user.id, null));
@@ -52,7 +57,10 @@ try {
   const repository = app.get(CatalogRepository, { strict: false });
   const masters = app.get(CatalogMastersService, { strict: false });
   const products = app.get(ProductsService, { strict: false });
-  const [piece] = await db.select().from(units).where(and(eq(units.orgId, orgId), eq(units.code, 'PCS')));
+  const [piece] = await db
+    .select()
+    .from(units)
+    .where(and(eq(units.orgId, orgId), eq(units.code, 'PCS')));
   if (!piece || piece.status !== 'ACTIVE' || piece.decimals !== 0) {
     throw new Error('The organization needs an active whole-piece PCS unit.');
   }
@@ -63,19 +71,30 @@ try {
     const bySku = await repository.lookup(db, orgId, item.sku);
     const byBarcode = await repository.lookup(db, orgId, item.barcode);
     if (bySku || byBarcode) {
-      if (bySku?.matchedBy !== 'SKU' || byBarcode?.matchedBy !== 'BARCODE' ||
-          bySku.variant.id !== byBarcode.variant.id) {
-        throw new Error(`Catalog collision for ${item.sku} / ${item.barcode}. Resolve it before retrying.`);
+      if (
+        bySku?.matchedBy !== 'SKU' ||
+        byBarcode?.matchedBy !== 'BARCODE' ||
+        bySku.variant.id !== byBarcode.variant.id
+      ) {
+        throw new Error(
+          `Catalog collision for ${item.sku} / ${item.barcode}. Resolve it before retrying.`,
+        );
       }
       existing.add(item.sku);
     }
   }
 
-  async function ensureMaster(kind: 'brand' | 'category', code: string, name: string): Promise<string> {
+  async function ensureMaster(
+    kind: 'brand' | 'category',
+    code: string,
+    name: string,
+  ): Promise<string> {
     const table = kind === 'brand' ? brands : categories;
     // Only scoped reads; all master creation and auditing use the existing application service.
-    const rows = await db.select({ id: table.id, code: table.code, name: table.name, status: table.status })
-      .from(table).where(eq(table.orgId, orgId));
+    const rows = await db
+      .select({ id: table.id, code: table.code, name: table.name, status: table.status })
+      .from(table)
+      .where(eq(table.orgId, orgId));
     const byCode = rows.find((row) => row.code === code);
     const byName = rows.filter((row) => row.name.trim().toLowerCase() === name.toLowerCase());
     if (byCode && byCode.name.trim().toLowerCase() !== name.toLowerCase()) {
@@ -129,8 +148,12 @@ try {
     await products.create(auth, body as Parameters<ProductsService['create']>[1]);
     created++;
   }
-  console.log(`[cosmetics] ${created} created, ${existing.size} unchanged, ${cosmeticProducts.length} total.`);
-  console.log('[cosmetics] Stock remains unchanged. Review the optional opening-stock CSV separately.');
+  console.log(
+    `[cosmetics] ${created} created, ${existing.size} unchanged, ${cosmeticProducts.length} total.`,
+  );
+  console.log(
+    '[cosmetics] Stock remains unchanged. Review the optional opening-stock CSV separately.',
+  );
 } finally {
   await app.close();
 }

@@ -579,6 +579,83 @@ export class PartiesService {
     return party;
   }
 
+  /** Explicit maintenance operation for legacy organizations missing their paid-only walk-in. */
+  repairWalkIn(auth: OrgAuthContext): Promise<{ id: string; created: boolean }> {
+    if (!auth.permissions.has('parties.manage') || auth.branchId !== null)
+      throw new AppError(
+        403,
+        'PERMISSION_DENIED',
+        'Forbidden',
+        'Organization-wide parties.manage is required.',
+      );
+    return this.uow.run(async (tx) => {
+      const orgId = auth.organizationId;
+      const profiles = await this.repository.walkInProfiles(tx, orgId);
+      if (profiles.length > 1)
+        throw AppError.conflict(
+          'WALK_IN_INVALID',
+          'Multiple walk-in profiles require manual review.',
+        );
+      const existing = profiles[0];
+      if (existing) {
+        const customer = await this.repository.customerForSale(tx, orgId, existing.id, true);
+        if (!customer || !customer.isWalkIn || !new ExactDecimal(customer.creditLimit).isZero())
+          throw AppError.conflict(
+            'WALK_IN_INVALID',
+            'Existing walk-in profile requires manual review.',
+          );
+        if (existing.status !== 'ACTIVE') {
+          await this.repository.updateParty(tx, orgId, existing.id, existing.version, {
+            status: 'ACTIVE',
+          });
+          await this.audit.record(tx, {
+            orgId,
+            actorUserId: auth.userId,
+            correlationId: auth.requestId ?? null,
+            action: 'customer.walk_in.reactivated',
+            entityType: 'party',
+            entityId: existing.id,
+          });
+        }
+        return { id: existing.id, created: false };
+      }
+      // The unique organization/code constraint prevents duplicate concurrent repair attempts.
+      // Never convert or overwrite an existing named or inactive customer.
+      let party;
+      try {
+        party = await this.repository.insertParty(tx, {
+          orgId,
+          code: 'WALK-IN',
+          name: 'Walk-in customer',
+          isCustomer: true,
+          isWalkIn: true,
+        });
+      } catch (error) {
+        if (isPgError(error, PG.uniqueViolation, 'parties_org_code_uq'))
+          throw AppError.conflict(
+            'WALK_IN_CODE_EXISTS',
+            'WALK-IN already exists; review its status and profile before repair.',
+          );
+        throw error;
+      }
+      await this.repository.upsertCustomerProfile(tx, {
+        orgId,
+        partyId: party.id,
+        customerType: 'RETAIL',
+        creditLimit: '0',
+      });
+      await this.audit.record(tx, {
+        orgId,
+        actorUserId: auth.userId,
+        correlationId: auth.requestId ?? null,
+        action: 'customer.walk_in.repaired',
+        entityType: 'party',
+        entityId: party.id,
+      });
+      return { id: party.id, created: true };
+    });
+  }
+
   /** Default credit terms and the walk-in customer (inside the provisioning transaction). */
   async provisionDefaults(tx: TransactionContext, orgId: string) {
     await this.repository.insertCreditTerm(tx, {

@@ -10,18 +10,124 @@
   display: none;
 }
 
-/* Cashier workstation: fit the cart and payment controls into one desktop viewport.
- * Large carts and split payments use paging, not independent scroll containers.
- * Keep the normal accessible document flow on narrow/very short screens. */
+/* Small windows retain a natural page flow. The desktop terminal instead uses a
+ * bounded workspace: only the cart body grows/scrolls as products are added. */
+.pos-main {
+  overflow-y: auto;
+}
+.pos-terminal,
+.pos-workspace {
+  flex: 1 0 auto;
+}
+.pos-cart-scroll {
+  overflow-x: auto;
+}
+.pos-cart-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.pos-cart-table thead,
+.pos-cart-table tfoot {
+  background: var(--muted);
+}
+.pos-cart-spacer {
+  display: none;
+}
+.pos-cart-table tbody td {
+  padding-block: 3px;
+}
+.pos-cart-table tbody [data-slot='input'],
+.pos-cart-table tbody input {
+  height: 28px;
+  min-height: 28px;
+}
+.pos-cart-table tbody button {
+  min-height: 28px;
+  padding-block: 2px;
+}
+.pos-cart-table tbody tr:not(.pos-cart-spacer) {
+  height: 36px;
+}
+.pos-cart-table tbody td p {
+  line-height: 14px;
+}
+/* Reserve exactly the same metadata and status lines before/during/after a quote. */
+.pos-cart-meta {
+  min-height: 14px;
+}
+.pos-total-status {
+  min-height: 14px;
+  line-height: 14px;
+}
+.pos-net-total > p:first-child {
+  min-height: 20px;
+  line-height: 20px;
+}
+.pos-net-total > p:last-child {
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (min-width: 1024px) and (min-height: 580px) {
   .pos-main {
     height: 100dvh;
+    overflow: hidden;
   }
-  .pos-terminal {
+  .pos-terminal,
+  .pos-workspace {
+    flex: 1 1 0%;
     min-height: 0;
   }
   .pos-workspace {
     grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .pos-cart-column {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pos-cart-column > :not(.pos-cart-card) {
+    flex-shrink: 0;
+  }
+  .pos-cart-card {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pos-cart-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 26px;
+  }
+  /* One semantic table preserves column alignment. The filler row absorbs any
+   * remaining height; sticky header/footer stay visible even in a long cart. */
+  .pos-cart-table {
+    height: 100%;
+  }
+  .pos-cart-table thead,
+  .pos-cart-table tfoot {
+    position: sticky;
+    z-index: 2;
+  }
+  .pos-cart-table thead {
+    top: 0;
+  }
+  .pos-cart-table tfoot {
+    bottom: 0;
+  }
+  .pos-cart-table thead tr,
+  .pos-cart-table tfoot tr {
+    height: 26px;
+  }
+  .pos-cart-table .pos-cart-spacer {
+    display: table-row;
+    height: auto;
+  }
+  .pos-cart-table .pos-cart-spacer td {
+    padding: 0;
+    border: 0;
   }
   .pos-terminal [data-slot='label'] {
     font-size: 0.75rem;
@@ -45,30 +151,41 @@
   .pos-terminal table [data-slot='input'] {
     padding-inline: 0.25rem;
   }
-  .pos-terminal table td[colspan='9'] {
+  .pos-terminal table td[colspan='9']:not(.pos-cart-spacer td) {
     padding: 0.75rem;
   }
-  .pos-terminal [aria-label='Sale totals and payment'] {
-    align-self: stretch;
-  }
-}
-@media (max-width: 1023px), (max-height: 579px) {
-  .pos-main {
+  /* Fixed-size right column. Overflow is only needed for exceptional long
+   * payment forms (e.g. many split tenders), never because the cart grows. */
+  .pos-summary {
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
   }
-  .pos-workspace {
-    display: flex;
-    flex-direction: column;
+  .pos-summary::-webkit-scrollbar {
+    display: none;
   }
-  .pos-workspace > div > [data-slot='card']:has(table) {
-    min-height: 220px;
-  }
-}
-@media (min-width: 1024px) and (min-height: 580px) and (max-height: 680px) {
   .pos-summary-lines {
     grid-template-columns: minmax(0, 1fr) auto;
     line-height: 1rem;
   }
+  .pos-net-total > p:last-child {
+    font-size: 1.75rem;
+  }
+}
+@media (max-width: 1023px), (max-height: 579px) {
+  .pos-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+  .pos-cart-card {
+    min-height: 160px;
+  }
+  .pos-summary {
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 1024px) and (min-height: 580px) and (max-height: 680px) {
   .pos-payment {
     gap: 0.25rem;
   }
@@ -85,5 +202,21 @@
   .pos-terminal .pos-payment button {
     min-height: 1.5rem;
     padding-block: 0.125rem;
+  }
+}
+
+/* Print the committed receipt in this document; do not open a second browser window. */
+.pos-auto-print {
+  display: none;
+}
+@media print {
+  body:has(> .pos-auto-print) > :not(.pos-auto-print) {
+    display: none !important;
+  }
+  body > .pos-auto-print {
+    display: block !important;
+  }
+  body > .pos-auto-print .erp-sale-print {
+    position: static;
   }
 }
