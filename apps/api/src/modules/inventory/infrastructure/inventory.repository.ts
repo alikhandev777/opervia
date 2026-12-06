@@ -205,6 +205,13 @@ export class InventoryRepository {
       .where(eq(stockBalances.id, id));
   }
 
+  async lastMovementCost(tx: TransactionContext, orgId: string, warehouseId: string, variantId: string) {
+    const [row] = await tx.select({ cost: stockMovements.unitCost }).from(stockMovements)
+      .where(and(eq(stockMovements.orgId, orgId), eq(stockMovements.warehouseId, warehouseId), eq(stockMovements.variantId, variantId)))
+      .orderBy(desc(stockMovements.businessDate), desc(stockMovements.createdAt), desc(stockMovements.id)).limit(1);
+    return row?.cost ?? null;
+  }
+
   async latestMovementDate(
     tx: TransactionContext,
     orgId: string,

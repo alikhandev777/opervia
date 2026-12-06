@@ -287,6 +287,17 @@ export class InventoryEngine {
     return (await this.repository.findLot(tx, orgId, variantId, lotNumber.trim()))?.id ?? null;
   }
 
+  /** Standalone returns lack original cost snapshots. Use current average, or the latest
+   * movement cost if the warehouse has sold out. If neither exists, accept the return
+   * at zero inventory value; never guess cost from retail price. */
+  async unlinkedReturnCost(tx: TransactionContext, orgId: string, warehouseId: string, variantId: string): Promise<D> {
+    const v = await this.repository.lockValuation(tx, orgId, warehouseId, variantId);
+    const qty = new ExactDecimal(v.quantity);
+    if (qty.gt(0)) return new ExactDecimal(v.value).div(qty);
+    const last = await this.repository.lastMovementCost(tx, orgId, warehouseId, variantId);
+    return new ExactDecimal(last ?? 0);
+  }
+
   /** Current valuation (locked) for gains priced at the average cost. */
   async averageCost(
     tx: TransactionContext,

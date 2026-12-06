@@ -196,6 +196,7 @@ GoodsReceiptLine:
       unitPrice,
       discount,
       taxGroupId,
+      taxAmount,
       lotNumber,
       expiryDate,
       manufactureDate,
@@ -221,6 +222,7 @@ GoodsReceiptLine:
     unitPrice: *price
     discount: { type: string }
     taxGroupId: *nullableUuid
+    taxAmount: *nullableMoney
     lotNumber: *text
     expiryDate: *nullableDate
     manufactureDate: *nullableDate
@@ -253,7 +255,9 @@ GoodsReceipt:
     ]
   properties:
     id: *uuid
-    documentNumber: *text
+    documentNumber:
+      type: [string, 'null']
+      description: 'Assigned on first save. Older unnumbered drafts receive it on posting.'
     vendorId: *uuid
     vendorName: { type: string }
     branchId: *uuid
@@ -287,6 +291,9 @@ GoodsReceiptLineInput:
     unitPrice: *price
     discount: *posQty
     taxGroupId: *nullableUuid
+    # Tax for the whole line typed by the user: claimable input tax on the supplier invoice, left
+    # out of the stock value. Null: tax from the tax group.
+    taxAmount: *nullableMoney
     lotNumber: { type: [string, 'null'], minLength: 1, maxLength: 64 }
     expiryDate: *nullableDate
     manufactureDate: *nullableDate
@@ -366,6 +373,7 @@ PurchaseInvoiceLine:
       unitPrice,
       discount,
       taxGroupId,
+      taxAmount,
       netAmount,
       recoverableTax,
       nonRecoverableTax,
@@ -385,6 +393,7 @@ PurchaseInvoiceLine:
     unitPrice: *price
     discount: { type: string }
     taxGroupId: *nullableUuid
+    taxAmount: *nullableMoney
     netAmount: *nullableMoney
     recoverableTax: *nullableMoney
     nonRecoverableTax: *nullableMoney
@@ -564,3 +573,10 @@ SavePurchaseReturnRequest:
           goodsReceiptLineId: *uuid
           quantity: *posQty
     version: *version
+
+NextDocumentNumber:
+  type: object
+  additionalProperties: false
+  required: [documentNumber]
+  properties:
+    documentNumber: { type: string }

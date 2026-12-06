@@ -44,11 +44,15 @@ export function applyServerErrors(
   return problemMessage(error, unmapped);
 }
 
-export function problemMessage(error: unknown, extra: string[] = []): string {
+export function problemMessage(error: unknown, extra?: string[]): string {
   if (!isApiError(error)) return error instanceof Error ? error.message : 'Unexpected error';
   const e = error as ApiError;
   const base = e.problem?.detail ?? e.message;
-  return [base, ...extra].filter(Boolean).join(' ');
+  // Without a form to place them on, name the offending fields ("country: …") in the message.
+  const details =
+    extra ??
+    (e.fieldErrors ?? []).map((fe) => `${fe.field.replace(/^(body|query|params)\./, '')}: ${fe.message}`);
+  return [base, ...details].filter(Boolean).join(' ');
 }
 
 /** Listener that clears a server error as soon as the user edits the field. */

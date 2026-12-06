@@ -1,6 +1,9 @@
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import {
+  type ChangeEvent, Children, type ComponentProps, Fragment, isValidElement, type ReactNode, type Ref, useId, useState,
+} from 'react';
 import { cn } from '../../lib/cn.ts';
 import { Label } from '../../primitives/primitives.tsx';
+import { SEARCHABLE_THRESHOLD, SearchableSelect, type SearchableOption } from '../../primitives/searchable-select.tsx';
 
 export interface FormFieldProps {
   label: string;
@@ -36,7 +39,71 @@ export function FormField({ label, error, hint, className, children }: FormField
   );
 }
 
-export function NativeSelect({ className, ...props }: ComponentProps<'select'>) {
+const textOf = (node: ReactNode): string =>
+  typeof node === 'string' || typeof node === 'number'
+    ? String(node)
+    : Array.isArray(node)
+      ? node.map(textOf).join('')
+      : isValidElement<{ children?: ReactNode }>(node)
+        ? textOf(node.props.children)
+        : '';
+
+/** Reads the `<option>`/`<optgroup>` children (through arrays and fragments) into a flat list. */
+function collectOptions(children: ReactNode, group?: string, out: SearchableOption[] = []): SearchableOption[] {
+  Children.forEach(children, (child) => {
+    if (!isValidElement<{ children?: ReactNode; value?: unknown; disabled?: boolean; label?: string }>(child)) return;
+    if (child.type === Fragment) collectOptions(child.props.children, group, out);
+    else if (child.type === 'optgroup') collectOptions(child.props.children, child.props.label, out);
+    else if (child.type === 'option') {
+      const label = textOf(child.props.children);
+      out.push({
+        value: child.props.value === undefined ? label : String(child.props.value),
+        label,
+        ...(child.props.disabled ? { disabled: true } : {}),
+        ...(group ? { group } : {}),
+      });
+    }
+  });
+  return out;
+}
+
+/**
+ * The native `<select>`. With more than five options it becomes a searchable drop-down; callers
+ * keep the same API (`<option>` children, `value`, `onChange(e)` reading `e.target.value`).
+ */
+export function NativeSelect({ className, children, ...props }: ComponentProps<'select'>) {
+  const options = collectOptions(children);
+  const searchable = !props.multiple && options.length > SEARCHABLE_THRESHOLD;
+  const controlled = props.value !== undefined;
+  const [inner, setInner] = useState(() =>
+    props.defaultValue !== undefined ? String(props.defaultValue) : (options[0]?.value ?? ''));
+
+  if (searchable) {
+    const { onChange, value, ref, id, name, disabled, required, autoFocus } = props;
+    const emit = (next: string) => {
+      if (!controlled) setInner(next);
+      const target = { value: next, name: name ?? '', id: id ?? '' } as unknown as EventTarget & HTMLSelectElement;
+      onChange?.({ target, currentTarget: target, type: 'change' } as unknown as ChangeEvent<HTMLSelectElement>);
+    };
+    return (
+      <SearchableSelect
+        options={options}
+        value={controlled ? String(value) : inner}
+        onValueChange={emit}
+        {...(ref ? { ref: ref as unknown as Ref<HTMLButtonElement> } : {})}
+        {...(id ? { id } : {})}
+        {...(name ? { name } : {})}
+        {...(disabled ? { disabled } : {})}
+        {...(required ? { required } : {})}
+        {...(autoFocus ? { autoFocus } : {})}
+        {...(props['aria-label'] ? { 'aria-label': props['aria-label'] } : {})}
+        {...(props['aria-labelledby'] ? { 'aria-labelledby': props['aria-labelledby'] } : {})}
+        {...(props['aria-describedby'] ? { 'aria-describedby': props['aria-describedby'] } : {})}
+        {...(props['aria-invalid'] ? { 'aria-invalid': props['aria-invalid'] } : {})}
+        {...(className ? { className } : {})}
+      />
+    );
+  }
   return (
     <select
       className={cn(
@@ -44,7 +111,9 @@ export function NativeSelect({ className, ...props }: ComponentProps<'select'>) 
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </select>
   );
 }
 

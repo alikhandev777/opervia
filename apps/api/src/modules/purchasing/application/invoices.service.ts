@@ -6,6 +6,7 @@ import {
   goodsReceiptLines,
   type TransactionContext,
 } from '@erp/db';
+import { ExactDecimal } from '@erp/domain';
 import { and, asc, eq } from 'drizzle-orm';
 import { PG, isPgError } from '../../../core/db/pg-errors.ts';
 import { AppError } from '../../../core/errors/app-error.ts';
@@ -72,6 +73,7 @@ export class InvoicesService {
           unitPrice: l.unitPrice,
           discount: l.discount,
           taxGroupId: l.taxGroupId,
+          taxAmount: l.taxAmount,
           netAmount: l.netAmount,
           recoverableTax: l.recoverableTax,
           nonRecoverableTax: l.nonRecoverableTax,
@@ -97,6 +99,7 @@ export class InvoicesService {
           throw AppError.unprocessable('VENDOR_INACTIVE', 'The vendor is inactive.');
         const sources = await this.ctx.sources(tx, auth, input.lines);
         const branchId = sources.get(input.lines[0]!.goodsReceiptLineId)!.receipt.branchId;
+        const minorUnits = (await this.ctx.settings.get(tx, orgId)).currencyMinorUnits;
         const rows = input.lines.map((l, i) => {
           const { receipt, line } = sources.get(l.goodsReceiptLineId)!;
           if (
@@ -129,6 +132,15 @@ export class InvoicesService {
             unitPrice: l.unitPrice,
             discount: l.discount ?? '0',
             taxGroupId: l.taxGroupId === undefined ? line.taxGroupId : l.taxGroupId,
+            // Typed receipt tax follows the invoiced share of the received quantity.
+            taxAmount:
+              line.taxAmount == null
+                ? null
+                : decimal(line.taxAmount)
+                    .times(l.quantity)
+                    .div(line.receivedQuantity)
+                    .toDecimalPlaces(minorUnits, ExactDecimal.ROUND_HALF_UP)
+                    .toFixed(),
           };
         });
         const date = new Date(input.businessDate + 'T00:00:00Z');
@@ -230,7 +242,10 @@ export class InvoicesService {
         });
         let grni = decimal(0),
           variance = decimal(0),
-          inputTax = decimal(0);
+          inputTax = decimal(0),
+          netTotal = decimal(0),
+          taxTotal = decimal(0),
+          grossTotal = decimal(0);
         for (const [i, l] of rows.entries()) {
           const source = sources.get(l.goodsReceiptLineId)!.line;
           if (availableToInvoice(source).lt(l.quantity))
@@ -244,9 +259,15 @@ export class InvoicesService {
             settings.currencyMinorUnits,
             settings.roundingMode,
           );
+          // Typed tax (carried from the receipt) is all claimable input tax; otherwise the tax
+          // engine decides what is recoverable and what is capitalized.
           const q = quote.lines[i]!,
-            recoverable = decimal(q.gross).minus(q.capitalizableCost),
-            difference = decimal(q.capitalizableCost).minus(relief);
+            typed = l.taxAmount == null ? null : decimal(l.taxAmount),
+            capitalizable = typed ? decimal(q.net) : decimal(q.capitalizableCost),
+            lineTax = typed ?? decimal(q.taxTotal),
+            gross = typed ? decimal(q.net).plus(typed) : decimal(q.gross),
+            recoverable = gross.minus(capitalizable),
+            difference = capitalizable.minus(relief);
           await tx
             .update(goodsReceiptLines)
             .set({
@@ -259,8 +280,8 @@ export class InvoicesService {
             .set({
               netAmount: q.net,
               recoverableTax: recoverable.toFixed(),
-              nonRecoverableTax: decimal(q.taxTotal).minus(recoverable).toFixed(),
-              grossAmount: q.gross,
+              nonRecoverableTax: lineTax.minus(recoverable).toFixed(),
+              grossAmount: gross.toFixed(),
               grniRelief: relief.toFixed(),
               priceVariance: difference.toFixed(),
               taxSnapshot: q,
@@ -269,6 +290,9 @@ export class InvoicesService {
           grni = grni.plus(relief);
           variance = variance.plus(difference);
           inputTax = inputTax.plus(recoverable);
+          netTotal = netTotal.plus(q.net);
+          taxTotal = taxTotal.plus(lineTax);
+          grossTotal = grossTotal.plus(gross);
         }
         const documentNumber = await this.ctx.numbering.next(tx, {
           orgId,
@@ -282,7 +306,7 @@ export class InvoicesService {
           { mappingKey: 'PURCHASE_PRICE_VARIANCE', amount: variance },
           {
             mappingKey: 'ACCOUNTS_PAYABLE',
-            amount: decimal(quote.totals.gross).negated(),
+            amount: grossTotal.negated(),
             partyId: doc.vendorId,
           },
         ];
@@ -302,7 +326,7 @@ export class InvoicesService {
               auth,
             )
           : null;
-        if (!decimal(quote.totals.gross).isZero())
+        if (!grossTotal.isZero())
           await this.ctx.openItems.record(tx, orgId, {
             kind: 'AP',
             partyId: doc.vendorId,
@@ -314,7 +338,7 @@ export class InvoicesService {
             journalEntryId: journal!.entry.id,
             documentDate: doc.businessDate,
             dueDate: doc.dueDate,
-            originalAmount: quote.totals.gross,
+            originalAmount: grossTotal.toFixed(),
           });
         await tx
           .update(invoices)
@@ -326,9 +350,9 @@ export class InvoicesService {
             version: version + 1,
             documentNumber,
             journalEntryId: journal?.entry.id ?? null,
-            netTotal: quote.totals.net,
-            taxTotal: quote.totals.tax,
-            grossTotal: quote.totals.gross,
+            netTotal: netTotal.toFixed(),
+            taxTotal: taxTotal.toFixed(),
+            grossTotal: grossTotal.toFixed(),
           })
           .where(scoped(invoices, auth, id));
         await this.ctx.event(tx, auth, 'purchase_invoice', id, 'posted');

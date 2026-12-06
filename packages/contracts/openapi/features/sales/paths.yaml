@@ -175,8 +175,8 @@ salesInvoiceVoid:
   post:
     operationId: voidSalesInvoice
     tags: [sales]
-    summary: 'Void a posted sale by full linked reversal'
-    description: 'Posts a VOID return for every remaining line: restocks original lots at original cost, reverses revenue and tax, reduces open AR first and refunds the rest with refunds (or leaves customer credit). The original invoice is never altered. Idempotent per Idempotency-Key.'
+    summary: 'Void a posted sale or cancel an eligible standalone POS return'
+    description: 'Voids a posted sale by restocking its remaining lines at original cost and reversing the corresponding financial entries. For a standalone, fully cash-refunded, non-lot POS stock return, posts a positive cancellation receipt, removes returned stock at weighted-average cost and records cash recovered; send no refunds. Posted documents are never overwritten. Idempotent per Idempotency-Key.'
     x-erp-permissions: [sales.return, sales.void]
     security: *write
     parameters: [*id, *idem]
@@ -189,7 +189,7 @@ salesInvoiceVoid:
     responses:
       '201':
         {
-          description: 'The posted void (a return of kind VOID).',
+          description: 'The posted void or the cancelled return linked to its positive cancellation receipt.',
           content: { application/json: { schema: { $ref: './schemas.yaml#/SalesReturn' } } },
         }
       '400': *e400

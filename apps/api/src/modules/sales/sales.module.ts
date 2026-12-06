@@ -31,6 +31,6 @@ import { SalesRepository } from './infrastructure/sales.repository.ts';
     SalesPostingService,
     SalesReadService,
   ],
-  exports: [SalePricingService, SalesPostingService, SalesReadService],
+  exports: [SalePricingService, SalesPostingService, SalesReadService, SalesReturnsService],
 })
 export class SalesModule {}

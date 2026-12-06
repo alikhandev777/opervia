@@ -5,6 +5,7 @@ import type {
   PurchaseOrder,
   PurchaseReturn,
   GoodsReceipt,
+  NextDocumentNumber,
   Product,
   Vendor,
   UnitList,
@@ -50,6 +51,14 @@ describe('Purchasing and inventory reconciliation', () => {
     await t?.close();
   });
   it('partially receives a PO, serializes invoice matching and credits the original invoice while reconciling GRNI, AP and stock', async () => {
+    const preview = async (type: 'PURCHASE_ORDER' | 'GOODS_RECEIPT') =>
+      success(
+        await session.get<NextDocumentNumber>(
+          `/purchasing/next-number?documentType=${type}&businessDate=${businessDate}`,
+        ),
+      ).documentNumber;
+    const poNumber = await preview('PURCHASE_ORDER');
+    expect(poNumber).toMatch(/^PO-2026-\d{6}$/);
     const order = success(
       await session.post<PurchaseOrder>('/purchase-orders', {
         warehouseId,
@@ -58,9 +67,15 @@ describe('Purchasing and inventory reconciliation', () => {
         lines: [{ variantId, quantity: '10', unitPrice: '10' }],
       }),
     );
-    success(
-      await session.post('/purchase-orders/' + order.id + '/approve', { version: order.version }),
+    expect(order.documentNumber).toBe(poNumber);
+    const approved = success(
+      await session.post<PurchaseOrder>('/purchase-orders/' + order.id + '/approve', {
+        version: order.version,
+      }),
     );
+    expect(approved.documentNumber).toBe(poNumber);
+    const grnNumber = await preview('GOODS_RECEIPT');
+    expect(grnNumber).toMatch(/^GRN-2026-\d{6}$/);
     const draft = success(
       await session.post<GoodsReceipt>('/goods-receipts', {
         warehouseId,
@@ -82,9 +97,12 @@ describe('Purchasing and inventory reconciliation', () => {
     );
     const keys = idem(),
       path = '/goods-receipts/' + draft.id + '/post';
+    expect(draft.documentNumber).toBe(grnNumber);
+    expect(await preview('GOODS_RECEIPT')).not.toBe(grnNumber);
     const receipt = success(
       await session.post<GoodsReceipt>(path, { version: draft.version }, keys),
     );
+    expect(receipt.documentNumber).toBe(grnNumber);
     expect(
       success(await session.post<GoodsReceipt>(path, { version: draft.version }, keys)),
     ).toEqual(receipt);

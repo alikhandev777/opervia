@@ -21,8 +21,10 @@ import type { Uuid } from './uuid.ts';
 export interface SalesReturnSummary {
   id: Uuid;
   documentNumber: string;
-  invoiceId: Uuid;
-  invoiceNumber: string;
+  /** @nullable */
+  invoiceId: string | null;
+  /** @nullable */
+  invoiceNumber: string | null;
   customerName: string;
   businessDate: BusinessDate;
   grossTotal: Money;

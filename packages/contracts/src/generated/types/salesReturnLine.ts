@@ -21,7 +21,8 @@ export interface SalesReturnLine {
   id: Uuid;
   /** @minimum 1 */
   lineNo: number;
-  invoiceLineId: Uuid;
+  /** @nullable */
+  invoiceLineId: string | null;
   variantId: Uuid;
   sku: string;
   description: string;

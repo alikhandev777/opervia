@@ -153,6 +153,7 @@ export class ReceiptsService {
         unitPrice: l.unitPrice,
         discount: l.discount,
         taxGroupId: l.taxGroupId,
+        taxAmount: l.taxAmount,
         lotNumber: l.lotNumber,
         expiryDate: l.expiryDate,
         manufactureDate: l.manufactureDate,
@@ -269,6 +270,11 @@ export class ReceiptsService {
         );
         if (l.manufactureDate && l.expiryDate && l.manufactureDate > l.expiryDate)
           throw AppError.unprocessable('INVALID_LOT_DATES', 'Expiry precedes manufacture.');
+        if (l.taxAmount != null && decimal(l.taxAmount).isNegative())
+          throw AppError.unprocessable(
+            'INVALID_TAX_AMOUNT',
+            `Line ${i + 1}: tax cannot be negative.`,
+          );
         return {
           ...base,
           unitFactor: poLine?.unitFactor ?? base.unitFactor,
@@ -277,6 +283,7 @@ export class ReceiptsService {
           acceptedQuantity: accepted.toFixed(),
           rejectedQuantity: l.rejectedQuantity ?? '0',
           bonusQuantity: l.bonusQuantity ?? '0',
+          taxAmount: l.taxAmount ?? null,
           lotNumber: l.lotNumber?.trim() ?? null,
           expiryDate: l.expiryDate ?? null,
           manufactureDate: l.manufactureDate ?? null,
@@ -299,7 +306,18 @@ export class ReceiptsService {
             .returning()
         : await tx
             .insert(receipts)
-            .values({ ...values, orgId, createdBy: auth.userId })
+            .values({
+              ...values,
+              orgId,
+              createdBy: auth.userId,
+              // Numbered when first saved, so a held GRN already has its number (gaps allowed).
+              documentNumber: await this.numbering.next(tx, {
+                orgId,
+                documentType: 'GOODS_RECEIPT',
+                prefix: 'GRN',
+                periodKey: input.businessDate.slice(0, 4),
+              }),
+            })
             .returning();
       if (id)
         await tx.delete(lines).where(and(eq(lines.orgId, orgId), eq(lines.goodsReceiptId, id)));
@@ -359,12 +377,14 @@ export class ReceiptsService {
           orgId,
           rows.map((l) => l.variantId),
         );
-        const number = await this.numbering.next(tx, {
-          orgId,
-          documentType: 'GOODS_RECEIPT',
-          prefix: 'GRN',
-          periodKey: doc.businessDate.slice(0, 4),
-        });
+        const number =
+          doc.documentNumber ??
+          (await this.numbering.next(tx, {
+            orgId,
+            documentType: 'GOODS_RECEIPT',
+            prefix: 'GRN',
+            periodKey: doc.businessDate.slice(0, 4),
+          }));
         const quote = await this.tax.quoteWith(tx, orgId, {
           transactionType: 'PURCHASE',
           businessDate: doc.businessDate,
@@ -383,7 +403,11 @@ export class ReceiptsService {
             decimal(l.acceptedQuantity).plus(l.bonusQuantity).toFixed(),
             l.unitFactor,
           );
-          const value = decimal(quote.lines[i]!.capitalizableCost);
+          // Typed tax is claimable input tax (booked on the supplier invoice): stock is valued at
+          // the net amount. Otherwise non-recoverable group taxes are capitalized as before.
+          const value = decimal(
+            l.taxAmount != null ? quote.lines[i]!.net : quote.lines[i]!.capitalizableCost,
+          );
           this.context.inventory.assertInboundLot(
             items.get(l.variantId)!,
             l.lotNumber,

@@ -20,6 +20,8 @@ import type { Uuid } from './uuid.ts';
  * Provide exactly one of warehouseId (register-independent terminal) or shiftId (legacy terminal).
  */
 export interface PosQuoteRequest {
+  returnMode?: boolean;
+  returnInvoiceId?: Uuid;
   shiftId?: Uuid;
   warehouseId?: Uuid;
   /** @nullable */

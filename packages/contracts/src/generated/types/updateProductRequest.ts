@@ -15,10 +15,20 @@
  */
 import type { EntityStatus } from './entityStatus.ts';
 import type { Name } from './name.ts';
+import type { ProductTaxBasis } from './productTaxBasis.ts';
 import type { Version } from './version.ts';
 
 export interface UpdateProductRequest {
   name?: Name;
+  taxBasis?: ProductTaxBasis;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     * @nullable
+     */
+  hsCode?: string | null;
+  /** @nullable */
+  vendorId?: string | null;
   /**
      * @maxLength 200
      * @nullable

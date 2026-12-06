@@ -11,10 +11,13 @@ import type {
   PriceListItemList,
   PriceListList,
   PriceRecord,
+  PriceSheet,
+  PriceSheetUpdateResult,
   Product,
   ProductBarcode,
   ProductImage,
   ProductList,
+  ProductLookupIndex,
   Unit,
   UnitList,
 } from '@erp/contracts';
@@ -42,6 +45,46 @@ export class CatalogController {
     private readonly images: ProductImagesService,
     private readonly productImport: ProductImportService,
   ) {}
+
+  @ContractRoute('listCatalogDiscounts')
+  listCatalogDiscounts(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'listCatalogDiscounts'>,
+  ) {
+    return this.pricing.listDiscounts(auth, pageRequest(input.query), input.query.q);
+  }
+
+  @ContractRoute('createCatalogDiscount')
+  createCatalogDiscount(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'createCatalogDiscount'>,
+  ) {
+    return this.pricing.createDiscount(auth, input.body);
+  }
+
+  @ContractRoute('getCatalogDiscount')
+  getCatalogDiscount(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'getCatalogDiscount'>,
+  ) {
+    return this.pricing.discountEditor(auth, input.params.id);
+  }
+
+  @ContractRoute('updateCatalogDiscount')
+  updateCatalogDiscount(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'updateCatalogDiscount'>,
+  ) {
+    return this.pricing.updateDiscount(auth, input.params.id, input.body);
+  }
+
+  @ContractRoute('deleteCatalogDiscount')
+  deleteCatalogDiscount(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'deleteCatalogDiscount'>,
+  ) {
+    return this.pricing.deleteDiscount(auth, input.params.id, input.query.version);
+  }
 
   @ContractRoute('importProducts')
   importProducts(
@@ -130,6 +173,11 @@ export class CatalogController {
   }
 
   // --- Products ------------------------------------------------------------------------------
+  @ContractRoute('getProductLookupIndex')
+  getProductLookupIndex(@CurrentAuth() auth: OrgAuthContext): Promise<ProductLookupIndex> {
+    return this.products.lookupIndex(auth);
+  }
+
   @ContractRoute('listProducts')
   listProducts(
     @CurrentAuth() auth: OrgAuthContext,
@@ -141,6 +189,14 @@ export class CatalogController {
       strip({ status, q, categoryId, brandId, barcode, description, retailPrice }),
       pageRequest(input.query),
     );
+  }
+
+  @ContractRoute('generateProductCode')
+  generateProductCode(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() _input: OperationInput<'generateProductCode'>,
+  ) {
+    return this.products.generateCode(auth);
   }
 
   @ContractRoute('createProduct')
@@ -245,6 +301,22 @@ export class CatalogController {
     @ContractInput() input: OperationInput<'setVariantPrice'>,
   ): Promise<PriceRecord> {
     return this.pricing.setPrice(auth, input.params.id, input.body);
+  }
+
+  @ContractRoute('getPriceSheet')
+  getPriceSheet(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'getPriceSheet'>,
+  ): Promise<PriceSheet> {
+    return this.pricing.sheet(auth, input.query);
+  }
+
+  @ContractRoute('updatePriceSheet')
+  updatePriceSheet(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'updatePriceSheet'>,
+  ): Promise<PriceSheetUpdateResult> {
+    return this.pricing.updateSheet(auth, input.body);
   }
 
   @ContractRoute('listPriceLists')

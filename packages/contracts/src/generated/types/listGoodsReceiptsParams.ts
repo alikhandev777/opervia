@@ -13,6 +13,7 @@
  *
  * OpenAPI spec version: 0.8.0-alpha.1
  */
+import type { BusinessDate } from './businessDate.ts';
 import type { PageParameter } from './pageParameter.ts';
 import type { PageSizeParameter } from './pageSizeParameter.ts';
 import type { PurchaseDocumentStatus } from './purchaseDocumentStatus.ts';
@@ -36,4 +37,6 @@ export type ListGoodsReceiptsParams = {
    * @maxLength 100
    */
   q?: string;
+  fromDate?: BusinessDate;
+  toDate?: BusinessDate;
 };

@@ -171,6 +171,8 @@ PosQuoteRequest:
   additionalProperties: false
   required: [lines]
   properties:
+    returnMode: { type: boolean }
+    returnInvoiceId: *uuid
     shiftId: *uuid
     warehouseId: *uuid
     customerId: *nullableUuid
@@ -212,6 +214,7 @@ PosQuoteLine:
     listPrice: *money
     unitPrice: *money
     discount: *money
+    catalogDiscountName: { type: string, description: Name of the applied scheduled product discount. }
     orderDiscountShare: *money
     net: *money
     tax: *money
@@ -245,6 +248,8 @@ PosCheckoutRequest:
     never trusted. Provide exactly one of warehouseId or legacy shiftId. Applied tenders + credit remainder = grand total; credit needs a non-walk-in
     customer within the credit limit (sales.credit).
   properties:
+    returnMode: { type: boolean }
+    returnInvoiceId: *uuid
     shiftId: *uuid
     warehouseId: *uuid
     customerId: *nullableUuid
@@ -313,6 +318,8 @@ HeldCartPayload:
   description: Draft sales inputs only; no tenders, card details, computed totals or stock reservations.
   required: [lines]
   properties:
+    returnMode: { type: boolean }
+    returnInvoiceId: *uuid
     customerId: *nullableUuid
     orderDiscount: *posQty
     lines:

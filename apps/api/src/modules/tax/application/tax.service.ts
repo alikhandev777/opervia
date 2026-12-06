@@ -436,17 +436,39 @@ export class TaxService {
           const ctx = line.variantId
             ? context.find((c) => c.variantId === line.variantId)
             : undefined;
+          const perDocumentUnit = (unit: string) =>
+            new ExactDecimal(unit).times(line.referenceUnitFactor ?? '1').toFixed();
+          // Product tax basis SALE_PRICE (DECISIONS: product tax basis): on purchase documents,
+          // exclusive cost-based taxes are charged on quantity × the product's current sales price.
+          const onSalePrice = (c: TaxComponentSpec) =>
+            input.transactionType === 'PURCHASE' &&
+            ctx?.taxBasis === 'SALE_PRICE' &&
+            c.basis === 'PURCHASE_NET' &&
+            c.behavior === 'EXCLUSIVE';
+          let components = specFor(groupFor[i] ?? null);
+          const salePriceBased = components.some(onSalePrice);
+          if (salePriceBased && ctx?.retailPrice == null) {
+            throw AppError.unprocessable(
+              'SALE_PRICE_MISSING',
+              `Line ${i + 1}: this product is taxed on its sales price, but it has no sales price on ${input.businessDate}.`,
+            );
+          }
+          if (salePriceBased) {
+            components = components.map((c) =>
+              onSalePrice(c) ? { ...c, basis: 'REFERENCE_RETAIL' as const } : c,
+            );
+          }
           return {
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             discount: line.discount,
             referenceRetailUnitPrice:
               line.referenceRetailUnitPrice ??
-              (ctx?.taxReferenceRetail == null
-                ? null
-                : new ExactDecimal(ctx.taxReferenceRetail)
-                    .times(line.referenceUnitFactor ?? '1')
-                    .toFixed()),
+              (salePriceBased && ctx?.retailPrice != null
+                ? perDocumentUnit(ctx.retailPrice)
+                : ctx?.taxReferenceRetail == null
+                  ? null
+                  : perDocumentUnit(ctx.taxReferenceRetail)),
             referenceCostUnitPrice:
               line.referenceCostUnitPrice ??
               (ctx?.referenceCost == null
@@ -454,7 +476,7 @@ export class TaxService {
                 : new ExactDecimal(ctx.referenceCost)
                     .times(line.referenceUnitFactor ?? '1')
                     .toFixed()),
-            components: specFor(groupFor[i] ?? null),
+            components,
           };
         }),
       });

@@ -1,17 +1,25 @@
 import { PageContainer, PageHeader } from '@erp/ui';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ContextSwitcher, UserMenu } from '../../features/auth/index.ts';
 import { BrandLogo } from '../../shared/brand-logo.tsx';
+import { installGridKeyboard } from '../../shared/grid-keyboard.ts';
+import { usePrefetchProductLookupIndex } from '../../shared/product-lookup-dialog.tsx';
 import { useSession } from '../../shared/session.tsx';
 import { SidebarNavigation } from './sidebar-navigation.tsx';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
+  // Load the product lookup index once after sign-in so F1/F6 open instantly with live search.
+  usePrefetchProductLookupIndex();
+  // Arrow keys move between fields in every editable table.
+  useEffect(installGridKeyboard, []);
   const navigate = useNavigate();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const isPos = path === '/pos-terminal';
+  // Data-entry screens that need the full height: no organization/branch bar.
+  const fullHeight = path === '/grn' || path === '/purchase-orders';
   const [sidebarPreference, setSidebarPreference] = useState<boolean | null>(null);
   const sidebarOpen = sidebarPreference ?? !isPos;
 
@@ -47,9 +55,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       )}
       <div className="flex min-w-0 flex-1 flex-col md:min-h-0">
+        {fullHeight && !sidebarOpen && (
+          <button
+            type="button"
+            aria-label="Open sidebar"
+            aria-expanded={false}
+            aria-controls="app-navigation"
+            className="fixed top-2 left-2 z-40 rounded-md border bg-card p-1.5 shadow-sm hover:bg-muted"
+            onClick={() => setSidebarPreference(true)}
+          >
+            <PanelLeftOpen className="size-5" />
+          </button>
+        )}
         <header
           aria-label="Workspace context"
-          className="flex shrink-0 items-center gap-3 border-b border-border bg-card px-3 py-2"
+          className={`${fullHeight ? "hidden" : "flex"} shrink-0 items-center gap-3 border-b border-border bg-card px-3 py-2`}
         >
           {!sidebarOpen && (
             <button
@@ -72,7 +92,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           className={
             isPos
               ? 'pos-main flex min-h-0 min-w-0 flex-1 flex-col'
-              : 'scrollbar-hidden min-w-0 flex-1 md:min-h-0 md:overflow-y-auto'
+              : // `relative` keeps absolutely positioned descendants (visually hidden inputs,
+                // screen-reader text) inside this scroll area instead of stretching the document,
+                // which would bring back the browser's own scrollbar.
+                'scrollbar-hidden min-w-0 flex-1 md:relative md:min-h-0 md:overflow-y-auto'
           }
         >
           {session && !session.activeOrganization ? (

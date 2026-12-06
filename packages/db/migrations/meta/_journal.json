@@ -120,6 +120,62 @@
       "when": 1796037249576,
       "tag": "0016_shiftless_pos",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796037249577,
+      "tag": "0017_unlinked_pos_returns",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796234573814,
+      "tag": "0018_restore_owner_sales_void",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796311031118,
+      "tag": "0019_product_hs_code_vendor",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796314000504,
+      "tag": "0020_product_tax_basis",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796317036091,
+      "tag": "0021_variant_cost_changed_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796321171270,
+      "tag": "0022_purchase_line_manual_tax",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796486857762,
+      "tag": "0023_catalog_discounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796488002009,
+      "tag": "0024_discount_management",
+      "breakpoints": true
     }
   ]
 }

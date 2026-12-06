@@ -15,10 +15,15 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppCommissionsRouteImport } from './routes/_app/commissions'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppGrnRouteImport } from './routes/_app/grn'
+import { Route as AppGrnListRouteImport } from './routes/_app/grn-list'
 import { Route as AppImportsRouteImport } from './routes/_app/imports'
 import { Route as AppInventoryRouteImport } from './routes/_app/inventory'
+import { Route as AppInventoryAdjustmentRouteImport } from './routes/_app/inventory-adjustment'
 import { Route as AppPosShiftsRouteImport } from './routes/_app/pos-shifts'
 import { Route as AppPosTerminalRouteImport } from './routes/_app/pos-terminal'
+import { Route as AppPurchaseOrdersRouteImport } from './routes/_app/purchase-orders'
+import { Route as AppPurchaseReturnsRouteImport } from './routes/_app/purchase-returns'
 import { Route as AppPurchasingRouteImport } from './routes/_app/purchasing'
 import { Route as AppRolesRouteImport } from './routes/_app/roles'
 import { Route as AppSalesRouteImport } from './routes/_app/sales'
@@ -27,7 +32,9 @@ import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AppAccountingAccountsRouteImport } from './routes/_app/accounting/accounts'
 import { Route as AppAccountingMappingsRouteImport } from './routes/_app/accounting/mappings'
 import { Route as AppAccountingPeriodsRouteImport } from './routes/_app/accounting/periods'
+import { Route as AppCatalogDiscountsRouteImport } from './routes/_app/catalog/discounts'
 import { Route as AppCatalogPriceListsRouteImport } from './routes/_app/catalog/price-lists'
+import { Route as AppCatalogPricesRouteImport } from './routes/_app/catalog/prices'
 import { Route as AppCatalogSetupRouteImport } from './routes/_app/catalog/setup'
 import { Route as AppHrEmployeesRouteImport } from './routes/_app/hr/employees'
 import { Route as AppHrLeaveRouteImport } from './routes/_app/hr/leave'
@@ -52,6 +59,7 @@ import { Route as AppAccountingJournalsIdRouteImport } from './routes/_app/accou
 import { Route as AppAccountingJournalsNewRouteImport } from './routes/_app/accounting/journals/new'
 import { Route as AppCatalogProductsIndexRouteImport } from './routes/_app/catalog/products/index'
 import { Route as AppCatalogProductsIdRouteImport } from './routes/_app/catalog/products/$id'
+import { Route as AppCatalogProductsNewRouteImport } from './routes/_app/catalog/products/new'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -82,6 +90,16 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGrnRoute = AppGrnRouteImport.update({
+  id: '/grn',
+  path: '/grn',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGrnListRoute = AppGrnListRouteImport.update({
+  id: '/grn-list',
+  path: '/grn-list',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppImportsRoute = AppImportsRouteImport.update({
   id: '/imports',
   path: '/imports',
@@ -92,6 +110,11 @@ const AppInventoryRoute = AppInventoryRouteImport.update({
   path: '/inventory',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInventoryAdjustmentRoute = AppInventoryAdjustmentRouteImport.update({
+  id: '/inventory-adjustment',
+  path: '/inventory-adjustment',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPosShiftsRoute = AppPosShiftsRouteImport.update({
   id: '/pos-shifts',
   path: '/pos-shifts',
@@ -100,6 +123,16 @@ const AppPosShiftsRoute = AppPosShiftsRouteImport.update({
 const AppPosTerminalRoute = AppPosTerminalRouteImport.update({
   id: '/pos-terminal',
   path: '/pos-terminal',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchaseOrdersRoute = AppPurchaseOrdersRouteImport.update({
+  id: '/purchase-orders',
+  path: '/purchase-orders',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchaseReturnsRoute = AppPurchaseReturnsRouteImport.update({
+  id: '/purchase-returns',
+  path: '/purchase-returns',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPurchasingRoute = AppPurchasingRouteImport.update({
@@ -142,9 +175,19 @@ const AppAccountingPeriodsRoute = AppAccountingPeriodsRouteImport.update({
   path: '/accounting/periods',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCatalogDiscountsRoute = AppCatalogDiscountsRouteImport.update({
+  id: '/catalog/discounts',
+  path: '/catalog/discounts',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCatalogPriceListsRoute = AppCatalogPriceListsRouteImport.update({
   id: '/catalog/price-lists',
   path: '/catalog/price-lists',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCatalogPricesRoute = AppCatalogPricesRouteImport.update({
+  id: '/catalog/prices',
+  path: '/catalog/prices',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCatalogSetupRoute = AppCatalogSetupRouteImport.update({
@@ -271,6 +314,11 @@ const AppCatalogProductsIdRoute = AppCatalogProductsIdRouteImport.update({
   path: '/catalog/products/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCatalogProductsNewRoute = AppCatalogProductsNewRouteImport.update({
+  id: '/catalog/products/new',
+  path: '/catalog/products/new',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -278,10 +326,15 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AppAuditRoute
   '/commissions': typeof AppCommissionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/grn': typeof AppGrnRoute
+  '/grn-list': typeof AppGrnListRoute
   '/imports': typeof AppImportsRoute
   '/inventory': typeof AppInventoryRoute
+  '/inventory-adjustment': typeof AppInventoryAdjustmentRoute
   '/pos-shifts': typeof AppPosShiftsRoute
   '/pos-terminal': typeof AppPosTerminalRoute
+  '/purchase-orders': typeof AppPurchaseOrdersRoute
+  '/purchase-returns': typeof AppPurchaseReturnsRoute
   '/purchasing': typeof AppPurchasingRoute
   '/roles': typeof AppRolesRoute
   '/sales': typeof AppSalesRoute
@@ -290,7 +343,9 @@ export interface FileRoutesByFullPath {
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
+  '/catalog/discounts': typeof AppCatalogDiscountsRoute
   '/catalog/price-lists': typeof AppCatalogPriceListsRoute
+  '/catalog/prices': typeof AppCatalogPricesRoute
   '/catalog/setup': typeof AppCatalogSetupRoute
   '/hr/employees': typeof AppHrEmployeesRoute
   '/hr/leave': typeof AppHrLeaveRoute
@@ -313,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/accounting/journals/new': typeof AppAccountingJournalsNewRoute
   '/catalog/products/$id': typeof AppCatalogProductsIdRoute
+  '/catalog/products/new': typeof AppCatalogProductsNewRoute
   '/accounting/journals/': typeof AppAccountingJournalsIndexRoute
   '/catalog/products/': typeof AppCatalogProductsIndexRoute
 }
@@ -321,10 +377,15 @@ export interface FileRoutesByTo {
   '/audit': typeof AppAuditRoute
   '/commissions': typeof AppCommissionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/grn': typeof AppGrnRoute
+  '/grn-list': typeof AppGrnListRoute
   '/imports': typeof AppImportsRoute
   '/inventory': typeof AppInventoryRoute
+  '/inventory-adjustment': typeof AppInventoryAdjustmentRoute
   '/pos-shifts': typeof AppPosShiftsRoute
   '/pos-terminal': typeof AppPosTerminalRoute
+  '/purchase-orders': typeof AppPurchaseOrdersRoute
+  '/purchase-returns': typeof AppPurchaseReturnsRoute
   '/purchasing': typeof AppPurchasingRoute
   '/roles': typeof AppRolesRoute
   '/sales': typeof AppSalesRoute
@@ -334,7 +395,9 @@ export interface FileRoutesByTo {
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
+  '/catalog/discounts': typeof AppCatalogDiscountsRoute
   '/catalog/price-lists': typeof AppCatalogPriceListsRoute
+  '/catalog/prices': typeof AppCatalogPricesRoute
   '/catalog/setup': typeof AppCatalogSetupRoute
   '/hr/employees': typeof AppHrEmployeesRoute
   '/hr/leave': typeof AppHrLeaveRoute
@@ -357,6 +420,7 @@ export interface FileRoutesByTo {
   '/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/accounting/journals/new': typeof AppAccountingJournalsNewRoute
   '/catalog/products/$id': typeof AppCatalogProductsIdRoute
+  '/catalog/products/new': typeof AppCatalogProductsNewRoute
   '/accounting/journals': typeof AppAccountingJournalsIndexRoute
   '/catalog/products': typeof AppCatalogProductsIndexRoute
 }
@@ -367,10 +431,15 @@ export interface FileRoutesById {
   '/_app/audit': typeof AppAuditRoute
   '/_app/commissions': typeof AppCommissionsRoute
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/grn': typeof AppGrnRoute
+  '/_app/grn-list': typeof AppGrnListRoute
   '/_app/imports': typeof AppImportsRoute
   '/_app/inventory': typeof AppInventoryRoute
+  '/_app/inventory-adjustment': typeof AppInventoryAdjustmentRoute
   '/_app/pos-shifts': typeof AppPosShiftsRoute
   '/_app/pos-terminal': typeof AppPosTerminalRoute
+  '/_app/purchase-orders': typeof AppPurchaseOrdersRoute
+  '/_app/purchase-returns': typeof AppPurchaseReturnsRoute
   '/_app/purchasing': typeof AppPurchasingRoute
   '/_app/roles': typeof AppRolesRoute
   '/_app/sales': typeof AppSalesRoute
@@ -380,7 +449,9 @@ export interface FileRoutesById {
   '/_app/accounting/accounts': typeof AppAccountingAccountsRoute
   '/_app/accounting/mappings': typeof AppAccountingMappingsRoute
   '/_app/accounting/periods': typeof AppAccountingPeriodsRoute
+  '/_app/catalog/discounts': typeof AppCatalogDiscountsRoute
   '/_app/catalog/price-lists': typeof AppCatalogPriceListsRoute
+  '/_app/catalog/prices': typeof AppCatalogPricesRoute
   '/_app/catalog/setup': typeof AppCatalogSetupRoute
   '/_app/hr/employees': typeof AppHrEmployeesRoute
   '/_app/hr/leave': typeof AppHrLeaveRoute
@@ -403,6 +474,7 @@ export interface FileRoutesById {
   '/_app/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/_app/accounting/journals/new': typeof AppAccountingJournalsNewRoute
   '/_app/catalog/products/$id': typeof AppCatalogProductsIdRoute
+  '/_app/catalog/products/new': typeof AppCatalogProductsNewRoute
   '/_app/accounting/journals/': typeof AppAccountingJournalsIndexRoute
   '/_app/catalog/products/': typeof AppCatalogProductsIndexRoute
 }
@@ -414,10 +486,15 @@ export interface FileRouteTypes {
     | '/audit'
     | '/commissions'
     | '/dashboard'
+    | '/grn'
+    | '/grn-list'
     | '/imports'
     | '/inventory'
+    | '/inventory-adjustment'
     | '/pos-shifts'
     | '/pos-terminal'
+    | '/purchase-orders'
+    | '/purchase-returns'
     | '/purchasing'
     | '/roles'
     | '/sales'
@@ -426,7 +503,9 @@ export interface FileRouteTypes {
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
+    | '/catalog/discounts'
     | '/catalog/price-lists'
+    | '/catalog/prices'
     | '/catalog/setup'
     | '/hr/employees'
     | '/hr/leave'
@@ -449,6 +528,7 @@ export interface FileRouteTypes {
     | '/accounting/journals/$id'
     | '/accounting/journals/new'
     | '/catalog/products/$id'
+    | '/catalog/products/new'
     | '/accounting/journals/'
     | '/catalog/products/'
   fileRoutesByTo: FileRoutesByTo
@@ -457,10 +537,15 @@ export interface FileRouteTypes {
     | '/audit'
     | '/commissions'
     | '/dashboard'
+    | '/grn'
+    | '/grn-list'
     | '/imports'
     | '/inventory'
+    | '/inventory-adjustment'
     | '/pos-shifts'
     | '/pos-terminal'
+    | '/purchase-orders'
+    | '/purchase-returns'
     | '/purchasing'
     | '/roles'
     | '/sales'
@@ -470,7 +555,9 @@ export interface FileRouteTypes {
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
+    | '/catalog/discounts'
     | '/catalog/price-lists'
+    | '/catalog/prices'
     | '/catalog/setup'
     | '/hr/employees'
     | '/hr/leave'
@@ -493,6 +580,7 @@ export interface FileRouteTypes {
     | '/accounting/journals/$id'
     | '/accounting/journals/new'
     | '/catalog/products/$id'
+    | '/catalog/products/new'
     | '/accounting/journals'
     | '/catalog/products'
   id:
@@ -502,10 +590,15 @@ export interface FileRouteTypes {
     | '/_app/audit'
     | '/_app/commissions'
     | '/_app/dashboard'
+    | '/_app/grn'
+    | '/_app/grn-list'
     | '/_app/imports'
     | '/_app/inventory'
+    | '/_app/inventory-adjustment'
     | '/_app/pos-shifts'
     | '/_app/pos-terminal'
+    | '/_app/purchase-orders'
+    | '/_app/purchase-returns'
     | '/_app/purchasing'
     | '/_app/roles'
     | '/_app/sales'
@@ -515,7 +608,9 @@ export interface FileRouteTypes {
     | '/_app/accounting/accounts'
     | '/_app/accounting/mappings'
     | '/_app/accounting/periods'
+    | '/_app/catalog/discounts'
     | '/_app/catalog/price-lists'
+    | '/_app/catalog/prices'
     | '/_app/catalog/setup'
     | '/_app/hr/employees'
     | '/_app/hr/leave'
@@ -538,6 +633,7 @@ export interface FileRouteTypes {
     | '/_app/accounting/journals/$id'
     | '/_app/accounting/journals/new'
     | '/_app/catalog/products/$id'
+    | '/_app/catalog/products/new'
     | '/_app/accounting/journals/'
     | '/_app/catalog/products/'
   fileRoutesById: FileRoutesById
@@ -591,6 +687,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/grn': {
+      id: '/_app/grn'
+      path: '/grn'
+      fullPath: '/grn'
+      preLoaderRoute: typeof AppGrnRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/grn-list': {
+      id: '/_app/grn-list'
+      path: '/grn-list'
+      fullPath: '/grn-list'
+      preLoaderRoute: typeof AppGrnListRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/imports': {
       id: '/_app/imports'
       path: '/imports'
@@ -605,6 +715,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInventoryRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/inventory-adjustment': {
+      id: '/_app/inventory-adjustment'
+      path: '/inventory-adjustment'
+      fullPath: '/inventory-adjustment'
+      preLoaderRoute: typeof AppInventoryAdjustmentRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/pos-shifts': {
       id: '/_app/pos-shifts'
       path: '/pos-shifts'
@@ -617,6 +734,20 @@ declare module '@tanstack/react-router' {
       path: '/pos-terminal'
       fullPath: '/pos-terminal'
       preLoaderRoute: typeof AppPosTerminalRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchase-orders': {
+      id: '/_app/purchase-orders'
+      path: '/purchase-orders'
+      fullPath: '/purchase-orders'
+      preLoaderRoute: typeof AppPurchaseOrdersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchase-returns': {
+      id: '/_app/purchase-returns'
+      path: '/purchase-returns'
+      fullPath: '/purchase-returns'
+      preLoaderRoute: typeof AppPurchaseReturnsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/purchasing': {
@@ -675,11 +806,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountingPeriodsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/catalog/discounts': {
+      id: '/_app/catalog/discounts'
+      path: '/catalog/discounts'
+      fullPath: '/catalog/discounts'
+      preLoaderRoute: typeof AppCatalogDiscountsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/catalog/price-lists': {
       id: '/_app/catalog/price-lists'
       path: '/catalog/price-lists'
       fullPath: '/catalog/price-lists'
       preLoaderRoute: typeof AppCatalogPriceListsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/catalog/prices': {
+      id: '/_app/catalog/prices'
+      path: '/catalog/prices'
+      fullPath: '/catalog/prices'
+      preLoaderRoute: typeof AppCatalogPricesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/catalog/setup': {
@@ -850,6 +995,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCatalogProductsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/catalog/products/new': {
+      id: '/_app/catalog/products/new'
+      path: '/catalog/products/new'
+      fullPath: '/catalog/products/new'
+      preLoaderRoute: typeof AppCatalogProductsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -857,10 +1009,15 @@ interface AppRouteChildren {
   AppAuditRoute: typeof AppAuditRoute
   AppCommissionsRoute: typeof AppCommissionsRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppGrnRoute: typeof AppGrnRoute
+  AppGrnListRoute: typeof AppGrnListRoute
   AppImportsRoute: typeof AppImportsRoute
   AppInventoryRoute: typeof AppInventoryRoute
+  AppInventoryAdjustmentRoute: typeof AppInventoryAdjustmentRoute
   AppPosShiftsRoute: typeof AppPosShiftsRoute
   AppPosTerminalRoute: typeof AppPosTerminalRoute
+  AppPurchaseOrdersRoute: typeof AppPurchaseOrdersRoute
+  AppPurchaseReturnsRoute: typeof AppPurchaseReturnsRoute
   AppPurchasingRoute: typeof AppPurchasingRoute
   AppRolesRoute: typeof AppRolesRoute
   AppSalesRoute: typeof AppSalesRoute
@@ -870,7 +1027,9 @@ interface AppRouteChildren {
   AppAccountingAccountsRoute: typeof AppAccountingAccountsRoute
   AppAccountingMappingsRoute: typeof AppAccountingMappingsRoute
   AppAccountingPeriodsRoute: typeof AppAccountingPeriodsRoute
+  AppCatalogDiscountsRoute: typeof AppCatalogDiscountsRoute
   AppCatalogPriceListsRoute: typeof AppCatalogPriceListsRoute
+  AppCatalogPricesRoute: typeof AppCatalogPricesRoute
   AppCatalogSetupRoute: typeof AppCatalogSetupRoute
   AppHrEmployeesRoute: typeof AppHrEmployeesRoute
   AppHrLeaveRoute: typeof AppHrLeaveRoute
@@ -893,6 +1052,7 @@ interface AppRouteChildren {
   AppAccountingJournalsIdRoute: typeof AppAccountingJournalsIdRoute
   AppAccountingJournalsNewRoute: typeof AppAccountingJournalsNewRoute
   AppCatalogProductsIdRoute: typeof AppCatalogProductsIdRoute
+  AppCatalogProductsNewRoute: typeof AppCatalogProductsNewRoute
   AppAccountingJournalsIndexRoute: typeof AppAccountingJournalsIndexRoute
   AppCatalogProductsIndexRoute: typeof AppCatalogProductsIndexRoute
 }
@@ -901,10 +1061,15 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditRoute: AppAuditRoute,
   AppCommissionsRoute: AppCommissionsRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppGrnRoute: AppGrnRoute,
+  AppGrnListRoute: AppGrnListRoute,
   AppImportsRoute: AppImportsRoute,
   AppInventoryRoute: AppInventoryRoute,
+  AppInventoryAdjustmentRoute: AppInventoryAdjustmentRoute,
   AppPosShiftsRoute: AppPosShiftsRoute,
   AppPosTerminalRoute: AppPosTerminalRoute,
+  AppPurchaseOrdersRoute: AppPurchaseOrdersRoute,
+  AppPurchaseReturnsRoute: AppPurchaseReturnsRoute,
   AppPurchasingRoute: AppPurchasingRoute,
   AppRolesRoute: AppRolesRoute,
   AppSalesRoute: AppSalesRoute,
@@ -914,7 +1079,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountingAccountsRoute: AppAccountingAccountsRoute,
   AppAccountingMappingsRoute: AppAccountingMappingsRoute,
   AppAccountingPeriodsRoute: AppAccountingPeriodsRoute,
+  AppCatalogDiscountsRoute: AppCatalogDiscountsRoute,
   AppCatalogPriceListsRoute: AppCatalogPriceListsRoute,
+  AppCatalogPricesRoute: AppCatalogPricesRoute,
   AppCatalogSetupRoute: AppCatalogSetupRoute,
   AppHrEmployeesRoute: AppHrEmployeesRoute,
   AppHrLeaveRoute: AppHrLeaveRoute,
@@ -937,6 +1104,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountingJournalsIdRoute: AppAccountingJournalsIdRoute,
   AppAccountingJournalsNewRoute: AppAccountingJournalsNewRoute,
   AppCatalogProductsIdRoute: AppCatalogProductsIdRoute,
+  AppCatalogProductsNewRoute: AppCatalogProductsNewRoute,
   AppAccountingJournalsIndexRoute: AppAccountingJournalsIndexRoute,
   AppCatalogProductsIndexRoute: AppCatalogProductsIndexRoute,
 }

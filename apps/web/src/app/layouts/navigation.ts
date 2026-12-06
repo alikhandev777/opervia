@@ -12,6 +12,7 @@ import {
   ChartColumn,
   ChartLine,
   ClipboardCheck,
+  ClipboardList,
   Coins,
   FileClock,
   FlaskConical,
@@ -25,6 +26,7 @@ import {
   MapPin,
   Monitor,
   Package,
+  PackageCheck,
   Receipt,
   Scale,
   Settings,
@@ -33,19 +35,21 @@ import {
   SlidersHorizontal,
   Tags,
   Truck,
+  Undo2,
   Upload,
   UserRound,
   Users,
   Wallet,
   Warehouse,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 
-interface NavItem {
+export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  permission?: string;
+  permission?: string | string[];
   devOnly?: boolean;
   exact?: boolean;
 }
@@ -56,49 +60,27 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+export const DASHBOARD_LINK = {
+  to: '/dashboard',
+  label: 'Dashboard',
+  icon: LayoutDashboard,
+  permission: 'reports.operational.read',
+  exact: true,
+} satisfies NavItem;
+
 const NAV: NavGroup[] = [
-  {
-    section: 'Overview',
-    icon: LayoutDashboard,
-    items: [
-      {
-        to: '/dashboard',
-        label: 'Dashboard',
-        icon: LayoutDashboard,
-        permission: 'reports.operational.read',
-      },
-      { to: '/', label: 'System status', icon: Activity, exact: true },
-      { to: '/system/contract-probe', label: 'Contract probe', icon: FlaskConical, devOnly: true },
-    ],
-  },
-  {
-    section: 'Organization',
-    icon: Building2,
-    items: [
-      {
-        to: '/organization',
-        label: 'Settings',
-        icon: Settings,
-        permission: 'organization.read',
-        exact: true,
-      },
-      {
-        to: '/organization/locations',
-        label: 'Locations',
-        icon: MapPin,
-        permission: 'organization.read',
-      },
-      { to: '/users', label: 'Users', icon: Users, permission: 'users.read' },
-      { to: '/roles', label: 'Roles', icon: KeyRound, permission: 'roles.read' },
-      { to: '/imports', label: 'Data import', icon: Upload },
-    ],
-  },
   {
     section: 'Catalog',
     icon: Package,
     items: [
       { to: '/catalog/products', label: 'Products', icon: Package, permission: 'catalog.read' },
-      { to: '/catalog/price-lists', label: 'Price lists', icon: Tags, permission: 'catalog.read' },
+      {
+        to: '/catalog/prices',
+        label: 'Retail and cost prices',
+        icon: Tags,
+        permission: 'catalog.read',
+      },
+      { to: '/catalog/discounts', label: 'Discounts', icon: BadgePercent, permission: 'catalog.read' },
       {
         to: '/catalog/setup',
         label: 'Catalog setup',
@@ -141,6 +123,30 @@ const NAV: NavGroup[] = [
     icon: Warehouse,
     items: [
       { to: '/inventory', label: 'Inventory', icon: Boxes, permission: 'inventory.read' },
+      {
+        to: '/inventory-adjustment',
+        label: 'Inventory adjustment',
+        icon: Scale,
+        permission: 'inventory.adjust',
+      },
+      {
+        to: '/grn',
+        label: 'GRN (goods receipt)',
+        icon: PackageCheck,
+        permission: ['purchasing.read', 'purchasing.receive'],
+      },
+      {
+        to: '/purchase-orders',
+        label: 'Purchase orders',
+        icon: ClipboardList,
+        permission: 'purchasing.read',
+      },
+      {
+        to: '/purchase-returns',
+        label: 'Purchase returns',
+        icon: Undo2,
+        permission: 'purchasing.read',
+      },
       { to: '/purchasing', label: 'Purchasing', icon: ShoppingCart, permission: 'purchasing.read' },
     ],
   },
@@ -245,6 +251,36 @@ const NAV: NavGroup[] = [
     icon: ShieldCheck,
     items: [{ to: '/audit', label: 'Audit trail', icon: FileClock, permission: 'audit.read' }],
   },
+  {
+    section: 'Organization',
+    icon: Building2,
+    items: [
+      {
+        to: '/organization',
+        label: 'Settings',
+        icon: Settings,
+        permission: 'organization.read',
+        exact: true,
+      },
+      {
+        to: '/organization/locations',
+        label: 'Locations',
+        icon: MapPin,
+        permission: 'organization.read',
+      },
+      { to: '/users', label: 'Users', icon: Users, permission: 'users.read' },
+      { to: '/roles', label: 'Roles', icon: KeyRound, permission: 'roles.read' },
+      { to: '/imports', label: 'Data import', icon: Upload },
+    ],
+  },
+  {
+    section: 'Maintenance',
+    icon: Wrench,
+    items: [
+      { to: '/', label: 'System status', icon: Activity, exact: true },
+      { to: '/system/contract-probe', label: 'Contract probe', icon: FlaskConical, devOnly: true },
+    ],
+  },
 ];
 
 export function getVisibleNavigation(permissions: ReadonlySet<string>, development: boolean) {
@@ -252,7 +288,11 @@ export function getVisibleNavigation(permissions: ReadonlySet<string>, developme
     ...group,
     items: group.items.filter(
       (item) =>
-        (!item.devOnly || development) && (!item.permission || permissions.has(item.permission)),
+        (!item.devOnly || development) &&
+        (!item.permission ||
+          (typeof item.permission === 'string'
+            ? permissions.has(item.permission)
+            : item.permission.some((permission) => permissions.has(permission)))),
     ),
   })).filter((group) => group.items.length > 0);
 }

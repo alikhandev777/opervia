@@ -3536,6 +3536,45 @@
         }
       }
     },
+    "/product-codes": {
+      "post": {
+        "operationId": "generateProductCode",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Allocate an organization SKU for a new product",
+        "x-erp-permissions": [
+          "catalog.manage"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Allocated product code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedProductCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/products": {
       "get": {
         "operationId": "listProducts",
@@ -3701,6 +3740,45 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/products/lookup-index": {
+      "get": {
+        "operationId": "getProductLookupIndex",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "All active sellable variants for client-side product lookup",
+        "description": "One flat list of every ACTIVE variant of every ACTIVE product, with barcodes, unit\nconversions and the current RETAIL price on the organization's business date. Clients load\nit once and search locally (product lookup F1/F6); `truncated` is true when the organization\nhas more than 50,000 active variants and only the first 50,000 by product name are returned.\n",
+        "x-erp-permissions": [
+          "catalog.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lookup index.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductLookupIndex"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -4578,6 +4656,419 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/catalog-discounts/{id}": {
+      "get": {
+        "operationId": "getCatalogDiscount",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Read a discount and the original targeting selection",
+        "x-erp-permissions": [
+          "catalog.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved discount and selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogDiscountEditor"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateCatalogDiscount",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Update the terms or targeting of a scheduled POS discount",
+        "x-erp-permissions": [
+          "catalog.price.manage"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCatalogDiscountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated discount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogDiscount"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCatalogDiscount",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Remove a discount from the schedule and POS eligibility",
+        "x-erp-permissions": [
+          "catalog.price.manage"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Discount removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/catalog-discounts": {
+      "get": {
+        "operationId": "listCatalogDiscounts",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "List scheduled POS discounts by most recent start date",
+        "description": "The optional q parameter matches part of a discount name, ignoring case.",
+        "x-erp-permissions": [
+          "catalog.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Discount schedules and the current organization business date.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogDiscountList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCatalogDiscount",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Schedule a POS discount for selected products and active products of selected brands",
+        "x-erp-permissions": [
+          "catalog.price.manage"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCatalogDiscountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Discount scheduled for the complete selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogDiscount"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/price-sheet": {
+      "get": {
+        "operationId": "getPriceSheet",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Retail prices and reference costs of a brand's variants or of chosen variants",
+        "description": "Active variants only, by product name. Give brandId, variantIds, or both (AND). Reference costs need catalog.cost.read.",
+        "x-erp-permissions": [
+          "catalog.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brandId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "variantIds",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated variant ids, at most 1000.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36999,
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(,[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The price sheet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSheet"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "updatePriceSheet",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Set new retail prices and reference costs for many variants at once",
+        "description": "One transaction. A retail price starts today (business date), or the day after the current price started when that is today or later, and closes the previous price (history is kept). Unchanged values are skipped. Reference cost changes also need catalog.manage and catalog.cost.read.",
+        "x-erp-permissions": [
+          "catalog.price.manage"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePriceSheetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSheetUpdateResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -7521,6 +8012,70 @@
         }
       }
     },
+    "/purchasing/next-number": {
+      "get": {
+        "operationId": "getNextPurchasingNumber",
+        "tags": [
+          "purchasing"
+        ],
+        "summary": "Preview the next GRN or purchase order number",
+        "description": "The number the next new document of this type would get. A preview only: nothing is reserved, so another user saving first takes it and the saved document then gets the following one.",
+        "x-erp-permissions": [
+          "purchasing.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GOODS_RECEIPT",
+                "PURCHASE_ORDER"
+              ]
+            }
+          },
+          {
+            "name": "businessDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The next number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextDocumentNumber"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/purchase-orders": {
       "get": {
         "operationId": "listPurchaseOrders",
@@ -8024,6 +8579,22 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
             }
           }
         ],
@@ -9463,8 +10034,8 @@
         "tags": [
           "sales"
         ],
-        "summary": "Void a posted sale by full linked reversal",
-        "description": "Posts a VOID return for every remaining line: restocks original lots at original cost, reverses revenue and tax, reduces open AR first and refunds the rest with refunds (or leaves customer credit). The original invoice is never altered. Idempotent per Idempotency-Key.",
+        "summary": "Void a posted sale or cancel an eligible standalone POS return",
+        "description": "Voids a posted sale by restocking its remaining lines at original cost and reversing the corresponding financial entries. For a standalone, fully cash-refunded, non-lot POS stock return, posts a positive cancellation receipt, removes returned stock at weighted-average cost and records cash recovered; send no refunds. Posted documents are never overwritten. Idempotent per Idempotency-Key.",
         "x-erp-permissions": [
           "sales.return",
           "sales.void"
@@ -9495,7 +10066,7 @@
         },
         "responses": {
           "201": {
-            "description": "The posted void (a return of kind VOID).",
+            "description": "The posted void or the cancelled return linked to its positive cancellation receipt.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17532,6 +18103,22 @@
           }
         }
       },
+      "Sku": {
+        "type": "string",
+        "pattern": "^[A-Z0-9][A-Z0-9_./-]{0,47}$"
+      },
+      "GeneratedProductCode": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sku"
+        ],
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/Sku"
+          }
+        }
+      },
       "ProductType": {
         "type": "string",
         "enum": [
@@ -17637,9 +18224,13 @@
           }
         }
       },
-      "Sku": {
+      "ProductTaxBasis": {
         "type": "string",
-        "pattern": "^[A-Z0-9][A-Z0-9_./-]{0,47}$"
+        "enum": [
+          "COST",
+          "SALE_PRICE"
+        ],
+        "description": "Base for this product's taxes on purchase documents (GRN, purchase order, supplier invoice,\npurchase return). COST = the line's cost (transaction net). SALE_PRICE = quantity x the\nproduct's current sales (RETAIL) price, as of the document date and per base unit, scaled by\nthe document unit. Sales are unaffected. Posted documents keep their tax snapshot.\n"
       },
       "Barcode": {
         "type": "string",
@@ -17683,6 +18274,24 @@
         "properties": {
           "name": {
             "$ref": "#/components/schemas/Name"
+          },
+          "taxBasis": {
+            "$ref": "#/components/schemas/ProductTaxBasis"
+          },
+          "hsCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "vendorId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "alternateName": {
             "type": [
@@ -18024,6 +18633,8 @@
           "name",
           "alternateName",
           "description",
+          "hsCode",
+          "vendorId",
           "productType",
           "categoryId",
           "brandId",
@@ -18032,6 +18643,7 @@
           "saleUnitId",
           "saleTaxGroupId",
           "purchaseTaxGroupId",
+          "taxBasis",
           "trackLots",
           "trackExpiry",
           "shelfLifeDays",
@@ -18052,6 +18664,24 @@
           },
           "name": {
             "type": "string"
+          },
+          "hsCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "taxBasis": {
+            "$ref": "#/components/schemas/ProductTaxBasis"
+          },
+          "vendorId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "alternateName": {
             "type": [
@@ -18179,6 +18809,139 @@
           }
         }
       },
+      "ProductLookupEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "productId",
+          "productName",
+          "alternateName",
+          "description",
+          "productType",
+          "baseUnitId",
+          "saleUnitId",
+          "unitConversions",
+          "variantId",
+          "variantName",
+          "sku",
+          "barcodes",
+          "retailPrice"
+        ],
+        "properties": {
+          "productId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "alternateName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "productType": {
+            "$ref": "#/components/schemas/ProductType"
+          },
+          "baseUnitId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "saleUnitId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "unitConversions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "unitId",
+                "factor"
+              ],
+              "properties": {
+                "unitId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "factor": {
+                  "$ref": "#/components/schemas/Quantity"
+                }
+              }
+            }
+          },
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "barcode",
+                "unitId"
+              ],
+              "properties": {
+                "barcode": {
+                  "type": "string"
+                },
+                "unitId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "retailPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          }
+        }
+      },
+      "ProductLookupIndex": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "businessDate",
+          "truncated"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductLookupEntry"
+            }
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
       "UpdateProductRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -18188,6 +18951,24 @@
         "properties": {
           "name": {
             "$ref": "#/components/schemas/Name"
+          },
+          "taxBasis": {
+            "$ref": "#/components/schemas/ProductTaxBasis"
+          },
+          "hsCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "vendorId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "alternateName": {
             "type": [
@@ -18595,6 +19376,438 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000
+          }
+        }
+      },
+      "CatalogDiscountType": {
+        "type": "string",
+        "enum": [
+          "FIXED",
+          "PERCENTAGE"
+        ]
+      },
+      "CatalogDiscount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "startDate",
+          "endDate",
+          "discountType",
+          "value",
+          "productCount",
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "startDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "endDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "discountType": {
+            "$ref": "#/components/schemas/CatalogDiscountType"
+          },
+          "value": {
+            "$ref": "#/components/schemas/NonNegativeMoney"
+          },
+          "productCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "DiscountTargetLabel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          }
+        }
+      },
+      "CatalogDiscountEditor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "discount",
+          "brands",
+          "products"
+        ],
+        "properties": {
+          "discount": {
+            "$ref": "#/components/schemas/CatalogDiscount"
+          },
+          "brands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountTargetLabel"
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountTargetLabel"
+            }
+          },
+          "category": {
+            "$ref": "#/components/schemas/DiscountTargetLabel"
+          }
+        }
+      },
+      "DiscountTargetSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "productIds",
+          "brandIds"
+        ],
+        "properties": {
+          "productIds": {
+            "type": "array",
+            "maxItems": 1000,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "brandIds": {
+            "type": "array",
+            "maxItems": 1000,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "categoryId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "UpdateCatalogDiscountRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "name",
+          "startDate",
+          "endDate",
+          "discountType",
+          "value"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "startDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "endDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "discountType": {
+            "$ref": "#/components/schemas/CatalogDiscountType"
+          },
+          "value": {
+            "$ref": "#/components/schemas/NonNegativeMoney"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/DiscountTargetSelection",
+            "description": "Replace the product selection. Omit to keep the saved product membership."
+          }
+        }
+      },
+      "CatalogDiscountList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "businessDate",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogDiscount"
+            }
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateCatalogDiscountRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "startDate",
+          "endDate",
+          "discountType",
+          "value",
+          "productIds",
+          "brandIds"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "startDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "endDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "discountType": {
+            "$ref": "#/components/schemas/CatalogDiscountType"
+          },
+          "value": {
+            "$ref": "#/components/schemas/NonNegativeMoney"
+          },
+          "productIds": {
+            "type": "array",
+            "maxItems": 1000,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "brandIds": {
+            "type": "array",
+            "maxItems": 1000,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "categoryId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "PriceSheetRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One active variant with its retail price and reference cost, and when each last changed.",
+        "required": [
+          "variantId",
+          "productId",
+          "productName",
+          "variantName",
+          "sku",
+          "brandId",
+          "retailPrice",
+          "retailFrom",
+          "nextRetailPrice",
+          "nextRetailFrom",
+          "referenceCost",
+          "costChangedAt"
+        ],
+        "properties": {
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "productId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "retailPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "retailFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Business date the current retail price took effect."
+          },
+          "nextRetailPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "nextRetailFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "referenceCost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
+          "costChangedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the reference cost last changed; null if unknown or restricted."
+          }
+        }
+      },
+      "PriceSheet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "businessDate",
+          "truncated"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceSheetRow"
+            }
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when more variants matched than the sheet returns (5000)."
+          }
+        }
+      },
+      "PriceSheetChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "variantId"
+        ],
+        "properties": {
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "retailPrice": {
+            "$ref": "#/components/schemas/NonNegativeMoney"
+          },
+          "referenceCost": {
+            "$ref": "#/components/schemas/NonNegativeMoney"
+          }
+        }
+      },
+      "UpdatePriceSheetRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/PriceSheetChange"
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          }
+        }
+      },
+      "PriceSheetUpdateResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "retailUpdated",
+          "costUpdated",
+          "businessDate",
+          "items"
+        ],
+        "properties": {
+          "retailUpdated": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "costUpdated": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "businessDate": {
+            "$ref": "#/components/schemas/BusinessDate"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceSheetRow"
+            },
+            "description": "The changed variants as they are now."
           }
         }
       },
@@ -21416,6 +22629,18 @@
           }
         }
       },
+      "NextDocumentNumber": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "documentNumber"
+        ],
+        "properties": {
+          "documentNumber": {
+            "type": "string"
+          }
+        }
+      },
       "PurchaseOrderStatus": {
         "type": "string",
         "enum": [
@@ -21843,6 +23068,13 @@
             ],
             "format": "uuid"
           },
+          "taxAmount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+          },
           "lotNumber": {
             "type": [
               "string",
@@ -21947,6 +23179,7 @@
           "unitPrice",
           "discount",
           "taxGroupId",
+          "taxAmount",
           "lotNumber",
           "expiryDate",
           "manufactureDate",
@@ -22014,6 +23247,13 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "taxAmount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
           },
           "lotNumber": {
             "type": [
@@ -22083,7 +23323,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Assigned on first save. Older unnumbered drafts receive it on posting."
           },
           "vendorId": {
             "$ref": "#/components/schemas/Uuid"
@@ -22345,6 +23586,7 @@
           "unitPrice",
           "discount",
           "taxGroupId",
+          "taxAmount",
           "netAmount",
           "recoverableTax",
           "nonRecoverableTax",
@@ -22392,6 +23634,13 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "taxAmount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
           },
           "netAmount": {
             "type": [
@@ -23131,6 +24380,10 @@
           "discount": {
             "$ref": "#/components/schemas/Money"
           },
+          "catalogDiscountName": {
+            "type": "string",
+            "description": "Name of the applied scheduled product discount."
+          },
           "orderDiscountShare": {
             "$ref": "#/components/schemas/Money"
           },
@@ -23411,6 +24664,10 @@
             "type": "boolean",
             "description": "A VOID reversal was posted against this invoice."
           },
+          "posReturnCancellationEligible": {
+            "type": "boolean",
+            "description": "Standalone cash POS return is eligible for cancellation, subject to posting and stock checks."
+          },
           "salespersonUserId": {
             "type": [
               "string",
@@ -23522,7 +24779,11 @@
             "minimum": 1
           },
           "invoiceLineId": {
-            "$ref": "#/components/schemas/Uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "variantId": {
             "$ref": "#/components/schemas/Uuid"
@@ -23589,10 +24850,17 @@
             "type": "string"
           },
           "invoiceId": {
-            "$ref": "#/components/schemas/Uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "invoiceNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerId": {
             "$ref": "#/components/schemas/Uuid"
@@ -23735,10 +25003,17 @@
             "type": "string"
           },
           "invoiceId": {
-            "$ref": "#/components/schemas/Uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "invoiceNumber": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customerName": {
             "type": "string"
@@ -24233,6 +25508,12 @@
           "lines"
         ],
         "properties": {
+          "returnMode": {
+            "type": "boolean"
+          },
+          "returnInvoiceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
           "shiftId": {
             "$ref": "#/components/schemas/Uuid"
           },
@@ -24308,6 +25589,10 @@
           "discount": {
             "$ref": "#/components/schemas/Money"
           },
+          "catalogDiscountName": {
+            "type": "string",
+            "description": "Name of the applied scheduled product discount."
+          },
           "orderDiscountShare": {
             "$ref": "#/components/schemas/Money"
           },
@@ -24373,6 +25658,12 @@
         ],
         "description": "Server-side requote: prices, discounts, tax, stock and cost are recomputed; client totals are\nnever trusted. Provide exactly one of warehouseId or legacy shiftId. Applied tenders + credit remainder = grand total; credit needs a non-walk-in\ncustomer within the credit limit (sales.credit).\n",
         "properties": {
+          "returnMode": {
+            "type": "boolean"
+          },
+          "returnInvoiceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
           "shiftId": {
             "$ref": "#/components/schemas/Uuid"
           },
@@ -24466,6 +25757,12 @@
           "lines"
         ],
         "properties": {
+          "returnMode": {
+            "type": "boolean"
+          },
+          "returnInvoiceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
           "customerId": {
             "type": [
               "string",

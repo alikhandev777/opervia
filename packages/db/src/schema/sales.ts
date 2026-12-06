@@ -17,7 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { accounts, journalEntries } from './accounting.ts';
-import { productVariants, units } from './catalog.ts';
+import { catalogDiscounts, productVariants, units } from './catalog.ts';
 import { users } from './identity.ts';
 import { branches, organizations, registers, warehouses } from './organization.ts';
 import { parties } from './parties.ts';
@@ -285,6 +285,8 @@ export const salesInvoiceLines = pgTable(
     baseQuantity: num('base_quantity').notNull(),
     unitPrice: num('unit_price').notNull(),
     listPrice: num('list_price'),
+    catalogDiscountId: uuid('catalog_discount_id'),
+    catalogDiscountName: text('catalog_discount_name'),
     discount: num('discount').notNull().default('0'),
     orderDiscountShare: num('order_discount_share').notNull().default('0'),
     net: num('net').notNull(),
@@ -302,6 +304,11 @@ export const salesInvoiceLines = pgTable(
     returnedCogs: num('returned_cogs').notNull().default('0'),
   },
   (t) => [
+    foreignKey({
+      name: 'sales_invoice_lines_discount_fk',
+      columns: [t.orgId, t.catalogDiscountId],
+      foreignColumns: [catalogDiscounts.orgId, catalogDiscounts.id],
+    }).onDelete('restrict'),
     unique('sales_invoice_lines_org_id_uq').on(t.orgId, t.id),
     unique('sales_invoice_lines_no_uq').on(t.invoiceId, t.lineNo),
     foreignKey({
@@ -379,7 +386,8 @@ export const salesReturns = pgTable(
     id: id(),
     orgId: orgRef(),
     documentNumber: text('document_number').notNull(),
-    invoiceId: uuid('invoice_id').notNull(),
+    invoiceId: uuid('invoice_id'),
+    receiptSnapshot: jsonb('receipt_snapshot'),
     branchId: uuid('branch_id').notNull(),
     warehouseId: uuid('warehouse_id').notNull(),
     customerId: uuid('customer_id').notNull(),
@@ -440,7 +448,8 @@ export const salesReturnLines = pgTable(
     orgId: uuid('org_id').notNull(),
     returnId: uuid('return_id').notNull(),
     lineNo: integer('line_no').notNull(),
-    invoiceLineId: uuid('invoice_line_id').notNull(),
+    invoiceLineId: uuid('invoice_line_id'),
+    receiptLine: jsonb('receipt_line'),
     variantId: uuid('variant_id').notNull(),
     quantity: num('quantity').notNull(),
     baseQuantity: num('base_quantity').notNull(),

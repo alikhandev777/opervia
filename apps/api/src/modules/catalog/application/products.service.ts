@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { BarcodeLookup, Product, ProductBarcode, ProductList } from '@erp/contracts';
+import type { BarcodeLookup, Product, ProductBarcode, ProductList, ProductLookupIndex } from '@erp/contracts';
 import type { Database, TransactionContext } from '@erp/db';
 import { isPgError, PG } from '../../../core/db/pg-errors.ts';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
@@ -14,7 +14,7 @@ import {
 } from '../../../core/tenancy/tenant-settings.service.ts';
 import { CatalogRepository } from '../infrastructure/catalog.repository.ts';
 import { PricingService } from './pricing.service.ts';
-import { amountText, imageUrl, presentProduct } from './presenters.ts';
+import { amountText, imageUrl, presentProduct, qtyText, sameAmount } from './presenters.ts';
 
 type Db = Database | TransactionContext;
 type Status = 'ACTIVE' | 'INACTIVE';
@@ -23,6 +23,9 @@ type ProductType = 'STOCK' | 'SERVICE' | 'NON_STOCK';
 export interface ProductInput {
   name?: string;
   alternateName?: string | null;
+  hsCode?: string | null;
+  taxBasis?: 'COST' | 'SALE_PRICE';
+  vendorId?: string | null;
   description?: string | null;
   productType?: ProductType;
   categoryId?: string | null;
@@ -52,6 +55,7 @@ function mapCatalogError(error: unknown): never {
   if (isPgError(error, PG.uniqueViolation, 'product_barcodes_org_code_uq'))
     throw AppError.conflict('DUPLICATE_BARCODE', 'This barcode is already assigned.');
   const fk: Record<string, [string, string]> = {
+    products_vendor_fk: ['VENDOR_NOT_FOUND', 'Select a vendor in this organization.'],
     products_category_fk: [
       'CATEGORY_NOT_FOUND',
       'The category does not exist in this organization.',
@@ -161,6 +165,51 @@ export class ProductsService {
     };
   }
 
+  /** Flat index of all active variants for client-side lookup (one request, cached by clients). */
+  async lookupIndex(auth: OrgAuthContext): Promise<ProductLookupIndex> {
+    const LIMIT = 50_000;
+    const settings = await this.tenant.get(this.uow.db, auth.organizationId);
+    const businessDate = businessToday(settings.timezone);
+    const { variants, barcodes, conversions, prices } = await this.repository.lookupIndex(
+      this.uow.db,
+      auth.organizationId,
+      businessDate,
+      LIMIT,
+    );
+    const barcodesOf = new Map<string, { barcode: string; unitId: string | null }[]>();
+    for (const b of barcodes) {
+      const list = barcodesOf.get(b.variantId) ?? [];
+      list.push({ barcode: b.barcode, unitId: b.unitId });
+      barcodesOf.set(b.variantId, list);
+    }
+    const conversionsOf = new Map<string, { unitId: string; factor: string }[]>();
+    for (const c of conversions) {
+      const list = conversionsOf.get(c.productId) ?? [];
+      list.push({ unitId: c.unitId, factor: qtyText(c.factor) as string });
+      conversionsOf.set(c.productId, list);
+    }
+    const priceOf = new Map(prices.map((p) => [p.variantId, p.amount]));
+    return {
+      businessDate,
+      truncated: variants.length > LIMIT,
+      items: variants.slice(0, LIMIT).map((v) => ({
+        productId: v.productId,
+        productName: v.productName,
+        alternateName: v.alternateName,
+        description: v.description,
+        productType: v.productType as ProductType,
+        baseUnitId: v.baseUnitId,
+        saleUnitId: v.saleUnitId,
+        unitConversions: conversionsOf.get(v.productId) ?? [],
+        variantId: v.variantId,
+        variantName: v.variantName,
+        sku: v.sku,
+        barcodes: barcodesOf.get(v.variantId) ?? [],
+        retailPrice: amountText(priceOf.get(v.variantId), settings.currencyMinorUnits),
+      })),
+    };
+  }
+
   get(auth: OrgAuthContext, id: string) {
     return this.load(this.uow.db, auth, id);
   }
@@ -205,7 +254,15 @@ export class ProductsService {
   }
 
   private async nextSku(tx: TransactionContext, orgId: string) {
-    return this.numbering.next(tx, { orgId, documentType: 'SKU', prefix: 'P', periodKey: '-' });
+    let sku: string;
+    do {
+      sku = await this.numbering.next(tx, { orgId, documentType: 'SKU', prefix: 'P', periodKey: '-' });
+    } while (await this.repository.lookup(tx, orgId, sku));
+    return sku;
+  }
+
+  generateCode(auth: OrgAuthContext) {
+    return this.uow.run(async (tx) => ({ sku: await this.nextSku(tx, auth.organizationId) }));
   }
 
   create(
@@ -267,6 +324,7 @@ export class ProductsService {
           name: (dv.name ?? input.name).trim(),
           isDefault: true,
           referenceCost: dv.referenceCost ?? null,
+          referenceCostChangedAt: dv.referenceCost ? new Date() : null,
         });
         if (dv.barcode) {
           await this.repository.insertBarcode(tx, {
@@ -477,12 +535,16 @@ export class ProductsService {
       }
       const { version, ...patch } = input;
       if (patch.name) patch.name = patch.name.trim();
+      const costPatch =
+        patch.referenceCost !== undefined && !sameAmount(patch.referenceCost, before.referenceCost)
+          ? { referenceCostChangedAt: new Date() }
+          : {};
       const row = await this.repository.updateVariant(
         tx,
         auth.organizationId,
         variantId,
         version,
-        patch,
+        { ...patch, ...costPatch },
       );
       if (!row) throw AppError.staleVersion();
       await this.audit.record(tx, {

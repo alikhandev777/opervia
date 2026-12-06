@@ -7,6 +7,12 @@ function ProductRoute() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   return (
-    <ProductEditorPage key={id} id={id} onBack={() => void navigate({ to: '/catalog/products' })} />
+    <ProductEditorPage
+      key={id}
+      id={id}
+      onBack={() => void navigate({ to: '/catalog/products' })}
+      onCreate={() => void navigate({ to: '/catalog/products/new' })}
+      onOpenProduct={(other) => void navigate({ to: '/catalog/products/$id', params: { id: other } })}
+    />
   );
 }

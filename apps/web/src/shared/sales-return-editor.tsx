@@ -26,20 +26,22 @@ import {
 } from '@erp/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { formatAmount, newIdempotencyKey } from '../../../shared/format.ts';
-import { problemMessage } from '../../../shared/forms.ts';
-import { invalidatePaths, useCan } from '../../../shared/session.tsx';
+import { formatAmount, newIdempotencyKey } from './format.ts';
+import { problemMessage } from './forms.ts';
+import { invalidatePaths, useCan } from './session.tsx';
 
 const positive = (v: string) => DECIMAL_STRING_PATTERN.test(v) && new ExactDecimal(v).gt(0);
 export function ReturnEditor({
   invoice,
   onPosted,
   mode = 'RETURN',
+  onBusyChange,
 }: {
   invoice: SalesInvoice;
   onPosted: (result: SalesReturn) => void;
   /** VOID reverses every remaining line (restocked) as one linked posted void. */
   mode?: 'RETURN' | 'VOID';
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const isVoid = mode === 'VOID';
   const [lines, setLines] = useState(
@@ -67,6 +69,9 @@ export function ReturnEditor({
   const mutation = isVoid ? voidMutation : returnMutation;
   const qc = useQueryClient();
   const busy = Boolean(pending) || mutation.isPending;
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   useEffect(() => {
     if (!pending) return;
     const warn = (e: BeforeUnloadEvent) => {

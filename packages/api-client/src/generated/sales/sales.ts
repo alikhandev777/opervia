@@ -404,8 +404,8 @@ export const getVoidSalesInvoiceUrl = (id: string,) => {
 }
 
 /**
- * Posts a VOID return for every remaining line: restocks original lots at original cost, reverses revenue and tax, reduces open AR first and refunds the rest with refunds (or leaves customer credit). The original invoice is never altered. Idempotent per Idempotency-Key.
- * @summary Void a posted sale by full linked reversal
+ * Voids a posted sale by restocking its remaining lines at original cost and reversing the corresponding financial entries. For a standalone, fully cash-refunded, non-lot POS stock return, posts a positive cancellation receipt, removes returned stock at weighted-average cost and records cash recovered; send no refunds. Posted documents are never overwritten. Idempotent per Idempotency-Key.
+ * @summary Void a posted sale or cancel an eligible standalone POS return
  */
 export const voidSalesInvoice = async (id: string,
     voidSalesInvoiceRequest: VoidSalesInvoiceRequest,
@@ -459,8 +459,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type VoidSalesInvoiceMutationVariables = {id: string;data: VoidSalesInvoiceRequest;headers: VoidSalesInvoiceHeaders}
 
     /**
- * Posts a VOID return for every remaining line: restocks original lots at original cost, reverses revenue and tax, reduces open AR first and refunds the rest with refunds (or leaves customer credit). The original invoice is never altered. Idempotent per Idempotency-Key.
- * @summary Void a posted sale by full linked reversal
+ * Voids a posted sale by restocking its remaining lines at original cost and reversing the corresponding financial entries. For a standalone, fully cash-refunded, non-lot POS stock return, posts a positive cancellation receipt, removes returned stock at weighted-average cost and records cash recovered; send no refunds. Posted documents are never overwritten. Idempotent per Idempotency-Key.
+ * @summary Void a posted sale or cancel an eligible standalone POS return
  */
 export const useVoidSalesInvoice = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voidSalesInvoice>>, TError,VoidSalesInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

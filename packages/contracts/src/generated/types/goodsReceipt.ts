@@ -22,7 +22,10 @@ import type { Version } from './version.ts';
 
 export interface GoodsReceipt {
   id: Uuid;
-  /** @nullable */
+  /**
+     * Assigned on first save. Older unnumbered drafts receive it on posting.
+     * @nullable
+     */
   documentNumber: string | null;
   vendorId: Uuid;
   vendorName: string;

@@ -56,6 +56,8 @@ export interface SalesInvoice {
   returnStatus: SalesInvoiceReturnStatus;
   /** A VOID reversal was posted against this invoice. */
   voided: boolean;
+  /** Standalone cash POS return is eligible for cancellation, subject to posting and stock checks. */
+  posReturnCancellationEligible?: boolean;
   /** @nullable */
   salespersonUserId: string | null;
   /** @nullable */

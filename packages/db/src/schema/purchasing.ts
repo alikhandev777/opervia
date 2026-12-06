@@ -207,6 +207,8 @@ export const goodsReceiptLines = pgTable(
     unitPrice: num('unit_price').notNull(),
     discount: num('discount').notNull().default('0'),
     taxGroupId: uuid('tax_group_id'),
+    /** Tax typed by the user for the whole line (claimable input tax); null = from the tax group. */
+    taxAmount: num('tax_amount'),
     lotNumber: text('lot_number'),
     expiryDate: date('expiry_date', { mode: 'string' }),
     manufactureDate: date('manufacture_date', { mode: 'string' }),
@@ -311,6 +313,8 @@ export const purchaseInvoiceLines = pgTable(
     unitPrice: num('unit_price').notNull(),
     discount: num('discount').notNull().default('0'),
     taxGroupId: uuid('tax_group_id'),
+    /** Typed input tax carried from the receipt line (pro-rata); null = from the tax group. */
+    taxAmount: num('tax_amount'),
     /** Posted snapshots. */
     netAmount: num('net_amount'),
     recoverableTax: num('recoverable_tax'),

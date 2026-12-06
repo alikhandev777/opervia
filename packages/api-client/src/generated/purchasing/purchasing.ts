@@ -17,6 +17,7 @@ import type {
   BadRequestResponse,
   ConflictResponse,
   ForbiddenResponse,
+  GetNextPurchasingNumberParams,
   GoodsReceipt,
   InternalErrorResponse,
   ListGoodsReceiptsParams,
@@ -24,6 +25,7 @@ import type {
   ListPurchaseOrdersParams,
   ListPurchaseReturnsParams,
   ListUninvoicedReceiptLinesParams,
+  NextDocumentNumber,
   NotFoundResponse,
   PostGoodsReceiptHeaders,
   PostPurchaseInvoiceHeaders,
@@ -104,6 +106,126 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetNextPurchasingNumberUrl = (params: GetNextPurchasingNumberParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/purchasing/next-number?${stringifiedParams}` : `/purchasing/next-number`
+}
+
+/**
+ * The number the next new document of this type would get. A preview only: nothing is reserved, so another user saving first takes it and the saved document then gets the following one.
+ * @summary Preview the next GRN or purchase order number
+ */
+export const getNextPurchasingNumber = async (params: GetNextPurchasingNumberParams, options?: Parameters<typeof apiFetch>[1]): Promise<NextDocumentNumber> => {
+
+  return apiFetch<NextDocumentNumber>(getGetNextPurchasingNumberUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNextPurchasingNumberQueryKey = (params?: GetNextPurchasingNumberParams,) => {
+    return [
+    `/purchasing/next-number`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetNextPurchasingNumberQueryOptions = <TData = Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(params: GetNextPurchasingNumberParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNextPurchasingNumberQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNextPurchasingNumber>>> = ({ signal }) => getNextPurchasingNumber(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNextPurchasingNumberQueryResult = NonNullable<Awaited<ReturnType<typeof getNextPurchasingNumber>>>
+export type GetNextPurchasingNumberQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+/**
+ * The number the next new document of this type would get. A preview only: nothing is reserved, so another user saving first takes it and the saved document then gets the following one.
+ * @summary Preview the next GRN or purchase order number
+ */
+export function useGetNextPurchasingNumber<TData = Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params: GetNextPurchasingNumberParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNextPurchasingNumber>>,
+          TError,
+          Awaited<ReturnType<typeof getNextPurchasingNumber>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The number the next new document of this type would get. A preview only: nothing is reserved, so another user saving first takes it and the saved document then gets the following one.
+ * @summary Preview the next GRN or purchase order number
+ */
+export function useGetNextPurchasingNumber<TData = Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params: GetNextPurchasingNumberParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNextPurchasingNumber>>,
+          TError,
+          Awaited<ReturnType<typeof getNextPurchasingNumber>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The number the next new document of this type would get. A preview only: nothing is reserved, so another user saving first takes it and the saved document then gets the following one.
+ * @summary Preview the next GRN or purchase order number
+ */
+export function useGetNextPurchasingNumber<TData = Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params: GetNextPurchasingNumberParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The number the next new document of this type would get. A preview only: nothing is reserved, so another user saving first takes it and the saved document then gets the following one.
+ * @summary Preview the next GRN or purchase order number
+ */
+export function useGetNextPurchasingNumber<TData = Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params: GetNextPurchasingNumberParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNextPurchasingNumber>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNextPurchasingNumberQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getListPurchaseOrdersUrl = (params?: ListPurchaseOrdersParams,) => {
   const normalizedParams = new URLSearchParams();

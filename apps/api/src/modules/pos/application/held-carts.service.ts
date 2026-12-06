@@ -73,17 +73,21 @@ export class HeldCartsService {
       // The generated contract validates the full shape after regeneration; this extra check also
       // prevents the old free-form JSON contract from persisting arbitrary payment data.
       const draft = input.cart;
+      if (draft.returnMode && !auth.permissions.has('sales.return'))
+        throw new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: sales.return');
       if (
         !Array.isArray(draft.lines) ||
         draft.lines.length < 1 ||
         draft.lines.length > 300 ||
-        Object.keys(draft).some((k) => !['lines', 'customerId', 'orderDiscount'].includes(k))
+        Object.keys(draft).some((k) => !['lines', 'customerId', 'orderDiscount', 'returnMode', 'returnInvoiceId'].includes(k))
       ) {
         throw AppError.unprocessable(
           'INVALID_CART',
           'A held cart must contain 1–300 draft sale lines only.',
         );
       }
+      if (draft.returnInvoiceId && (!draft.returnMode || !auth.permissions.has('sales.read')))
+        throw AppError.unprocessable('INVALID_CART', 'An original invoice is only allowed on an authorized return.');
       const lines = draft.lines as SaleLineInput[];
       const customerId = draft.customerId as string | null | undefined;
       const orderDiscount = draft.orderDiscount as string | undefined;
@@ -162,6 +166,8 @@ export class HeldCartsService {
           'Updating a held cart requires its ID and revision.',
         );
       const payload = {
+        ...(draft.returnMode ? { returnMode: true } : {}),
+        ...(draft.returnInvoiceId ? { returnInvoiceId: draft.returnInvoiceId } : {}),
         lines,
         customerId: customerId ?? null,
         ...(orderDiscount === undefined ? {} : { orderDiscount }),

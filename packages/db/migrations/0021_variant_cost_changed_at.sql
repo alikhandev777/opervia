@@ -1,0 +1,1 @@
+ALTER TABLE "product_variants" ADD COLUMN "reference_cost_changed_at" timestamp with time zone;

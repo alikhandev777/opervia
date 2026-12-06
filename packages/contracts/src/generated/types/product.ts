@@ -15,6 +15,7 @@
  */
 import type { EntityStatus } from './entityStatus.ts';
 import type { ProductImage } from './productImage.ts';
+import type { ProductTaxBasis } from './productTaxBasis.ts';
 import type { ProductType } from './productType.ts';
 import type { ProductVariant } from './productVariant.ts';
 import type { Timestamp } from './timestamp.ts';
@@ -25,6 +26,15 @@ import type { Version } from './version.ts';
 export interface Product {
   id: Uuid;
   name: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     * @nullable
+     */
+  hsCode: string | null;
+  taxBasis: ProductTaxBasis;
+  /** @nullable */
+  vendorId: string | null;
   /** @nullable */
   alternateName: string | null;
   /** @nullable */

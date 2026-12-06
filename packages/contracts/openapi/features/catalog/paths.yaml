@@ -236,6 +236,20 @@ unit:
       '415': *e415
       '500': *e500
 
+productCodes:
+  post:
+    operationId: generateProductCode
+    tags: [catalog]
+    summary: Allocate an organization SKU for a new product
+    x-erp-permissions: [catalog.manage]
+    security: *write
+    responses:
+      '201':
+        description: Allocated product code.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/GeneratedProductCode' } } }
+      '401': *e401
+      '403': *e403
+      '500': *e500
 products:
   get:
     operationId: listProducts
@@ -765,3 +779,180 @@ productImport:
       '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
       '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
       '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+productLookupIndex:
+  get:
+    operationId: getProductLookupIndex
+    tags: [catalog]
+    summary: All active sellable variants for client-side product lookup
+    description: |
+      One flat list of every ACTIVE variant of every ACTIVE product, with barcodes, unit
+      conversions and the current RETAIL price on the organization's business date. Clients load
+      it once and search locally (product lookup F1/F6); `truncated` is true when the organization
+      has more than 50,000 active variants and only the first 50,000 by product name are returned.
+    x-erp-permissions: [catalog.read]
+    security: *read
+    responses:
+      '200':
+        description: The lookup index.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/ProductLookupIndex' } } }
+      '401': *e401
+      '403': *e403
+      '500': *e500
+priceSheet:
+  get:
+    operationId: getPriceSheet
+    tags: [catalog]
+    summary: Retail prices and reference costs of a brand's variants or of chosen variants
+    description: Active variants only, by product name. Give brandId, variantIds, or both (AND). Reference costs need catalog.cost.read.
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters:
+      - {
+          name: brandId,
+          in: query,
+          required: false,
+          schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
+        }
+      - name: variantIds
+        in: query
+        required: false
+        description: 'Comma-separated variant ids, at most 1000.'
+        schema:
+          {
+            type: string,
+            maxLength: 36999,
+            pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(,[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})*$',
+          }
+    responses:
+      '200':
+        {
+          description: The price sheet.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceSheet' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '422': *e422
+      '500': *e500
+  post:
+    operationId: updatePriceSheet
+    tags: [catalog]
+    summary: Set new retail prices and reference costs for many variants at once
+    description: >-
+      One transaction. A retail price starts today (business date), or the day after the current
+      price started when that is today or later, and closes the previous price (history is kept).
+      Unchanged values are skipped. Reference cost changes also need catalog.manage and
+      catalog.cost.read.
+    x-erp-permissions: [catalog.price.manage]
+    security: *write
+    requestBody:
+      {
+        required: true,
+        content: { application/json: { schema: { $ref: './schemas.yaml#/UpdatePriceSheetRequest' } } },
+      }
+    responses:
+      '200':
+        {
+          description: What changed.,
+          content: { application/json: { schema: { $ref: './schemas.yaml#/PriceSheetUpdateResult' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+catalogDiscounts:
+  get:
+    operationId: listCatalogDiscounts
+    tags: [catalog]
+    summary: List scheduled POS discounts by most recent start date
+    description: The optional q parameter matches part of a discount name, ignoring case.
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*page, *pageSize, *q]
+    responses:
+      '200':
+        description: Discount schedules and the current organization business date.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CatalogDiscountList' } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+  post:
+    operationId: createCatalogDiscount
+    tags: [catalog]
+    summary: Schedule a POS discount for selected products and active products of selected brands
+    x-erp-permissions: [catalog.price.manage]
+    security: *write
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/CreateCatalogDiscountRequest' } } }
+    responses:
+      '201':
+        description: Discount scheduled for the complete selection.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CatalogDiscount' } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+catalogDiscount:
+  get:
+    operationId: getCatalogDiscount
+    tags: [catalog]
+    summary: Read a discount and the original targeting selection
+    x-erp-permissions: [catalog.read]
+    security: *read
+    parameters: [*id]
+    responses:
+      '200':
+        description: Saved discount and selection.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CatalogDiscountEditor' } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '500': *e500
+  put:
+    operationId: updateCatalogDiscount
+    tags: [catalog]
+    summary: Update the terms or targeting of a scheduled POS discount
+    x-erp-permissions: [catalog.price.manage]
+    security: *write
+    parameters: [*id]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateCatalogDiscountRequest' } } }
+    responses:
+      '200':
+        description: Updated discount.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/CatalogDiscount' } } }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '415': *e415
+      '422': *e422
+      '500': *e500
+  delete:
+    operationId: deleteCatalogDiscount
+    tags: [catalog]
+    summary: Remove a discount from the schedule and POS eligibility
+    x-erp-permissions: [catalog.price.manage]
+    security: *write
+    parameters:
+      - *id
+      - { name: version, in: query, required: true, schema: { $ref: '../../shared/schemas.yaml#/Version' } }
+    responses:
+      '204': { description: Discount removed. }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '404': *e404
+      '409': *e409
+      '500': *e500

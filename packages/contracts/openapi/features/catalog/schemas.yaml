@@ -123,6 +123,14 @@ CreateUnitRequest:
 ProductType:
   type: string
   enum: [STOCK, SERVICE, NON_STOCK]
+ProductTaxBasis:
+  type: string
+  enum: [COST, SALE_PRICE]
+  description: |
+    Base for this product's taxes on purchase documents (GRN, purchase order, supplier invoice,
+    purchase return). COST = the line's cost (transaction net). SALE_PRICE = quantity x the
+    product's current sales (RETAIL) price, as of the document date and per base unit, scaled by
+    the document unit. Sales are unaffected. Posted documents keep their tax snapshot.
 PriceType:
   type: string
   enum: [RETAIL, MIN_SALE, MRP, TAX_REFERENCE_RETAIL, REFERENCE_COST]
@@ -227,6 +235,8 @@ Product:
       name,
       alternateName,
       description,
+      hsCode,
+      vendorId,
       productType,
       categoryId,
       brandId,
@@ -235,6 +245,7 @@ Product:
       saleUnitId,
       saleTaxGroupId,
       purchaseTaxGroupId,
+      taxBasis,
       trackLots,
       trackExpiry,
       shelfLifeDays,
@@ -252,6 +263,9 @@ Product:
   properties:
     id: *uuid
     name: { type: string }
+    hsCode: { type: [string, 'null'], minLength: 1, maxLength: 32 }
+    taxBasis: { $ref: '#/ProductTaxBasis' }
+    vendorId: *nullableUuid
     alternateName: { type: [string, 'null'] }
     description: { type: [string, 'null'] }
     productType: { $ref: '#/ProductType' }
@@ -311,6 +325,12 @@ ProductList:
     page: *pageInt
     pageSize: *pageInt
     total: *totalInt
+GeneratedProductCode:
+  type: object
+  additionalProperties: false
+  required: [sku]
+  properties:
+    sku: { $ref: '#/Sku' }
 DefaultVariantInput:
   type: object
   additionalProperties: false
@@ -328,6 +348,9 @@ CreateProductRequest:
   required: [name, productType, baseUnitId]
   properties:
     name: *name
+    taxBasis: { $ref: '#/ProductTaxBasis' }
+    hsCode: { type: [string, 'null'], minLength: 1, maxLength: 32 }
+    vendorId: *nullableUuid
     alternateName: { type: [string, 'null'], maxLength: 200 }
     description: { type: [string, 'null'], maxLength: 2000 }
     productType: { $ref: '#/ProductType' }
@@ -352,6 +375,9 @@ UpdateProductRequest:
   required: [version]
   properties:
     name: *name
+    taxBasis: { $ref: '#/ProductTaxBasis' }
+    hsCode: { type: [string, 'null'], minLength: 1, maxLength: 32 }
+    vendorId: *nullableUuid
     alternateName: { type: [string, 'null'], maxLength: 200 }
     description: { type: [string, 'null'], maxLength: 2000 }
     categoryId: *nullableUuid
@@ -556,3 +582,199 @@ ImportProductsRequest:
           trackExpiry: { type: boolean }
           reorderLevel: { type: [string, 'null'], pattern: '^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$' }
           priceEffectiveFrom: { type: [string, 'null'], format: date }
+ProductLookupEntry:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      productId,
+      productName,
+      alternateName,
+      description,
+      productType,
+      baseUnitId,
+      saleUnitId,
+      unitConversions,
+      variantId,
+      variantName,
+      sku,
+      barcodes,
+      retailPrice,
+    ]
+  properties:
+    productId: *uuid
+    productName: { type: string }
+    alternateName: { type: [string, 'null'] }
+    description: { type: [string, 'null'] }
+    productType: { $ref: '#/ProductType' }
+    baseUnitId: *uuid
+    saleUnitId: *nullableUuid
+    unitConversions:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [unitId, factor]
+        properties:
+          unitId: *uuid
+          factor: { $ref: '../../shared/schemas.yaml#/Quantity' }
+    variantId: *uuid
+    variantName: { type: string }
+    sku: { type: string }
+    barcodes:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [barcode, unitId]
+        properties:
+          barcode: { type: string }
+          unitId: *nullableUuid
+    retailPrice: *nullableMoney
+ProductLookupIndex:
+  type: object
+  additionalProperties: false
+  required: [items, businessDate, truncated]
+  properties:
+    items: { type: array, items: { $ref: '#/ProductLookupEntry' } }
+    businessDate: *date
+    truncated: { type: boolean }
+PriceSheetRow:
+  type: object
+  additionalProperties: false
+  description: One active variant with its retail price and reference cost, and when each last changed.
+  required:
+    [
+      variantId,
+      productId,
+      productName,
+      variantName,
+      sku,
+      brandId,
+      retailPrice,
+      retailFrom,
+      nextRetailPrice,
+      nextRetailFrom,
+      referenceCost,
+      costChangedAt,
+    ]
+  properties:
+    variantId: *uuid
+    productId: *uuid
+    productName: { type: string }
+    variantName: { type: string }
+    sku: { type: string }
+    brandId: *nullableUuid
+    retailPrice: *nullableMoney
+    retailFrom: { type: [string, 'null'], format: date, description: 'Business date the current retail price took effect.' }
+    nextRetailPrice: *nullableMoney
+    nextRetailFrom: { type: [string, 'null'], format: date }
+    referenceCost: *nullableMoney
+    costChangedAt: { type: [string, 'null'], format: date-time, description: 'When the reference cost last changed; null if unknown or restricted.' }
+PriceSheet:
+  type: object
+  additionalProperties: false
+  required: [items, businessDate, truncated]
+  properties:
+    items: { type: array, items: { $ref: '#/PriceSheetRow' } }
+    businessDate: *date
+    truncated: { type: boolean, description: 'True when more variants matched than the sheet returns (5000).' }
+PriceSheetChange:
+  type: object
+  additionalProperties: false
+  required: [variantId]
+  properties:
+    variantId: *uuid
+    retailPrice: *money
+    referenceCost: *money
+UpdatePriceSheetRequest:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items: { type: array, minItems: 1, maxItems: 1000, items: { $ref: '#/PriceSheetChange' } }
+    reason: { type: [string, 'null'], maxLength: 300 }
+PriceSheetUpdateResult:
+  type: object
+  additionalProperties: false
+  required: [retailUpdated, costUpdated, businessDate, items]
+  properties:
+    retailUpdated: *totalInt
+    costUpdated: *totalInt
+    businessDate: *date
+    items: { type: array, items: { $ref: '#/PriceSheetRow' }, description: The changed variants as they are now. }
+CatalogDiscountType:
+  type: string
+  enum: [FIXED, PERCENTAGE]
+CreateCatalogDiscountRequest:
+  type: object
+  additionalProperties: false
+  required: [name, startDate, endDate, discountType, value, productIds, brandIds]
+  properties:
+    name: *name
+    startDate: *date
+    endDate: *date
+    discountType: { $ref: '#/CatalogDiscountType' }
+    value: *money
+    productIds: { type: array, maxItems: 1000, uniqueItems: true, items: *uuid }
+    brandIds: { type: array, maxItems: 1000, uniqueItems: true, items: *uuid }
+    categoryId: *nullableUuid
+CatalogDiscount:
+  type: object
+  additionalProperties: false
+  required: [id, name, startDate, endDate, discountType, value, productCount, version]
+  properties:
+    version: *version
+    id: *uuid
+    name: *name
+    startDate: *date
+    endDate: *date
+    discountType: { $ref: '#/CatalogDiscountType' }
+    value: *money
+    productCount: *totalInt
+CatalogDiscountList:
+  type: object
+  additionalProperties: false
+  required: [items, businessDate, page, pageSize, total]
+  properties:
+    items: { type: array, items: { $ref: '#/CatalogDiscount' } }
+    businessDate: *date
+    page: *pageInt
+    pageSize: *pageInt
+    total: *totalInt
+DiscountTargetSelection:
+  type: object
+  additionalProperties: false
+  required: [productIds, brandIds]
+  properties:
+    productIds: { type: array, maxItems: 1000, uniqueItems: true, items: *uuid }
+    brandIds: { type: array, maxItems: 1000, uniqueItems: true, items: *uuid }
+    categoryId: *nullableUuid
+UpdateCatalogDiscountRequest:
+  type: object
+  additionalProperties: false
+  required: [version, name, startDate, endDate, discountType, value]
+  properties:
+    version: *version
+    name: *name
+    startDate: *date
+    endDate: *date
+    discountType: { $ref: '#/CatalogDiscountType' }
+    value: *money
+    targets: { $ref: '#/DiscountTargetSelection', description: 'Replace the product selection. Omit to keep the saved product membership.' }
+DiscountTargetLabel:
+  type: object
+  additionalProperties: false
+  required: [id, name]
+  properties:
+    id: *uuid
+    name: *name
+CatalogDiscountEditor:
+  type: object
+  additionalProperties: false
+  required: [discount, brands, products]
+  properties:
+    discount: { $ref: '#/CatalogDiscount' }
+    brands: { type: array, items: { $ref: '#/DiscountTargetLabel' } }
+    products: { type: array, items: { $ref: '#/DiscountTargetLabel' } }
+    category: { $ref: '#/DiscountTargetLabel' }

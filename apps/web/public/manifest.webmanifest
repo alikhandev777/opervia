@@ -1,0 +1,7 @@
+{
+  "name": "Opervia",
+  "short_name": "Opervia",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone"
+}

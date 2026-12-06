@@ -14,11 +14,14 @@
  * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { SaleLineInput } from './saleLineInput.ts';
+import type { Uuid } from './uuid.ts';
 
 /**
  * Draft sales inputs only; no tenders, card details, computed totals or stock reservations.
  */
 export interface HeldCartPayload {
+  returnMode?: boolean;
+  returnInvoiceId?: Uuid;
   /** @nullable */
   customerId?: string | null;
   /**

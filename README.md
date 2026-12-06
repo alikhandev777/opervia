@@ -41,6 +41,8 @@ For an existing Phase 0 DEMO database, run the same migrate and seed commands. P
 the organization ID and initializes the first owner, locations, chart, account mappings and fiscal year.
 Subsequent runs preserve the owner's password and existing records.
 
+New purchase orders and goods receipts preview their next number. First save assigns the number.
+
 In **Journals**, create a draft with equal debits and credits and choose **Post**. Use **Opening
 balance** to record initial cash or bank balances against the accountant-approved offset account.
 **Trial balance** shows posted activity for the selected date range. To correct a posted journal,
@@ -107,6 +109,10 @@ scripts/             contract generation, drift check, architecture check, local
 - **`TEST_DATABASE_ADMIN_URL is not set`** — copy `.env.example` to `.env` and start a database.
 - **Port 54329 in use** — set `LOCAL_PG_PORT` and update the URLs in `.env`.
 - **API restarts or stays down in `pnpm dev`** — check `DATABASE_URL`; `/health/ready` returns 503 when the database is unreachable, while `/api/v1/system/status` reports `degraded`.
+
+## Catalog discounts
+
+Catalog > Discounts lets price managers create, edit and delete fixed or percentage POS discounts. Search the discount schedule by any part of a discount name. Choose products, brands or a category. Choose both a brand and a category to discount their intersection. Start and end dates are inclusive. Deleting releases the selected products for other discounts and preserves posted bills. Apply migrations through `0024_discount_management` before starting the updated API.
 
 ## Release rehearsal
 

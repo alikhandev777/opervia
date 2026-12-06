@@ -68,7 +68,7 @@ export function SaleReceipt({
         <header className="text-center">
           <strong>{sale.header?.organizationName || store}</strong>
           {sale.header?.branchName && <p>{sale.header.branchName}</p>}
-          <p>{duplicate ? 'DUPLICATE / REPRINT' : 'SALES RECEIPT'}</p>
+          <p>{duplicate ? 'DUPLICATE / REPRINT' : sale.totals.gross.startsWith('-') ? 'RETURN RECEIPT' : 'SALES RECEIPT'}</p>
           {sale.voided && <p>VOIDED — reversed by a posted void</p>}
           <p>
             {sale.documentNumber} · {sale.businessDate}

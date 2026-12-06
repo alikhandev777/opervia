@@ -50,6 +50,10 @@ export class SalesReadService {
     return this.repo.invoiceExists(tx, orgId, id);
   }
 
+  returnExists(tx: TransactionContext, orgId: string, id: string) {
+    return this.repo.returnExists(tx, orgId, id);
+  }
+
   async salespeople(auth: OrgAuthContext): Promise<SalespersonList> {
     return { items: await this.repo.salespeople(this.uow.db, auth.organizationId) };
   }
@@ -68,25 +72,12 @@ export class SalesReadService {
     const status = await this.repo.returnStatus(
       this.uow.db,
       auth.organizationId,
-      rows.map((r) => r.invoice.id),
+      rows.map((r) => r.id),
     );
     return {
       ...page,
       total,
-      items: rows.map(({ invoice: i, customerName, salespersonName }) => ({
-        id: i.id,
-        documentNumber: i.documentNumber,
-        channel: i.channel as SalesInvoice['channel'],
-        customerId: i.customerId,
-        customerName,
-        businessDate: i.businessDate,
-        grossTotal: i.grossTotal,
-        paidTotal: i.paidTotal,
-        creditAmount: i.creditAmount,
-        shiftId: i.shiftId,
-        salespersonName: salespersonName ?? null,
-        returnStatus: status.get(i.id) ?? 'NONE',
-      })),
+      items: rows.map((row) => ({ ...row, returnStatus: status.get(row.id) ?? 'NONE' })),
     };
   }
 
@@ -181,6 +172,27 @@ export class SalesReadService {
     return this.uow.run(
       async (tx) => {
         const row = await this.repo.getInvoice(tx, auth.organizationId, id, auth.branchId);
+        if (!row) {
+          const ret = await this.repo.getReturn(tx, auth.organizationId, id, auth.branchId);
+          if (!ret || !ret.ret.receiptSnapshot ||
+              (ownShiftId !== undefined && (ret.ret.shiftId !== ownShiftId || ret.ret.createdBy !== auth.userId)))
+            throw AppError.notFound('Sales invoice');
+          const receipt = ret.ret.receiptSnapshot as SalesInvoice;
+          const cost = auth.permissions.has('inventory.cost.read');
+          const cancelled = Boolean(ret.exchange?.documentNumber.startsWith('RC-'));
+          // Derive eligibility from the persisted return, not from a secondary browser request.
+          // The cancellation command still checks permissions, available stock and posting date under lock.
+          const r = ret.ret;
+          const posReturnCancellationEligible = !ret.exchange && r.kind === 'RETURN' &&
+            r.invoiceId === null && r.shiftId === null && receipt.channel === 'POS' &&
+            new ExactDecimal(r.arReduction).isZero() && new ExactDecimal(r.customerCredit).isZero() &&
+            new ExactDecimal(r.refundTotal).eq(r.grossTotal) && ret.tenders.length > 0 &&
+            ret.tenders.every((t) => t.method === 'CASH') && ret.lines.length > 0 &&
+            ret.lines.every(({ line }) => line.restock);
+          return { ...receipt, voided: cancelled, returnStatus: cancelled ? 'FULL' : receipt.returnStatus,
+            posReturnCancellationEligible, cogsTotal: cost ? receipt.cogsTotal : null,
+            lines: receipt.lines.map((l) => ({ ...l, cogs: cost ? l.cogs : null })) };
+        }
         if (
           !row ||
           (ownShiftId !== undefined &&
@@ -229,6 +241,7 @@ export class SalesReadService {
             quantity: l.quantity,
             unitPrice: l.unitPrice,
             discount: l.discount,
+            ...(l.catalogDiscountName ? { catalogDiscountName: l.catalogDiscountName } : {}),
             orderDiscountShare: l.orderDiscountShare,
             net: l.net,
             tax: l.tax,

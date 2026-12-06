@@ -23,6 +23,8 @@ import type { Uuid } from './uuid.ts';
  * customer within the credit limit (sales.credit).
  */
 export interface PosCheckoutRequest {
+  returnMode?: boolean;
+  returnInvoiceId?: Uuid;
   shiftId?: Uuid;
   warehouseId?: Uuid;
   /** @nullable */

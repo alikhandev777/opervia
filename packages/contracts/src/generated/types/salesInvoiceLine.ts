@@ -30,6 +30,8 @@ export interface SalesInvoiceLine {
   quantity: Quantity;
   unitPrice: Money;
   discount: Money;
+  /** Name of the applied scheduled product discount. */
+  catalogDiscountName?: string;
   orderDiscountShare: Money;
   net: Money;
   tax: Money;

@@ -3,9 +3,6 @@ import {
   useAddVariantBarcode,
   useCreateProductVariant,
   useGetProduct,
-  useListBrands,
-  useListCategories,
-  useListTaxGroups,
   useListUnits,
   useListVariantPrices,
   useRemoveBarcode,
@@ -24,6 +21,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ConfirmDialog,
   DataTable,
   type DataTableColumn,
   ErrorState,
@@ -34,14 +32,18 @@ import {
   NativeSelect,
   PageContainer,
   PageHeader,
+  SelectMenu,
   toast,
 } from '@erp/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ImagePlus, Plus, Star, Trash2, X } from 'lucide-react';
+import { ImagePlus, Plus, Star, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { problemMessage } from '../../../shared/forms.ts';
 import { invalidatePaths, useCan } from '../../../shared/session.tsx';
 import { EditorDialog, orNull, StatusPill, todayIso } from '../components/catalog-bits.tsx';
+import {
+  isAlt, isCtrl, ProductActionBar, ProductMasterFields, type ProductMasterDraft, useKeyboardShortcut,
+} from '../components/product-master-fields.tsx';
 
 type PriceType = 'RETAIL' | 'MIN_SALE' | 'MRP' | 'TAX_REFERENCE_RETAIL' | 'REFERENCE_COST';
 const PRICE_LABEL: Record<PriceType, string> = {
@@ -52,7 +54,13 @@ const PRICE_LABEL: Record<PriceType, string> = {
   REFERENCE_COST: 'Reference cost',
 };
 
-export function ProductEditorPage({ id, onBack }: { id: string; onBack: () => void }) {
+interface EditorProps {
+  onBack: () => void;
+  onCreate: () => void;
+  onOpenProduct: (id: string) => void;
+}
+
+export function ProductEditorPage({ id, ...props }: EditorProps & { id: string }) {
   const product = useGetProduct(id);
   if (product.isError) {
     return (
@@ -68,13 +76,7 @@ export function ProductEditorPage({ id, onBack }: { id: string; onBack: () => vo
       </PageContainer>
     );
   }
-  return (
-    <ProductEditor
-      key={`${product.data.id}:${product.data.version}`}
-      product={product.data}
-      onBack={onBack}
-    />
-  );
+  return <ProductEditor key={`${product.data.id}:${product.data.version}`} product={product.data} {...props} />;
 }
 
 function useRefresh() {
@@ -82,270 +84,243 @@ function useRefresh() {
   return () => invalidatePaths(queryClient, ['/products', '/product-variants']);
 }
 
-function ProductEditor({ product, onBack }: { product: Product; onBack: () => void }) {
-  const canManage = useCan('catalog.manage');
-  return (
-    <PageContainer>
-      <PageHeader
-        title={product.name}
-        description={`${product.productType.replace('_', ' ').toLowerCase()} · ${product.variants.length} variant(s)`}
-        actions={
-          <Button variant="outline" onClick={onBack}>
-            <ArrowLeft aria-hidden="true" /> Products
-          </Button>
-        }
-      />
-      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
-        <div className="flex flex-col gap-6">
-          <DetailsCard product={product} readOnly={!canManage} />
-          <VariantsCard product={product} readOnly={!canManage} />
-        </div>
-        <div className="flex flex-col gap-6">
-          <ImagesCard product={product} readOnly={!canManage} />
-          <ConversionsCard product={product} readOnly={!canManage} />
-        </div>
-      </div>
-    </PageContainer>
-  );
-}
+/** Drops trailing fractional zeros so "12.50" and "12.5" compare equal without float conversion. */
+const sameAmount = (a: string, b: string) => {
+  const norm = (v: string) => (v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v) || '0';
+  return a.trim() !== '' && b.trim() !== '' ? norm(a.trim()) === norm(b.trim()) : a.trim() === b.trim();
+};
 
-// --- Details --------------------------------------------------------------------------------------
-function DetailsCard({ product, readOnly }: { product: Product; readOnly: boolean }) {
-  const categories = useListCategories({ pageSize: 200 });
-  const brands = useListBrands({ pageSize: 200 });
+const nextDay = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+function ProductEditor({ product, onBack, onCreate, onOpenProduct }: EditorProps & { product: Product }) {
+  const canManage = useCan('catalog.manage');
+  const canPrice = useCan('catalog.price.manage') && canManage;
+  const readOnly = !canManage;
+  const variant = product.variants.find((v) => v.isDefault) ?? product.variants[0];
+  const costsVisible = variant?.costsVisible ?? false;
+  const primaryBarcode = variant?.barcodes.find((b) => !b.unitId) ?? variant?.barcodes[0];
+  const prices = useListVariantPrices(variant?.id ?? '', { query: { enabled: !!variant && canPrice } });
   const units = useListUnits({ pageSize: 200 });
-  const taxGroups = useListTaxGroups();
   const update = useUpdateProduct();
+  const updateVariant = useUpdateProductVariant();
+  const setPrice = useSetVariantPrice();
+  const addBarcode = useAddVariantBarcode();
+  const removeBarcode = useRemoveBarcode();
   const refresh = useRefresh();
-  const [d, setD] = useState({
+  const nameRef = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const [master, setMaster] = useState<ProductMasterDraft>({
+    code: primaryBarcode?.barcode ?? variant?.sku ?? '',
+    codeIsSystem: !primaryBarcode,
     name: product.name,
-    alternateName: product.alternateName ?? '',
     categoryId: product.categoryId ?? '',
     brandId: product.brandId ?? '',
+    vendorId: product.vendorId ?? '',
+    referenceCost: variant?.referenceCost ?? '',
+    retailPrice: variant?.currentPrices.retail ?? '',
+    hsCode: product.hsCode ?? '',
+    taxBasis: product.taxBasis,
+    purchaseTaxGroupId: product.purchaseTaxGroupId ?? '',
+    saleTaxGroupId: product.saleTaxGroupId ?? '',
+  });
+  const [s, setS] = useState({
+    alternateName: product.alternateName ?? '',
     purchaseUnitId: product.purchaseUnitId ?? '',
     saleUnitId: product.saleUnitId ?? '',
-    saleTaxGroupId: product.saleTaxGroupId ?? '',
-    purchaseTaxGroupId: product.purchaseTaxGroupId ?? '',
     trackLots: product.trackLots,
     trackExpiry: product.trackExpiry,
     shelfLifeDays: product.shelfLifeDays ? String(product.shelfLifeDays) : '',
     reorderLevel: product.reorderLevel ?? '',
     minStock: product.minStock ?? '',
     commissionEligible: product.commissionEligible,
-    status: product.status,
   });
+  const setField = <K extends keyof ProductMasterDraft>(key: K, value: ProductMasterDraft[K]) =>
+    setMaster((current) => ({ ...current, [key]: value }));
+
+  // A second retail price cannot start on the same day as the current one, so a same-day change
+  // takes effect the next day. The page says so instead of failing.
+  const today = todayIso();
+  const openRetail = prices.data?.items.find((p) => p.priceType === 'RETAIL' && p.effectiveTo === null);
+  const priceDate = openRetail && openRetail.effectiveFrom >= today ? nextDay(openRetail.effectiveFrom) : today;
+  const priceChanged = canPrice && master.retailPrice.trim() !== '' && !sameAmount(master.retailPrice, variant?.currentPrices.retail ?? '');
+  const priceHint = priceChanged && priceDate !== today
+    ? `The price already changed today, so this price starts on ${priceDate}.`
+    : openRetail ? `Current price since ${openRetail.effectiveFrom}` : undefined;
+  const costChanged = costsVisible && !sameAmount(master.referenceCost, variant?.referenceCost ?? '');
+
+  async function save() {
+    if (readOnly || busy.current || !variant || !master.name.trim()) return;
+    busy.current = true;
+    setSaving(true);
+    const d = master;
+    // The field shows the barcode, or the SKU when there is none; the SKU itself never changes.
+    const typed = d.code.trim();
+    const barcode = typed === variant.sku ? '' : typed;
+    const replacingBarcode = barcode !== (primaryBarcode?.barcode ?? '');
+    try {
+      // Add the new barcode first: a duplicate is refused before anything else changes.
+      if (replacingBarcode && barcode && !variant.barcodes.some((b) => b.barcode === barcode)) {
+        await addBarcode.mutateAsync({ id: variant.id, data: { barcode, unitId: null } });
+      }
+      await update.mutateAsync({ id: product.id, data: {
+        name: d.name.trim(),
+        hsCode: d.hsCode.trim() || null,
+        taxBasis: d.taxBasis,
+        vendorId: d.vendorId || null,
+        categoryId: d.categoryId || null,
+        brandId: d.brandId || null,
+        saleTaxGroupId: d.saleTaxGroupId || null,
+        purchaseTaxGroupId: d.purchaseTaxGroupId || null,
+        alternateName: orNull(s.alternateName),
+        purchaseUnitId: s.purchaseUnitId || null,
+        saleUnitId: s.saleUnitId || null,
+        trackLots: s.trackLots,
+        trackExpiry: s.trackLots && s.trackExpiry,
+        shelfLifeDays: s.trackLots && s.trackExpiry && s.shelfLifeDays ? Number(s.shelfLifeDays) : null,
+        reorderLevel: orNull(s.reorderLevel),
+        minStock: orNull(s.minStock),
+        commissionEligible: s.commissionEligible,
+        version: product.version,
+      } });
+      if (costChanged) {
+        await updateVariant.mutateAsync({ id: variant.id, data: { referenceCost: orNull(d.referenceCost), version: variant.version } });
+      }
+      if (priceChanged) {
+        await setPrice.mutateAsync({ id: variant.id, data: { priceType: 'RETAIL', amount: d.retailPrice, effectiveFrom: priceDate } });
+      }
+      if (replacingBarcode && primaryBarcode) await removeBarcode.mutateAsync({ id: primaryBarcode.id });
+      toast.success(priceChanged && priceDate !== today ? `Product updated. New sales price starts on ${priceDate}.` : 'Product updated');
+    } catch (e) {
+      toast.error(problemMessage(e));
+    } finally {
+      busy.current = false;
+      setSaving(false);
+      void refresh();
+    }
+  }
+
+  function setStatus(status: 'ACTIVE' | 'INACTIVE') {
+    update.mutate({ id: product.id, data: { status, version: product.version } }, {
+      onSuccess: () => {
+        setConfirmDelete(false);
+        toast.success(status === 'INACTIVE' ? 'Product deleted (archived)' : 'Product restored');
+        void refresh();
+      },
+      onError: (e) => toast.error(problemMessage(e)),
+    });
+  }
+
+
   const unitOptions = units.data?.items.filter(
     (u) => u.id === product.baseUnitId || product.unitConversions.some((c) => c.unitId === u.id),
   );
   const baseUnit = units.data?.items.find((u) => u.id === product.baseUnitId);
-
-  const save = () =>
-    update.mutate(
-      {
-        id: product.id,
-        data: {
-          name: d.name,
-          alternateName: orNull(d.alternateName),
-          categoryId: d.categoryId || null,
-          brandId: d.brandId || null,
-          purchaseUnitId: d.purchaseUnitId || null,
-          saleUnitId: d.saleUnitId || null,
-          saleTaxGroupId: d.saleTaxGroupId || null,
-          purchaseTaxGroupId: d.purchaseTaxGroupId || null,
-          trackLots: d.trackLots,
-          trackExpiry: d.trackLots && d.trackExpiry,
-          shelfLifeDays: d.trackExpiry && d.shelfLifeDays ? Number(d.shelfLifeDays) : null,
-          reorderLevel: orNull(d.reorderLevel),
-          minStock: orNull(d.minStock),
-          commissionEligible: d.commissionEligible,
-          status: d.status,
-          version: product.version,
-        },
-      },
-      {
-        onSuccess: () => {
-          toast.success('Product saved');
-          void refresh();
-        },
-        onError: (e) => toast.error(problemMessage(e)),
-      },
-    );
-
-  const select = (
-    label: string,
-    key: keyof typeof d,
-    options: { id: string; name: string }[] | undefined,
-    none = 'None',
-  ) => (
-    <FormField label={label}>
-      {(c) => (
-        <NativeSelect
-          {...c}
-          disabled={readOnly}
-          value={String(d[key])}
-          onChange={(e) => setD({ ...d, [key]: e.target.value })}
-        >
-          <option value="">{none}</option>
-          {options?.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </NativeSelect>
-      )}
-    </FormField>
+  const unitSelect = (label: string, key: 'purchaseUnitId' | 'saleUnitId') => (
+    <SelectMenu stacked label={label} disabled={readOnly} value={s[key] || 'base'}
+      options={[{ value: 'base', label: 'Base unit' }, ...(unitOptions ?? []).filter((u) => u.id !== product.baseUnitId).map((u) => ({ value: u.id, label: u.code }))]}
+      onValueChange={(v) => setS({ ...s, [key]: v === 'base' ? '' : v })} />
   );
+  const archived = product.status === 'INACTIVE';
+  const pending = saving || update.isPending;
+  useKeyboardShortcut(isCtrl('u'), () => void save());
+  useKeyboardShortcut(isCtrl('s'), () => void save());
+  useKeyboardShortcut(isCtrl('n'), () => { if (canManage) onCreate(); });
+  useKeyboardShortcut(isAlt('n'), () => { if (canManage) onCreate(); });
+  useKeyboardShortcut(isCtrl('d'), () => { if (canManage && !archived && !pending) setConfirmDelete(true); });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Details</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Name">
-            {(c) => (
-              <Input
-                {...c}
-                disabled={readOnly}
-                value={d.name}
-                onChange={(e) => setD({ ...d, name: e.target.value })}
-              />
-            )}
-          </FormField>
-          <FormField label="Alternate name" hint="e.g. local-language name for receipts">
-            {(c) => (
-              <Input
-                {...c}
-                disabled={readOnly}
-                value={d.alternateName}
-                onChange={(e) => setD({ ...d, alternateName: e.target.value })}
-              />
-            )}
-          </FormField>
-          {select('Category', 'categoryId', categories.data?.items)}
-          {select('Brand', 'brandId', brands.data?.items)}
-          <FormField label="Base unit" hint="Fixed after creation">
-            {(c) => (
-              <Input
-                {...c}
-                disabled
-                value={baseUnit ? `${baseUnit.code} — ${baseUnit.name}` : ''}
-              />
-            )}
-          </FormField>
-          <div />
-          {select(
-            'Purchase unit',
-            'purchaseUnitId',
-            unitOptions?.map((u) => ({ id: u.id, name: u.code })),
-            'Base unit',
-          )}
-          {select(
-            'Sale unit',
-            'saleUnitId',
-            unitOptions?.map((u) => ({ id: u.id, name: u.code })),
-            'Base unit',
-          )}
-          {select('Sale tax group', 'saleTaxGroupId', taxGroups.data?.items, 'No tax')}
-          {select('Purchase tax group', 'purchaseTaxGroupId', taxGroups.data?.items, 'No tax')}
-          <FormField label="Reorder level">
-            {(c) => (
-              <Input
-                {...c}
-                inputMode="decimal"
-                disabled={readOnly}
-                value={d.reorderLevel}
-                onChange={(e) => setD({ ...d, reorderLevel: e.target.value })}
-              />
-            )}
-          </FormField>
-          <FormField label="Minimum stock">
-            {(c) => (
-              <Input
-                {...c}
-                inputMode="decimal"
-                disabled={readOnly}
-                value={d.minStock}
-                onChange={(e) => setD({ ...d, minStock: e.target.value })}
-              />
-            )}
-          </FormField>
-          <FormField label="Status">
-            {(c) => (
-              <NativeSelect
-                {...c}
-                disabled={readOnly}
-                value={d.status}
-                onChange={(e) => setD({ ...d, status: e.target.value as typeof d.status })}
-              >
-                <option value="ACTIVE">Active</option>
-                <option value="INACTIVE">Inactive</option>
-              </NativeSelect>
-            )}
-          </FormField>
-          {d.trackExpiry ? (
-            <FormField label="Shelf life (days)">
-              {(c) => (
-                <Input
-                  {...c}
-                  inputMode="numeric"
-                  disabled={readOnly}
-                  value={d.shelfLifeDays}
-                  onChange={(e) => setD({ ...d, shelfLifeDays: e.target.value })}
-                />
-              )}
-            </FormField>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap gap-6 text-sm">
-          {product.productType === 'STOCK' ? (
-            <>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  disabled={readOnly}
-                  checked={d.trackLots}
-                  onChange={(e) =>
-                    setD({
-                      ...d,
-                      trackLots: e.target.checked,
-                      trackExpiry: e.target.checked && d.trackExpiry,
-                    })
-                  }
-                />
-                Track lots
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  disabled={readOnly || !d.trackLots}
-                  checked={d.trackExpiry}
-                  onChange={(e) => setD({ ...d, trackExpiry: e.target.checked })}
-                />
-                Track expiry
-              </label>
-            </>
-          ) : null}
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              disabled={readOnly}
-              checked={d.commissionEligible}
-              onChange={(e) => setD({ ...d, commissionEligible: e.target.checked })}
+    <PageContainer className="pb-0">
+      <PageHeader
+        title={product.name}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="font-mono">{variant?.sku}</span>
+            <span>· {product.productType.replace('_', ' ').toLowerCase()} · {product.variants.length} variant(s)</span>
+            <StatusPill status={product.status} />
+          </span>
+        }
+      />
+      {archived && (
+        <p role="status" className="mb-4 rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+          This product is deleted (archived). It is hidden from search, POS and new documents. Restore it to sell or buy it again.
+        </p>
+      )}
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <fieldset disabled={pending} className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
+            <ProductMasterFields
+              draft={master} onChange={setField} productId={product.id} systemCode={variant?.sku} readOnly={readOnly}
+              onOpenProduct={onOpenProduct} nameRef={nameRef} canCost={costsVisible && canManage} canPrice={canPrice}
+              {...(priceHint ? { priceHint } : {})}
+              {...(variant?.referenceCost ? {} : { costHint: 'Reference cost for margins; stock is valued from receipts' })}
             />
-            Commission eligible
-          </label>
+          <Card className="lg:col-span-2">
+            <CardHeader><CardTitle>Units and stock</CardTitle></CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField label="Alternate name" hint="e.g. local-language name for receipts">
+                {(c) => <Input {...c} disabled={readOnly} maxLength={200} value={s.alternateName} onChange={(e) => setS({ ...s, alternateName: e.target.value })} />}
+              </FormField>
+              <FormField label="Base unit" hint="Fixed after creation">
+                {(c) => <Input {...c} disabled value={baseUnit ? `${baseUnit.code} — ${baseUnit.name}` : ''} />}
+              </FormField>
+              {unitSelect('Purchase unit', 'purchaseUnitId')}
+              {unitSelect('Sale unit', 'saleUnitId')}
+              <FormField label="Reorder level">
+                {(c) => <Input {...c} inputMode="decimal" disabled={readOnly} value={s.reorderLevel} onChange={(e) => setS({ ...s, reorderLevel: e.target.value })} />}
+              </FormField>
+              <FormField label="Minimum stock">
+                {(c) => <Input {...c} inputMode="decimal" disabled={readOnly} value={s.minStock} onChange={(e) => setS({ ...s, minStock: e.target.value })} />}
+              </FormField>
+              {s.trackLots && s.trackExpiry && (
+                <FormField label="Shelf life (days)">
+                  {(c) => <Input {...c} inputMode="numeric" disabled={readOnly} value={s.shelfLifeDays} onChange={(e) => setS({ ...s, shelfLifeDays: e.target.value })} />}
+                </FormField>
+              )}
+              <div className="grid content-start gap-2 text-sm sm:col-span-2 lg:col-span-4">
+                {product.productType === 'STOCK' && <>
+                  <label className="flex items-center gap-2"><input type="checkbox" disabled={readOnly} checked={s.trackLots}
+                    onChange={(e) => setS({ ...s, trackLots: e.target.checked, trackExpiry: e.target.checked && s.trackExpiry })} />Track lots / batches</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" disabled={readOnly || !s.trackLots} checked={s.trackExpiry}
+                    onChange={(e) => setS({ ...s, trackExpiry: e.target.checked })} />Track expiry dates</label>
+                </>}
+                <label className="flex items-center gap-2"><input type="checkbox" disabled={readOnly} checked={s.commissionEligible}
+                  onChange={(e) => setS({ ...s, commissionEligible: e.target.checked })} />Commission eligible</label>
+              </div>
+            </CardContent>
+          </Card>
+        </fieldset>
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+      </form>
+      <div className="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
+        <VariantsCard product={product} readOnly={readOnly} />
+        <div className="flex flex-col gap-6">
+          <ImagesCard product={product} readOnly={readOnly} />
+          <ConversionsCard product={product} readOnly={readOnly} />
         </div>
-        {!readOnly ? (
-          <div className="flex justify-end">
-            <Button onClick={save} disabled={update.isPending || !d.name.trim()}>
-              Save details
-            </Button>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+      </div>
+      {canManage && (
+        <ProductActionBar mode="edit" busy={pending} canSave={!!master.name.trim()} archived={archived}
+          onNew={onCreate} onSave={() => void save()} onDelete={() => setConfirmDelete(true)}
+          onRestore={() => setStatus('ACTIVE')} onClose={onBack} />
+      )}
+      {!canManage && <div className="mt-6 flex justify-end"><Button variant="outline" onClick={onBack}>Close</Button></div>}
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={`Delete ${product.name}?`}
+        description="The product is archived, not erased. It disappears from product search, POS and new documents, and its sales, purchase and stock history are kept for reports. You can restore it later."
+        confirmLabel="Delete product"
+        destructive
+        pending={update.isPending}
+        onConfirm={() => setStatus('INACTIVE')}
+      />
+    </PageContainer>
   );
 }
 

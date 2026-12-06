@@ -18,6 +18,9 @@ const API = '/api/v1';
 /** Catalog amounts are shown with the currency precision; quantities keep up to 6 decimals. */
 export const amountText = (v: string | null | undefined, minorUnits: number) =>
   v === null || v === undefined ? null : toDecimalString(new ExactDecimal(v), minorUnits);
+/** Exact equality of two stored amounts (null only equals null). */
+export const sameAmount = (a: string | null | undefined, b: string | null | undefined) =>
+  a == null || b == null ? (a ?? null) === (b ?? null) : new ExactDecimal(a).eq(b);
 export const qtyText = (v: string | null | undefined) =>
   v === null || v === undefined ? null : new ExactDecimal(v).toFixed();
 
@@ -152,6 +155,9 @@ export function presentProduct(
     id: p.id,
     name: p.name,
     alternateName: p.alternateName,
+    hsCode: p.hsCode,
+    taxBasis: p.taxBasis as Product['taxBasis'],
+    vendorId: p.vendorId,
     description: p.description,
     productType: p.productType as Product['productType'],
     categoryId: p.categoryId,

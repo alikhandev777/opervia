@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Product, UnitList, SalesInvoiceList, PosQuoteRequest } from '@erp/contracts';
 import { signIn } from './sign-in.ts';
+import { chooseOption } from './choose-option.ts';
 
 test('sell an actual catalog service from the terminal, print preview data and refund it', async ({
   page,
@@ -272,7 +273,7 @@ test('sell an actual catalog service from the terminal, print preview data and r
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('option', { name: heldLabel })).toHaveCount(1);
-  await page.getByLabel('Recall held cart').selectOption({ label: heldLabel });
+  await chooseOption(page.getByLabel('Recall held cart'), { label: heldLabel });
   await expect(page.getByRole('table', { name: 'Sale items' })).toContainText('100.00');
   await page.getByLabel('Quantity 1', { exact: true }).fill('2');
   await page.keyboard.press('Control+u');
@@ -329,21 +330,24 @@ test('sell an actual catalog service from the terminal, print preview data and r
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last invoice (Ctrl+X)' })).toBeEnabled();
   await page.keyboard.press('Control+x');
-  await expect(page.getByRole('region', { name: 'Posted sale receipt' })).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Reprint', exact: true })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Sale items' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.keyboard.press('Control+x');
-  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Last invoice (Ctrl+X)' })).toBeEnabled();
   await page.keyboard.press('Control+x');
-  await expect(page.getByRole('region', { name: 'Posted sale receipt' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reprint', exact: true })).toBeVisible();
   const list = await get<SalesInvoiceList>('/sales-invoices?channel=POS');
   const invoice = list.items[0]!;
   expect(invoice.shiftId).toBeNull();
   await page.goto('/sales');
-  await page.getByRole('button', { name: invoice.documentNumber, exact: true }).click();
-  await expect(page.getByText('DUPLICATE / REPRINT')).toBeVisible();
+  await page.getByRole('row').filter({ hasText: invoice.documentNumber }).first().click();
+  await expect(page).toHaveURL(/pos-terminal\?invoice=/);
+  await expect(page.getByRole('button', { name: 'Reprint', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save (Ctrl+S)', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Return items' }).click();
   await page.getByLabel(`Return quantity ${product.variants[0]!.sku}`).fill('1');
   await page.getByLabel('Return reason').fill('E2E full refund');
@@ -361,10 +365,24 @@ test('sell an actual catalog service from the terminal, print preview data and r
       document.body.dataset.unexpectedPrint = 'yes';
     };
   });
+  // Simulate a failed background quote. Save must make a fresh quote and post
+  // without requiring a second Ctrl+S when the server total matches the estimate.
+  await page.route('**/api/v1/pos/quotes', (route) => route.abort(), { times: 1 });
   await scanner.fill(barcode);
   await scanner.press('Enter');
-  await expect(page.getByText('Server-priced', { exact: false })).toBeVisible();
-  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Prices not confirmed', { exact: false })).toBeVisible();
+  // An input-level keyboard handler must not swallow the POS shortcut.
+  const quantityInput = page.getByLabel('Quantity 1', { exact: true });
+  await quantityInput.evaluate((el) => {
+    el.addEventListener('keydown', (event) => {
+      if (event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's')
+        event.stopPropagation();
+    });
+  });
+  const savedResponse = page.waitForResponse((r) => r.url().endsWith('/api/v1/pos/checkouts') && r.request().method() === 'POST');
+  await quantityInput.press('Control+s');
+  const saved = await savedResponse;
+  expect(saved.ok(), await saved.text()).toBeTruthy();
   await expect(page.getByText(/Sale saved ·/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
   await expect(page.locator('body')).not.toHaveAttribute('data-unexpected-print', 'yes');

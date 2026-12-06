@@ -1,141 +1,79 @@
-import {
-  useCreateProduct,
-  useListBrands,
-  useListCategories,
-  useListProducts,
-  useListUnits,
-} from '@erp/api-client';
-import type { ProductSummary } from '@erp/contracts';
+import { listProducts, useListBrands, useListCategories, useListProducts } from '@erp/api-client';
+import type { ListProductsParams, ProductSummary } from '@erp/contracts';
 import {
   Button,
   DataTable,
   type DataTableColumn,
   ErrorState,
-  FormField,
   Input,
-  MoneyInput,
   NativeSelect,
   PageContainer,
   PageHeader,
   toast,
 } from '@erp/ui';
-import { useQueryClient } from '@tanstack/react-query';
-import { ImageOff, Plus } from 'lucide-react';
+import { FileSpreadsheet, FileText, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { problemMessage } from '../../../shared/forms.ts';
-import { invalidatePaths, useCan } from '../../../shared/session.tsx';
-import { EditorDialog, orUndef, StatusPill } from '../components/catalog-bits.tsx';
+import { useCan, useSession } from '../../../shared/session.tsx';
+import { downloadBlob, type ExportColumn, tableToPdf, tableToXlsx } from '../../../shared/table-export.ts';
+import { StatusPill } from '../components/catalog-bits.tsx';
 
-type ProductType = 'STOCK' | 'SERVICE' | 'NON_STOCK';
-interface Draft {
-  name: string;
-  productType: ProductType;
-  baseUnitId: string;
-  categoryId: string;
-  brandId: string;
-  sku: string;
-  barcode: string;
-  retailPrice: string;
-  mrp: string;
-  trackLots: boolean;
-  trackExpiry: boolean;
-}
+const PAGE_SIZE = 25;
+const EXPORT_PAGE_SIZE = 200;
+/** Upper bound for one export (200 pages of 200). */
+const EXPORT_MAX_PAGES = 200;
 
-const EMPTY: Draft = {
-  name: '',
-  productType: 'STOCK',
-  baseUnitId: '',
-  categoryId: '',
-  brandId: '',
-  sku: '',
-  barcode: '',
-  retailPrice: '',
-  mrp: '',
-  trackLots: false,
-  trackExpiry: false,
-};
+type Status = '' | 'ACTIVE' | 'INACTIVE';
+const STATUS_LABEL: Record<Status, string> = { ACTIVE: 'Active', INACTIVE: 'Deleted (archived)', '': 'All' };
 
-export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
+export function ProductsPage({
+  onOpen,
+  onCreate,
+}: {
+  onOpen: (id: string) => void;
+  onCreate: () => void;
+}) {
   const canManage = useCan('catalog.manage');
-  const canPrice = useCan('catalog.price.manage');
+  const session = useSession();
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState<'' | 'ACTIVE' | 'INACTIVE'>('ACTIVE');
+  const [status, setStatus] = useState<Status>('ACTIVE');
   const [categoryId, setCategoryId] = useState('');
+  const [brandId, setBrandId] = useState('');
   const [page, setPage] = useState(1);
-  const list = useListProducts({
-    page,
-    pageSize: 25,
+  const [exporting, setExporting] = useState<'xlsx' | 'pdf' | null>(null);
+  const filters: ListProductsParams = {
     ...(q.trim() ? { q: q.trim() } : {}),
     ...(status ? { status } : {}),
     ...(categoryId ? { categoryId } : {}),
-  });
-  const categories = useListCategories({ pageSize: 200, status: 'ACTIVE' });
-  const brands = useListBrands({ pageSize: 200, status: 'ACTIVE' });
-  const units = useListUnits({ pageSize: 200, status: 'ACTIVE' });
-  const create = useCreateProduct();
-  const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft | null>(null);
+    ...(brandId ? { brandId } : {}),
+  };
+  const list = useListProducts({ page, pageSize: PAGE_SIZE, ...filters });
+  const lookups = { pageSize: 200, status: 'ACTIVE' } as const;
+  const categories = useListCategories(lookups);
+  const brands = useListBrands(lookups);
 
-  const save = () => {
-    if (!draft) return;
-    create.mutate(
-      {
-        data: {
-          name: draft.name,
-          productType: draft.productType,
-          baseUnitId: draft.baseUnitId,
-          ...(draft.categoryId ? { categoryId: draft.categoryId } : {}),
-          ...(draft.brandId ? { brandId: draft.brandId } : {}),
-          trackLots: draft.productType === 'STOCK' && draft.trackLots,
-          trackExpiry: draft.productType === 'STOCK' && draft.trackLots && draft.trackExpiry,
-          defaultVariant: {
-            ...(orUndef(draft.sku) ? { sku: draft.sku.trim().toUpperCase() } : {}),
-            ...(orUndef(draft.barcode) ? { barcode: draft.barcode.trim() } : {}),
-            ...(canPrice && orUndef(draft.retailPrice) ? { retailPrice: draft.retailPrice } : {}),
-            ...(canPrice && orUndef(draft.mrp) ? { mrp: draft.mrp } : {}),
-          },
-        },
-      },
-      {
-        onSuccess: (product) => {
-          toast.success('Product created');
-          setDraft(null);
-          void invalidatePaths(queryClient, ['/products']);
-          onOpen(product.id);
-        },
-        onError: (error) => toast.error(problemMessage(error)),
-      },
-    );
+  const categoryName = (id: string | null) => categories.data?.items.find((c) => c.id === id)?.name ?? '—';
+  const brandName = (id: string | null) => brands.data?.items.find((b) => b.id === id)?.name ?? '—';
+  const typeLabel = (p: ProductSummary) => p.productType.replace('_', ' ').toLowerCase();
+  const filter = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    setPage(1);
   };
 
-  const categoryName = (id: string | null) =>
-    categories.data?.items.find((c) => c.id === id)?.name ?? '—';
   const columns: DataTableColumn<ProductSummary>[] = [
-    {
-      id: 'image',
-      header: '',
-      cell: (p) =>
-        p.primaryImageUrl ? (
-          <img
-            src={p.primaryImageUrl}
-            alt=""
-            className="size-9 rounded object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <span className="flex size-9 items-center justify-center rounded bg-muted text-muted-foreground">
-            <ImageOff className="size-4" aria-hidden="true" />
-          </span>
-        ),
-    },
-    { id: 'name', header: 'Product', cell: (p) => <span className="font-medium">{p.name}</span> },
     {
       id: 'sku',
       header: 'SKU',
       cell: (p) => <span className="font-mono text-xs">{p.defaultSku ?? '—'}</span>,
     },
-    { id: 'type', header: 'Type', cell: (p) => p.productType.replace('_', ' ').toLowerCase() },
+    {
+      id: 'name',
+      header: 'Product',
+      cell: (p) => <span className="font-medium">{p.name}</span>,
+    },
+    { id: 'type', header: 'Type', cell: typeLabel },
     { id: 'category', header: 'Category', cell: (p) => categoryName(p.categoryId) },
+    { id: 'brand', header: 'Brand', cell: (p) => brandName(p.brandId) },
     { id: 'variants', header: 'Variants', align: 'right', cell: (p) => p.variantCount },
     {
       id: 'price',
@@ -146,36 +84,80 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
     { id: 'status', header: 'Status', cell: (p) => <StatusPill status={p.status} /> },
   ];
 
+  const exportColumns: ExportColumn<ProductSummary>[] = [
+    { header: 'SKU', value: (p) => p.defaultSku, width: 18 },
+    { header: 'Product', value: (p) => p.name, width: 42 },
+    { header: 'Type', value: typeLabel, width: 10 },
+    { header: 'Category', value: (p) => (p.categoryId ? categoryName(p.categoryId) : null), width: 18 },
+    { header: 'Brand', value: (p) => (p.brandId ? brandName(p.brandId) : null), width: 18 },
+    { header: 'Variants', value: (p) => p.variantCount, kind: 'integer', width: 9 },
+    { header: 'Retail', value: (p) => p.retailPrice, kind: 'money', width: 12 },
+    { header: 'Status', value: (p) => (p.status === 'ACTIVE' ? 'Active' : 'Archived'), width: 10 },
+  ];
+
+  // Exports every product matching the current filters, not just the page on screen.
+  async function exportProducts(format: 'xlsx' | 'pdf') {
+    setExporting(format);
+    try {
+      const rows: ProductSummary[] = [];
+      for (let p = 1; p <= EXPORT_MAX_PAGES; p++) {
+        const result = await listProducts({ ...filters, page: p, pageSize: EXPORT_PAGE_SIZE });
+        rows.push(...result.items);
+        if (result.items.length < EXPORT_PAGE_SIZE || rows.length >= result.total) break;
+      }
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const subtitle = [
+        session?.activeOrganization?.name,
+        q.trim() && `Search: "${q.trim()}"`,
+        categoryId && `Category: ${categoryName(categoryId)}`,
+        brandId && `Brand: ${brandName(brandId)}`,
+        `Status: ${STATUS_LABEL[status]}`,
+        `${rows.length} products`,
+        `Exported ${stamp} ${now.toTimeString().slice(0, 5)}`,
+      ]
+        .filter(Boolean)
+        .join('  ·  ');
+      const table = { title: 'Products', subtitle, columns: exportColumns, rows };
+      downloadBlob(format === 'xlsx' ? tableToXlsx(table) : tableToPdf(table), `products-${stamp}.${format}`);
+    } catch (e) {
+      toast.error(`Export failed: ${problemMessage(e)}`);
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  const noRows = !list.data || list.data.total === 0;
+
   return (
     <PageContainer>
       <PageHeader
         title="Products"
         description="Items you buy, stock and sell. Search by name, SKU or barcode."
         actions={
-          canManage ? (
-            <Button
-              onClick={() => setDraft({ ...EMPTY, baseUnitId: units.data?.items[0]?.id ?? '' })}
-            >
-              <Plus aria-hidden="true" /> New product
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={exporting !== null || noRows} onClick={() => void exportProducts('xlsx')}>
+              <FileSpreadsheet aria-hidden="true" /> {exporting === 'xlsx' ? 'Exporting…' : 'Excel'}
             </Button>
-          ) : null
+            <Button variant="outline" disabled={exporting !== null || noRows} onClick={() => void exportProducts('pdf')}>
+              <FileText aria-hidden="true" /> {exporting === 'pdf' ? 'Exporting…' : 'PDF'}
+            </Button>
+            {canManage && (
+              <Button onClick={onCreate}>
+                <Plus aria-hidden="true" /> New product
+              </Button>
+            )}
+          </div>
         }
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem_12rem]">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem_12rem]">
         <Input
           aria-label="Search products"
           placeholder="Search name, SKU or barcode"
           value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => filter(setQ)(e.target.value)}
         />
-        <NativeSelect
-          aria-label="Category"
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-        >
+        <NativeSelect aria-label="Category" value={categoryId} onChange={(e) => filter(setCategoryId)(e.target.value)}>
           <option value="">All categories</option>
           {categories.data?.items.map((c) => (
             <option key={c.id} value={c.id}>
@@ -183,13 +165,21 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
             </option>
           ))}
         </NativeSelect>
+        <NativeSelect aria-label="Brand" value={brandId} onChange={(e) => filter(setBrandId)(e.target.value)}>
+          <option value="">All brands</option>
+          {brands.data?.items.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </NativeSelect>
         <NativeSelect
           aria-label="Status"
           value={status}
-          onChange={(e) => setStatus(e.target.value as typeof status)}
+          onChange={(e) => filter(setStatus)(e.target.value as Status)}
         >
           <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
+          <option value="INACTIVE">Deleted (archived)</option>
           <option value="">All</option>
         </NativeSelect>
       </div>
@@ -205,165 +195,10 @@ export function ProductsPage({ onOpen }: { onOpen: (id: string) => void }) {
           onRowClick={(p) => onOpen(p.id)}
           emptyMessage="No products match."
           {...(list.data
-            ? { pagination: { page, pageSize: 25, total: list.data.total, onPageChange: setPage } }
+            ? { pagination: { page, pageSize: PAGE_SIZE, total: list.data.total, onPageChange: setPage } }
             : {})}
         />
       )}
-      <EditorDialog open={draft !== null} onClose={() => setDraft(null)} title="New product" wide>
-        {draft ? (
-          <div className="flex flex-col gap-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="Name" className="sm:col-span-2">
-                {(c) => (
-                  <Input
-                    {...c}
-                    value={draft.name}
-                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                  />
-                )}
-              </FormField>
-              <FormField label="Type">
-                {(c) => (
-                  <NativeSelect
-                    {...c}
-                    value={draft.productType}
-                    onChange={(e) =>
-                      setDraft({ ...draft, productType: e.target.value as ProductType })
-                    }
-                  >
-                    <option value="STOCK">Stock item</option>
-                    <option value="SERVICE">Service</option>
-                    <option value="NON_STOCK">Non-stock item</option>
-                  </NativeSelect>
-                )}
-              </FormField>
-              <FormField label="Base unit">
-                {(c) => (
-                  <NativeSelect
-                    {...c}
-                    value={draft.baseUnitId}
-                    onChange={(e) => setDraft({ ...draft, baseUnitId: e.target.value })}
-                  >
-                    <option value="">Select…</option>
-                    {units.data?.items.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.code} — {u.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </FormField>
-              <FormField label="Category">
-                {(c) => (
-                  <NativeSelect
-                    {...c}
-                    value={draft.categoryId}
-                    onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}
-                  >
-                    <option value="">None</option>
-                    {categories.data?.items.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </FormField>
-              <FormField label="Brand">
-                {(c) => (
-                  <NativeSelect
-                    {...c}
-                    value={draft.brandId}
-                    onChange={(e) => setDraft({ ...draft, brandId: e.target.value })}
-                  >
-                    <option value="">None</option>
-                    {brands.data?.items.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </FormField>
-              <FormField label="SKU" hint="Leave empty to auto-number">
-                {(c) => (
-                  <Input
-                    {...c}
-                    value={draft.sku}
-                    onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
-                  />
-                )}
-              </FormField>
-              <FormField label="Barcode">
-                {(c) => (
-                  <Input
-                    {...c}
-                    value={draft.barcode}
-                    onChange={(e) => setDraft({ ...draft, barcode: e.target.value })}
-                  />
-                )}
-              </FormField>
-              {canPrice ? (
-                <>
-                  <FormField label="Retail price">
-                    {(c) => (
-                      <MoneyInput
-                        {...c}
-                        value={draft.retailPrice}
-                        onValueChange={(v) => setDraft({ ...draft, retailPrice: v })}
-                      />
-                    )}
-                  </FormField>
-                  <FormField label="MRP (optional)">
-                    {(c) => (
-                      <MoneyInput
-                        {...c}
-                        value={draft.mrp}
-                        onValueChange={(v) => setDraft({ ...draft, mrp: v })}
-                      />
-                    )}
-                  </FormField>
-                </>
-              ) : null}
-            </div>
-            {draft.productType === 'STOCK' ? (
-              <div className="flex flex-wrap gap-6 text-sm">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={draft.trackLots}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        trackLots: e.target.checked,
-                        trackExpiry: e.target.checked && draft.trackExpiry,
-                      })
-                    }
-                  />
-                  Track lots / batches
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    disabled={!draft.trackLots}
-                    checked={draft.trackExpiry}
-                    onChange={(e) => setDraft({ ...draft, trackExpiry: e.target.checked })}
-                  />
-                  Track expiry dates
-                </label>
-              </div>
-            ) : null}
-            <div className="flex justify-end">
-              <Button
-                onClick={save}
-                disabled={create.isPending || !draft.name.trim() || !draft.baseUnitId}
-              >
-                Create product
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </EditorDialog>
     </PageContainer>
   );
 }

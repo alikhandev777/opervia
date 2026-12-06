@@ -342,14 +342,17 @@ export class StockAdjustmentsService {
                 })
               ).id;
             }
-            const unitCost = line.unitCost
+            // Gain valued at: the line's cost, else the warehouse average cost, else the product's
+            // cost price (reference cost), else its last purchase cost, else zero. A missing cost
+            // never blocks a count correction; a zero-cost gain simply adds no value.
+            let unitCost = line.unitCost
               ? D(line.unitCost)
               : await this.engine.averageCost(tx, orgId, doc.warehouseId, line.variantId);
             if (!line.unitCost && unitCost.isZero()) {
-              throw AppError.unprocessable(
-                'UNIT_COST_REQUIRED',
-                `Line ${line.lineNo}: ${item.sku} has no average cost; enter a unit cost.`,
+              const fallback = [item.referenceCost, item.lastPurchaseCost].find(
+                (c) => c != null && D(c).gt(0),
               );
+              unitCost = fallback ? D(fallback) : D(0);
             }
             const value = unitCost
               .times(qty)

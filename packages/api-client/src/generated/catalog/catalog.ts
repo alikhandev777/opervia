@@ -19,19 +19,27 @@ import type {
   BarcodeLookup,
   Brand,
   BrandList,
+  CatalogDiscount,
+  CatalogDiscountEditor,
+  CatalogDiscountList,
   Category,
   CategoryList,
   ConflictResponse,
+  CreateCatalogDiscountRequest,
   CreateCategoryRequest,
   CreateMasterRequest,
   CreateProductRequest,
   CreateUnitRequest,
   CreateVariantRequest,
+  DeleteCatalogDiscountParams,
   ForbiddenResponse,
+  GeneratedProductCode,
+  GetPriceSheetParams,
   ImportProductsRequest,
   ImportResult,
   InternalErrorResponse,
   ListBrandsParams,
+  ListCatalogDiscountsParams,
   ListCategoriesParams,
   ListPriceListItemsParams,
   ListPriceListsParams,
@@ -45,10 +53,13 @@ import type {
   PriceListItemList,
   PriceListList,
   PriceRecord,
+  PriceSheet,
+  PriceSheetUpdateResult,
   Product,
   ProductBarcode,
   ProductImage,
   ProductList,
+  ProductLookupIndex,
   ReplaceUnitConversionsRequest,
   SetPriceListItemRequest,
   SetPriceRequest,
@@ -57,9 +68,11 @@ import type {
   UnitList,
   UnprocessableEntityResponse,
   UnsupportedMediaTypeResponse,
+  UpdateCatalogDiscountRequest,
   UpdateCategoryRequest,
   UpdateImageRequest,
   UpdateMasterRequest,
+  UpdatePriceSheetRequest,
   UpdateProductRequest,
   UpdateVariantRequest,
   UploadProductImageParams
@@ -877,6 +890,77 @@ export const useUpdateUnit = <TError = ErrorType<BadRequestResponse | Unauthoriz
       > => {
       return useMutation(getUpdateUnitMutationOptions(options), queryClient);
     }
+    export const getGenerateProductCodeUrl = () => {
+
+
+
+
+  return `/product-codes`
+}
+
+/**
+ * @summary Allocate an organization SKU for a new product
+ */
+export const generateProductCode = async ( options?: Parameters<typeof apiFetch>[1]): Promise<GeneratedProductCode> => {
+
+  return apiFetch<GeneratedProductCode>(getGenerateProductCodeUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getGenerateProductCodeMutationKey = () => ['generateProductCode'] as const;
+
+export const getGenerateProductCodeMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateProductCode>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateProductCode>>, TError,void, TContext> => {
+
+const mutationKey = getGenerateProductCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateProductCode>>, void> = () => {
+
+
+          return  generateProductCode(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateProductCodeMutationResult = NonNullable<Awaited<ReturnType<typeof generateProductCode>>>
+
+    export type GenerateProductCodeMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+    /** @summary Allocate an organization SKU for a new product */
+export const useGenerateProductCode = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateProductCode>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generateProductCode>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getGenerateProductCodeMutationOptions(options), queryClient);
+    }
     export const getListProductsUrl = (params?: ListProductsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1076,7 +1160,135 @@ export const useCreateProduct = <TError = ErrorType<BadRequestResponse | Unautho
       > => {
       return useMutation(getCreateProductMutationOptions(options), queryClient);
     }
-    export const getGetProductUrl = (id: string,) => {
+    export const getGetProductLookupIndexUrl = () => {
+
+
+
+
+  return `/products/lookup-index`
+}
+
+/**
+ * One flat list of every ACTIVE variant of every ACTIVE product, with barcodes, unit
+ * conversions and the current RETAIL price on the organization's business date. Clients load
+ * it once and search locally (product lookup F1/F6); `truncated` is true when the organization
+ * has more than 50,000 active variants and only the first 50,000 by product name are returned.
+ * @summary All active sellable variants for client-side product lookup
+ */
+export const getProductLookupIndex = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ProductLookupIndex> => {
+
+  return apiFetch<ProductLookupIndex>(getGetProductLookupIndexUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProductLookupIndexQueryKey = () => {
+    return [
+    `/products/lookup-index`
+    ] as const;
+    }
+
+
+export const getGetProductLookupIndexQueryOptions = <TData = Awaited<ReturnType<typeof getProductLookupIndex>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductLookupIndex>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProductLookupIndexQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProductLookupIndex>>> = ({ signal }) => getProductLookupIndex({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProductLookupIndex>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProductLookupIndexQueryResult = NonNullable<Awaited<ReturnType<typeof getProductLookupIndex>>>
+export type GetProductLookupIndexQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+/**
+ * One flat list of every ACTIVE variant of every ACTIVE product, with barcodes, unit
+ * conversions and the current RETAIL price on the organization's business date. Clients load
+ * it once and search locally (product lookup F1/F6); `truncated` is true when the organization
+ * has more than 50,000 active variants and only the first 50,000 by product name are returned.
+ * @summary All active sellable variants for client-side product lookup
+ */
+export function useGetProductLookupIndex<TData = Awaited<ReturnType<typeof getProductLookupIndex>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductLookupIndex>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductLookupIndex>>,
+          TError,
+          Awaited<ReturnType<typeof getProductLookupIndex>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One flat list of every ACTIVE variant of every ACTIVE product, with barcodes, unit
+ * conversions and the current RETAIL price on the organization's business date. Clients load
+ * it once and search locally (product lookup F1/F6); `truncated` is true when the organization
+ * has more than 50,000 active variants and only the first 50,000 by product name are returned.
+ * @summary All active sellable variants for client-side product lookup
+ */
+export function useGetProductLookupIndex<TData = Awaited<ReturnType<typeof getProductLookupIndex>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductLookupIndex>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductLookupIndex>>,
+          TError,
+          Awaited<ReturnType<typeof getProductLookupIndex>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One flat list of every ACTIVE variant of every ACTIVE product, with barcodes, unit
+ * conversions and the current RETAIL price on the organization's business date. Clients load
+ * it once and search locally (product lookup F1/F6); `truncated` is true when the organization
+ * has more than 50,000 active variants and only the first 50,000 by product name are returned.
+ * @summary All active sellable variants for client-side product lookup
+ */
+export function useGetProductLookupIndex<TData = Awaited<ReturnType<typeof getProductLookupIndex>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductLookupIndex>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One flat list of every ACTIVE variant of every ACTIVE product, with barcodes, unit
+ * conversions and the current RETAIL price on the organization's business date. Clients load
+ * it once and search locally (product lookup F1/F6); `truncated` is true when the organization
+ * has more than 50,000 active variants and only the first 50,000 by product name are returned.
+ * @summary All active sellable variants for client-side product lookup
+ */
+export function useGetProductLookupIndex<TData = Awaited<ReturnType<typeof getProductLookupIndex>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductLookupIndex>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProductLookupIndexQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetProductUrl = (id: string,) => {
 
 
 
@@ -2218,7 +2430,645 @@ export function useGetProductImageContent<TData = Awaited<ReturnType<typeof getP
 
 
 
-export const getListPriceListsUrl = (params?: ListPriceListsParams,) => {
+export const getGetCatalogDiscountUrl = (id: string,) => {
+
+
+
+
+  return `/catalog-discounts/${id}`
+}
+
+/**
+ * @summary Read a discount and the original targeting selection
+ */
+export const getCatalogDiscount = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<CatalogDiscountEditor> => {
+
+  return apiFetch<CatalogDiscountEditor>(getGetCatalogDiscountUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCatalogDiscountQueryKey = (id: string,) => {
+    return [
+    `/catalog-discounts/${id}`
+    ] as const;
+    }
+
+
+export const getGetCatalogDiscountQueryOptions = <TData = Awaited<ReturnType<typeof getCatalogDiscount>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatalogDiscount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCatalogDiscountQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCatalogDiscount>>> = ({ signal }) => getCatalogDiscount(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCatalogDiscount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCatalogDiscountQueryResult = NonNullable<Awaited<ReturnType<typeof getCatalogDiscount>>>
+export type GetCatalogDiscountQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>
+
+
+/** @summary Read a discount and the original targeting selection */
+export function useGetCatalogDiscount<TData = Awaited<ReturnType<typeof getCatalogDiscount>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatalogDiscount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCatalogDiscount>>,
+          TError,
+          Awaited<ReturnType<typeof getCatalogDiscount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Read a discount and the original targeting selection */
+export function useGetCatalogDiscount<TData = Awaited<ReturnType<typeof getCatalogDiscount>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatalogDiscount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCatalogDiscount>>,
+          TError,
+          Awaited<ReturnType<typeof getCatalogDiscount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Read a discount and the original targeting selection */
+export function useGetCatalogDiscount<TData = Awaited<ReturnType<typeof getCatalogDiscount>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatalogDiscount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Read a discount and the original targeting selection */
+export function useGetCatalogDiscount<TData = Awaited<ReturnType<typeof getCatalogDiscount>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalErrorResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatalogDiscount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCatalogDiscountQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdateCatalogDiscountUrl = (id: string,) => {
+
+
+
+
+  return `/catalog-discounts/${id}`
+}
+
+/**
+ * @summary Update the terms or targeting of a scheduled POS discount
+ */
+export const updateCatalogDiscount = async (id: string,
+    updateCatalogDiscountRequest: UpdateCatalogDiscountRequest, options?: Parameters<typeof apiFetch>[1]): Promise<CatalogDiscount> => {
+
+  return apiFetch<CatalogDiscount>(getUpdateCatalogDiscountUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateCatalogDiscountRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateCatalogDiscountMutationKey = () => ['updateCatalogDiscount'] as const;
+
+export const getUpdateCatalogDiscountMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatalogDiscount>>, TError,UpdateCatalogDiscountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCatalogDiscount>>, TError,UpdateCatalogDiscountMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCatalogDiscountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCatalogDiscount>>, UpdateCatalogDiscountMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCatalogDiscount(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCatalogDiscountMutationResult = NonNullable<Awaited<ReturnType<typeof updateCatalogDiscount>>>
+    export type UpdateCatalogDiscountMutationBody = UpdateCatalogDiscountRequest
+    export type UpdateCatalogDiscountMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type UpdateCatalogDiscountMutationVariables = {id: string;data: UpdateCatalogDiscountRequest}
+
+    /** @summary Update the terms or targeting of a scheduled POS discount */
+export const useUpdateCatalogDiscount = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatalogDiscount>>, TError,UpdateCatalogDiscountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCatalogDiscount>>,
+        TError,
+        UpdateCatalogDiscountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCatalogDiscountMutationOptions(options), queryClient);
+    }
+    export const getDeleteCatalogDiscountUrl = (id: string,
+    params: DeleteCatalogDiscountParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/catalog-discounts/${id}?${stringifiedParams}` : `/catalog-discounts/${id}`
+}
+
+/**
+ * @summary Remove a discount from the schedule and POS eligibility
+ */
+export const deleteCatalogDiscount = async (id: string,
+    params: DeleteCatalogDiscountParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteCatalogDiscountUrl(id,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCatalogDiscountMutationKey = () => ['deleteCatalogDiscount'] as const;
+
+export const getDeleteCatalogDiscountMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogDiscount>>, TError,DeleteCatalogDiscountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogDiscount>>, TError,DeleteCatalogDiscountMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCatalogDiscountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCatalogDiscount>>, DeleteCatalogDiscountMutationVariables> = (props) => {
+          const {id,params} = props ?? {};
+
+          return  deleteCatalogDiscount(id,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCatalogDiscountMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCatalogDiscount>>>
+
+    export type DeleteCatalogDiscountMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>
+    export type DeleteCatalogDiscountMutationVariables = {id: string;params: DeleteCatalogDiscountParams}
+
+    /** @summary Remove a discount from the schedule and POS eligibility */
+export const useDeleteCatalogDiscount = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogDiscount>>, TError,DeleteCatalogDiscountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCatalogDiscount>>,
+        TError,
+        DeleteCatalogDiscountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCatalogDiscountMutationOptions(options), queryClient);
+    }
+    export const getListCatalogDiscountsUrl = (params?: ListCatalogDiscountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/catalog-discounts?${stringifiedParams}` : `/catalog-discounts`
+}
+
+/**
+ * The optional q parameter matches part of a discount name, ignoring case.
+ * @summary List scheduled POS discounts by most recent start date
+ */
+export const listCatalogDiscounts = async (params?: ListCatalogDiscountsParams, options?: Parameters<typeof apiFetch>[1]): Promise<CatalogDiscountList> => {
+
+  return apiFetch<CatalogDiscountList>(getListCatalogDiscountsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCatalogDiscountsQueryKey = (params?: ListCatalogDiscountsParams,) => {
+    return [
+    `/catalog-discounts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCatalogDiscountsQueryOptions = <TData = Awaited<ReturnType<typeof listCatalogDiscounts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(params?: ListCatalogDiscountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogDiscounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCatalogDiscountsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCatalogDiscounts>>> = ({ signal }) => listCatalogDiscounts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCatalogDiscounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCatalogDiscountsQueryResult = NonNullable<Awaited<ReturnType<typeof listCatalogDiscounts>>>
+export type ListCatalogDiscountsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+/**
+ * The optional q parameter matches part of a discount name, ignoring case.
+ * @summary List scheduled POS discounts by most recent start date
+ */
+export function useListCatalogDiscounts<TData = Awaited<ReturnType<typeof listCatalogDiscounts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params: undefined |  ListCatalogDiscountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogDiscounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCatalogDiscounts>>,
+          TError,
+          Awaited<ReturnType<typeof listCatalogDiscounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The optional q parameter matches part of a discount name, ignoring case.
+ * @summary List scheduled POS discounts by most recent start date
+ */
+export function useListCatalogDiscounts<TData = Awaited<ReturnType<typeof listCatalogDiscounts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListCatalogDiscountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogDiscounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCatalogDiscounts>>,
+          TError,
+          Awaited<ReturnType<typeof listCatalogDiscounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The optional q parameter matches part of a discount name, ignoring case.
+ * @summary List scheduled POS discounts by most recent start date
+ */
+export function useListCatalogDiscounts<TData = Awaited<ReturnType<typeof listCatalogDiscounts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListCatalogDiscountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogDiscounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The optional q parameter matches part of a discount name, ignoring case.
+ * @summary List scheduled POS discounts by most recent start date
+ */
+export function useListCatalogDiscounts<TData = Awaited<ReturnType<typeof listCatalogDiscounts>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListCatalogDiscountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogDiscounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCatalogDiscountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getCreateCatalogDiscountUrl = () => {
+
+
+
+
+  return `/catalog-discounts`
+}
+
+/**
+ * @summary Schedule a POS discount for selected products and active products of selected brands
+ */
+export const createCatalogDiscount = async (createCatalogDiscountRequest: CreateCatalogDiscountRequest, options?: Parameters<typeof apiFetch>[1]): Promise<CatalogDiscount> => {
+
+  return apiFetch<CatalogDiscount>(getCreateCatalogDiscountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createCatalogDiscountRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateCatalogDiscountMutationKey = () => ['createCatalogDiscount'] as const;
+
+export const getCreateCatalogDiscountMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatalogDiscount>>, TError,CreateCatalogDiscountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCatalogDiscount>>, TError,CreateCatalogDiscountMutationVariables, TContext> => {
+
+const mutationKey = getCreateCatalogDiscountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCatalogDiscount>>, CreateCatalogDiscountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCatalogDiscount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCatalogDiscountMutationResult = NonNullable<Awaited<ReturnType<typeof createCatalogDiscount>>>
+    export type CreateCatalogDiscountMutationBody = CreateCatalogDiscountRequest
+    export type CreateCatalogDiscountMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type CreateCatalogDiscountMutationVariables = {data: CreateCatalogDiscountRequest}
+
+    /** @summary Schedule a POS discount for selected products and active products of selected brands */
+export const useCreateCatalogDiscount = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatalogDiscount>>, TError,CreateCatalogDiscountMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCatalogDiscount>>,
+        TError,
+        CreateCatalogDiscountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCatalogDiscountMutationOptions(options), queryClient);
+    }
+    export const getGetPriceSheetUrl = (params?: GetPriceSheetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/price-sheet?${stringifiedParams}` : `/price-sheet`
+}
+
+/**
+ * Active variants only, by product name. Give brandId, variantIds, or both (AND). Reference costs need catalog.cost.read.
+ * @summary Retail prices and reference costs of a brand's variants or of chosen variants
+ */
+export const getPriceSheet = async (params?: GetPriceSheetParams, options?: Parameters<typeof apiFetch>[1]): Promise<PriceSheet> => {
+
+  return apiFetch<PriceSheet>(getGetPriceSheetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPriceSheetQueryKey = (params?: GetPriceSheetParams,) => {
+    return [
+    `/price-sheet`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPriceSheetQueryOptions = <TData = Awaited<ReturnType<typeof getPriceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(params?: GetPriceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPriceSheetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPriceSheet>>> = ({ signal }) => getPriceSheet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPriceSheet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPriceSheetQueryResult = NonNullable<Awaited<ReturnType<typeof getPriceSheet>>>
+export type GetPriceSheetQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>
+
+
+/**
+ * Active variants only, by product name. Give brandId, variantIds, or both (AND). Reference costs need catalog.cost.read.
+ * @summary Retail prices and reference costs of a brand's variants or of chosen variants
+ */
+export function useGetPriceSheet<TData = Awaited<ReturnType<typeof getPriceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params: undefined |  GetPriceSheetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceSheet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active variants only, by product name. Give brandId, variantIds, or both (AND). Reference costs need catalog.cost.read.
+ * @summary Retail prices and reference costs of a brand's variants or of chosen variants
+ */
+export function useGetPriceSheet<TData = Awaited<ReturnType<typeof getPriceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params?: GetPriceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceSheet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active variants only, by product name. Give brandId, variantIds, or both (AND). Reference costs need catalog.cost.read.
+ * @summary Retail prices and reference costs of a brand's variants or of chosen variants
+ */
+export function useGetPriceSheet<TData = Awaited<ReturnType<typeof getPriceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params?: GetPriceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active variants only, by product name. Give brandId, variantIds, or both (AND). Reference costs need catalog.cost.read.
+ * @summary Retail prices and reference costs of a brand's variants or of chosen variants
+ */
+export function useGetPriceSheet<TData = Awaited<ReturnType<typeof getPriceSheet>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnprocessableEntityResponse | InternalErrorResponse>>(
+ params?: GetPriceSheetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPriceSheetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdatePriceSheetUrl = () => {
+
+
+
+
+  return `/price-sheet`
+}
+
+/**
+ * One transaction. A retail price starts today (business date), or the day after the current price started when that is today or later, and closes the previous price (history is kept). Unchanged values are skipped. Reference cost changes also need catalog.manage and catalog.cost.read.
+ * @summary Set new retail prices and reference costs for many variants at once
+ */
+export const updatePriceSheet = async (updatePriceSheetRequest: UpdatePriceSheetRequest, options?: Parameters<typeof apiFetch>[1]): Promise<PriceSheetUpdateResult> => {
+
+  return apiFetch<PriceSheetUpdateResult>(getUpdatePriceSheetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updatePriceSheetRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdatePriceSheetMutationKey = () => ['updatePriceSheet'] as const;
+
+export const getUpdatePriceSheetMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePriceSheet>>, TError,UpdatePriceSheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePriceSheet>>, TError,UpdatePriceSheetMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePriceSheetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePriceSheet>>, UpdatePriceSheetMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updatePriceSheet(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePriceSheetMutationResult = NonNullable<Awaited<ReturnType<typeof updatePriceSheet>>>
+    export type UpdatePriceSheetMutationBody = UpdatePriceSheetRequest
+    export type UpdatePriceSheetMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type UpdatePriceSheetMutationVariables = {data: UpdatePriceSheetRequest}
+
+    /**
+ * One transaction. A retail price starts today (business date), or the day after the current price started when that is today or later, and closes the previous price (history is kept). Unchanged values are skipped. Reference cost changes also need catalog.manage and catalog.cost.read.
+ * @summary Set new retail prices and reference costs for many variants at once
+ */
+export const useUpdatePriceSheet = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePriceSheet>>, TError,UpdatePriceSheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updatePriceSheet>>,
+        TError,
+        UpdatePriceSheetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePriceSheetMutationOptions(options), queryClient);
+    }
+    export const getListPriceListsUrl = (params?: ListPriceListsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

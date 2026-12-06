@@ -13,12 +13,13 @@ import {
   salesReturnLines,
   salesReturns,
   salesTenders,
+  stockMovements,
   units,
   users,
   type Database,
   type TransactionContext,
 } from '@erp/db';
-import { and, asc, count, desc, eq, exists, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm';
 import { likePattern, offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
 type Db = Database | TransactionContext;
@@ -144,93 +145,46 @@ export class SalesRepository {
   }
 
   async listInvoices(db: Db, orgId: string, f: SalesFilters, page: PageRequest) {
-    const where = and(
-      eq(salesInvoices.orgId, orgId),
-      f.branchId ? eq(salesInvoices.branchId, f.branchId) : undefined,
-      f.customerId ? eq(salesInvoices.customerId, f.customerId) : undefined,
-      f.shiftId ? eq(salesInvoices.shiftId, f.shiftId) : undefined,
-      f.salespersonUserId ? eq(salesInvoices.salespersonUserId, f.salespersonUserId) : undefined,
-      f.channel ? eq(salesInvoices.channel, f.channel) : undefined,
-      f.fromDate ? gte(salesInvoices.businessDate, f.fromDate) : undefined,
-      f.toDate ? lte(salesInvoices.businessDate, f.toDate) : undefined,
-      f.variantId
-        ? exists(
-            db
-              .select({ one: sql`1` })
-              .from(salesInvoiceLines)
-              .where(
-                and(
-                  sql`${salesInvoiceLines.orgId} = "sales_invoices"."org_id"`,
-                  sql`${salesInvoiceLines.invoiceId} = "sales_invoices"."id"`,
-                  eq(salesInvoiceLines.variantId, f.variantId),
-                ),
-              ),
-          )
-        : undefined,
-      f.tenderMethod === 'CREDIT'
-        ? sql`${salesInvoices.creditAmount} > 0`
-        : f.tenderMethod
-          ? exists(
-              db
-                .select({ one: sql`1` })
-                .from(salesTenders)
-                .where(
-                  and(
-                    sql`${salesTenders.orgId} = "sales_invoices"."org_id"`,
-                    sql`${salesTenders.documentId} = "sales_invoices"."id"`,
-                    eq(salesTenders.documentType, 'SALE'),
-                    eq(salesTenders.method, f.tenderMethod),
-                  ),
-                ),
-            )
-          : undefined,
-      f.q
-        ? or(
-            ilike(salesInvoices.documentNumber, likePattern(f.q.toUpperCase(), 'contains')),
-            ilike(parties.name, likePattern(f.q, 'contains')),
-            exists(
-              db
-                .select({ one: sql`1` })
-                .from(salesInvoiceLines)
-                .where(
-                  and(
-                    sql`${salesInvoiceLines.orgId} = "sales_invoices"."org_id"`,
-                    sql`${salesInvoiceLines.invoiceId} = "sales_invoices"."id"`,
-                    or(
-                      ilike(salesInvoiceLines.sku, likePattern(f.q, 'contains')),
-                      ilike(salesInvoiceLines.description, likePattern(f.q, 'contains')),
-                    ),
-                  ),
-                ),
-            ),
-          )
-        : undefined,
-    );
-    const rows = await db
-      .select({
-        invoice: salesInvoices,
-        customerName: parties.name,
-        salespersonName: users.displayName,
-      })
-      .from(salesInvoices)
-      .innerJoin(
-        parties,
-        and(eq(parties.orgId, salesInvoices.orgId), eq(parties.id, salesInvoices.customerId)),
-      )
-      .leftJoin(users, eq(users.id, salesInvoices.salespersonUserId))
-      .where(where)
-      .orderBy(desc(salesInvoices.postedAt), desc(salesInvoices.id))
-      .limit(page.pageSize)
-      .offset(offsetOf(page));
-    const [total] = await db
-      .select({ n: count() })
-      .from(salesInvoices)
-      .innerJoin(
-        parties,
-        and(eq(parties.orgId, salesInvoices.orgId), eq(parties.id, salesInvoices.customerId)),
-      )
-      .where(where);
-    return { rows, total: Number(total?.n ?? 0) };
+    // One paginated history: ordinary invoices plus standalone negative POS receipts.
+    // POS receipt snapshots include linked POS returns; other credit notes stay in Returns history.
+    const docs = sql`
+      select id, org_id, document_number, channel, branch_id, customer_id, shift_id,
+        salesperson_user_id, business_date, gross_total, paid_total, credit_amount, posted_at,
+        false as is_return
+      from sales_invoices where org_id = ${orgId}
+      union all
+      select id, org_id, document_number, 'POS' as channel, branch_id, customer_id, shift_id,
+        (receipt_snapshot->>'salespersonUserId')::uuid, business_date,
+        -gross_total, -refund_total, 0::numeric, created_at, true
+      from sales_returns where org_id = ${orgId} and receipt_snapshot is not null`;
+    const conditions = sql`
+      where d.org_id = ${orgId}
+      ${f.branchId ? sql`and d.branch_id = ${f.branchId}` : sql``}
+      ${f.customerId ? sql`and d.customer_id = ${f.customerId}` : sql``}
+      ${f.shiftId ? sql`and d.shift_id = ${f.shiftId}` : sql``}
+      ${f.salespersonUserId ? sql`and d.salesperson_user_id = ${f.salespersonUserId}` : sql``}
+      ${f.channel ? sql`and d.channel = ${f.channel}` : sql``}
+      ${f.fromDate ? sql`and d.business_date >= ${f.fromDate}` : sql``}
+      ${f.toDate ? sql`and d.business_date <= ${f.toDate}` : sql``}
+      ${f.variantId ? sql`and ((not d.is_return and exists (select 1 from sales_invoice_lines l where l.org_id=d.org_id and l.invoice_id=d.id and l.variant_id=${f.variantId}))
+        or (d.is_return and exists (select 1 from sales_return_lines l where l.org_id=d.org_id and l.return_id=d.id and l.variant_id=${f.variantId})))` : sql``}
+      ${f.tenderMethod === 'CREDIT' ? sql`and d.credit_amount > 0` : f.tenderMethod ? sql`and exists (
+        select 1 from sales_tenders t where t.org_id=d.org_id and t.document_id=d.id and t.document_type=(case when d.is_return then 'RETURN' else 'SALE' end) and t.method=${f.tenderMethod})` : sql``}
+      ${f.q ? sql`and (d.document_number ilike ${likePattern(f.q.toUpperCase(), 'contains')} or p.name ilike ${likePattern(f.q, 'contains')}
+        or (not d.is_return and exists (select 1 from sales_invoice_lines l where l.org_id=d.org_id and l.invoice_id=d.id and (l.sku ilike ${likePattern(f.q, 'contains')} or l.description ilike ${likePattern(f.q, 'contains')})))
+        or (d.is_return and exists (select 1 from sales_return_lines l where l.org_id=d.org_id and l.return_id=d.id and (coalesce(l.receipt_line->>'sku', (select sl.sku from sales_invoice_lines sl where sl.org_id=l.org_id and sl.id=l.invoice_line_id)) ilike ${likePattern(f.q, 'contains')} or coalesce(l.receipt_line->>'description', (select sl.description from sales_invoice_lines sl where sl.org_id=l.org_id and sl.id=l.invoice_line_id)) ilike ${likePattern(f.q, 'contains')}))))` : sql``}`;
+    const from = sql`from (${docs}) d join parties p on p.org_id=d.org_id and p.id=d.customer_id`;
+    const result = await db.execute<{
+      id: string; documentNumber: string; channel: 'POS' | 'BACK_OFFICE'; customerId: string;
+      customerName: string; businessDate: string; grossTotal: string; paidTotal: string;
+      creditAmount: string; shiftId: string | null; salespersonName: string | null;
+    }>(sql`select d.id, d.document_number as "documentNumber", d.channel, d.customer_id as "customerId",
+      p.name as "customerName", d.business_date::text as "businessDate", d.gross_total::text as "grossTotal",
+      d.paid_total::text as "paidTotal", d.credit_amount::text as "creditAmount", d.shift_id as "shiftId",
+      u.display_name as "salespersonName" ${from} left join users u on u.id=d.salesperson_user_id ${conditions}
+      order by d.posted_at desc, d.id desc limit ${page.pageSize} offset ${offsetOf(page)}`);
+    const total = await db.execute<{ n: string }>(sql`select count(*) as n ${from} ${conditions}`);
+    return { rows: result.rows, total: Number(total.rows[0]?.n ?? 0) };
   }
 
   // --- Returns -----------------------------------------------------------------------------------
@@ -274,6 +228,20 @@ export class SalesRepository {
     if (tenders.length) await tx.insert(salesTenders).values(tenders);
   }
 
+  /** Serialize cancellation of a posted return; the exchange FK/unique index is a second guard. */
+  async lockReturn(tx: TransactionContext, orgId: string, id: string, branchId: string | null) {
+    const [row] = await tx.select({ id: salesReturns.id }).from(salesReturns)
+      .where(and(eq(salesReturns.orgId, orgId), eq(salesReturns.id, id),
+        branchId ? eq(salesReturns.branchId, branchId) : undefined)).for('update');
+    return row;
+  }
+
+  returnStockMovements(tx: TransactionContext, orgId: string, id: string) {
+    return tx.select().from(stockMovements).where(and(eq(stockMovements.orgId, orgId),
+      eq(stockMovements.sourceType, 'sales_return'), eq(stockMovements.sourceId, id),
+      eq(stockMovements.movementType, 'CUSTOMER_RETURN')));
+  }
+
   async getReturn(db: Db, orgId: string, id: string, branchId: string | null) {
     const [row] = await db
       .select({
@@ -286,7 +254,7 @@ export class SalesRepository {
         parties,
         and(eq(parties.orgId, salesReturns.orgId), eq(parties.id, salesReturns.customerId)),
       )
-      .innerJoin(
+      .leftJoin(
         salesInvoices,
         and(
           eq(salesInvoices.orgId, salesReturns.orgId),
@@ -308,11 +276,11 @@ export class SalesRepository {
     const lines = await db
       .select({
         line: salesReturnLines,
-        sku: salesInvoiceLines.sku,
-        description: salesInvoiceLines.description,
+        sku: sql<string>`coalesce(${salesInvoiceLines.sku}, ${salesReturnLines.receiptLine}->>'sku')`,
+        description: sql<string>`coalesce(${salesInvoiceLines.description}, ${salesReturnLines.receiptLine}->>'description')`,
       })
       .from(salesReturnLines)
-      .innerJoin(
+      .leftJoin(
         salesInvoiceLines,
         and(
           eq(salesInvoiceLines.orgId, salesReturnLines.orgId),
@@ -352,7 +320,7 @@ export class SalesRepository {
           parties,
           and(eq(parties.orgId, salesReturns.orgId), eq(parties.id, salesReturns.customerId)),
         )
-        .innerJoin(
+        .leftJoin(
           salesInvoices,
           and(
             eq(salesInvoices.orgId, salesReturns.orgId),
@@ -371,7 +339,7 @@ export class SalesRepository {
         parties,
         and(eq(parties.orgId, salesReturns.orgId), eq(parties.id, salesReturns.customerId)),
       )
-      .innerJoin(
+      .leftJoin(
         salesInvoices,
         and(
           eq(salesInvoices.orgId, salesReturns.orgId),
@@ -456,7 +424,7 @@ export class SalesRepository {
         and(eq(salesInvoiceLines.orgId, orgId), inArray(salesInvoiceLines.invoiceId, invoiceIds)),
       )
       .groupBy(salesInvoiceLines.invoiceId);
-    return new Map(
+    const status = new Map<string, 'NONE' | 'PARTIAL' | 'FULL'>(
       rows.map(
         (r) =>
           [
@@ -469,6 +437,11 @@ export class SalesRepository {
           ] as const,
       ),
     );
+    const cancelled = await db.select({ id: salesInvoices.exchangeReturnId }).from(salesInvoices)
+      .where(and(eq(salesInvoices.orgId, orgId), inArray(salesInvoices.exchangeReturnId, invoiceIds),
+        ilike(salesInvoices.documentNumber, 'RC-%')));
+    for (const row of cancelled) if (row.id) status.set(row.id, 'FULL');
+    return status;
   }
 
   // --- Shift integration (read/lock only; the pos module owns shift writes) -----------------------

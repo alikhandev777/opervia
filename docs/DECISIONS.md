@@ -258,3 +258,86 @@ Pending owner review: an open, same-business-date, cashier-owned shift is requir
 ### Register-independent POS (owner workflow revision)
 
 The regular POS terminal now sells against an active scoped warehouse instead of requiring a register shift. Cash and refunds post to the existing ledger mapping; legacy shift records remain intact and separately reconcilable. The V3 cashier shift prerequisite is superseded for this path; physical cash control and the cutover policy require accountant approval. See [POS register-independent workstation](POS_REGISTER_INDEPENDENT.md).
+
+### Local development startup (2026-12-02)
+
+Windows Application Control blocked the Turbo executable on the development PC. The root `pnpm dev` command uses pnpm to generate the contracts, build the API and web workspace dependencies in dependency order, then start all package development watchers in parallel.
+
+The Vite development proxy uses the API port configured in the root environment. An explicit `API_PROXY_TARGET` takes precedence for test servers and custom targets.
+
+### Standalone cash-return corrections (2026-12-02)
+
+An existing development database had recorded migration 0012 but lacked its `sales.void` permission. Migration 0018 restores the catalog entry and the documented grant to the immutable system owner role. Cashier and custom roles retain their configured grants. The existing POS correction workflow uses a compensating receipt for Delete and opens a replacement draft after reversal for Update.
+
+### Product master page (2026-12-03)
+
+- The product create dialog is replaced by full pages: `/catalog/products/new` and `/catalog/products/:id`. Both use one set of master fields in data-entry order: product code, name, category, brand, vendor, cost price, sales price, HS code, purchase tax and sale tax. Ctrl+S saves. Description is not on the form; an existing description is kept unchanged.
+- **One product code field.** A scanned or typed code is saved as the default variant's barcode, and the server numbers the SKU. F2 on an empty field allocates a system code through `generateProductCode`, which is saved as the SKU. POS and lookups find both, because `lookupBarcode` matches barcode or SKU. On the product page the field shows the barcode, or the SKU when there is no barcode; the SKU itself never changes.
+- **Delete archives the product** by setting it `INACTIVE` (spec §6: master records are deactivated and history is retained; FKs restrict deletion of referenced master data). No hard-delete endpoint was added. Archived products keep their SKU and barcodes, so a code cannot be reused until its barcode is removed on the product page. A hard delete of never-used products would need a new contract operation and owner approval.
+- A scanned or typed barcode is checked with `lookupBarcode`. A code that already belongs to another active product shows that product with an Open action instead of creating a duplicate.
+- **Update** applies existing operations in sequence: add the new barcode (so a duplicate fails before anything changes), then update the product, the default variant's reference cost and the RETAIL price, and finally remove the replaced barcode. These steps are not one transaction. If a step fails, the page reports it and reloads the saved state.
+- The pricing rule that refuses a second price starting on the same day (`PRICE_EFFECTIVE_DATE_INVALID`) is unchanged. A same-day sales-price change from the page starts on the next day, and the page states the date before and after saving.
+
+### Product tax basis (2026-12-03) — pending accountant approval
+
+- Products carry `taxBasis` (`COST` default, `SALE_PRICE`), migration 0020. The product form shows it as a radio choice: "Tax at cost price" / "Tax at sale price".
+- `SALE_PRICE` affects purchase documents only (GRN and supplier invoice tax quotes). Each **exclusive** `PURCHASE_NET` component of the line's tax group is calculated as quantity × the product's current RETAIL price on the document date, scaled by the document unit, by treating it as `REFERENCE_RETAIL`. Inclusive components and components that already use a reference basis are unchanged. A missing sales price is refused with `SALE_PRICE_MISSING`. `COST` keeps the existing behaviour (tax on the cost entered on the line).
+- For such products, the reference retail value used by any `REFERENCE_RETAIL` component on the same line is also the sales price.
+- Sales are unaffected, and posted documents keep their tax snapshot, so changing a product's basis affects only new documents.
+- The tax-group checkboxes on the product form are now labelled default purchase/sale tax and are hidden until tax groups exist.
+- Owner chose this design on 2026-12-03. Statutory correctness (e.g. retail-price taxation rules and whether the RETAIL price is tax-inclusive) requires accountant approval before production.
+
+## Bulk retail and cost prices — price sheet (2026-12-03)
+
+`GET/POST /price-sheet` lets users load a brand's variants and/or picked variants and update many
+retail prices and reference costs in one transaction. Retail prices stay effective-dated: a new
+price starts on the business date, or the day after the current price started when that is today
+or later (same rule as the product editor), so history is never rewritten. Reference cost changes
+need `catalog.manage` + `catalog.cost.read` and stamp the new `product_variants.reference_cost_changed_at`
+(migration 0021), which the product editor also sets. The old "Price lists" sidebar entry now opens
+this page; customer price lists stay at `/catalog/price-lists`, linked from its header.
+
+## Stock adjustment gains without an average cost (2026-12-03)
+
+Posting an adjustment gain no longer fails with `UNIT_COST_REQUIRED` when the warehouse has no
+average cost for the item. The gain is valued at the line's unit cost, else the warehouse average
+cost, else the product's reference cost (the "cost price" on the product form), else its last
+purchase cost, else zero (no journal value). Accountant to confirm the zero-value fallback.
+
+## Typed tax on GRN lines (2026-12-03)
+
+The GRN page no longer picks a tax group per row. The user types tax as a %, per unit or as a
+line total (the other two follow), with an optional "Tax % on all rows". The page always sends
+`taxAmount` on each line (blank = 0); it is stored on `goods_receipt_lines.tax_amount` and, pro-rata
+to the invoiced quantity, on `purchase_invoice_lines.tax_amount` (migration 0022). A line with a
+typed tax is treated as claimable input tax: stock and GRNI are valued at the net amount
+(quantity × price − discount), and the supplier invoice posts the typed tax to INPUT_TAX, with AP at
+net + tax. Lines without `taxAmount` (API clients) still use the tax engine. Accountant to confirm
+that typed purchase tax is always recoverable.
+
+## GRN and PO numbers assigned on first save (2026-12-03)
+
+Goods receipts (`GRN-YYYY-nnnnnn`) and purchase orders (`PO-YYYY-nnnnnn`) now take their number
+when first saved as a draft, not when posted / approved, so a held document already shows its
+number. Posting or approving keeps the existing number (drafts saved before this change are still
+numbered then). Deleting a draft leaves a gap; the spec allows this (unique, never reused, no
+gapless promise).
+
+On 2026-12-04 the owner confirmed that new GRNs and POs preview the next number, with allocation
+on first save. The GRN number is the receipt's sole automatic identifier.
+
+GRN barcode printing produces one label per receipt line for the product's standard selling unit.
+Use a barcode for that selling unit or its SKU. The optional price is the current catalog retail
+price for that unit in the organization's currency. A missing price is reported when printing with prices.
+
+### Scheduled catalog discounts for POS (2026-12-05)
+
+Catalog price managers schedule a named discount for inclusive organization business dates. Brand selection captures the active products belonging to that brand at save time. Each selected product covers all its variants, including variants added later. PostgreSQL rejects overlapping periods per organization and product, including concurrent creates. The whole selection succeeds or fails together.
+
+A fixed amount is in organization currency per base unit. Percentage reductions use the extended selling price after customer price-list selection or authorized price override. Reductions round once per line using the organization's currency rules and are capped at the line amount. Minimum selling prices still apply. A promoted line cannot receive an additional manual line or receipt discount. Other lines can receive permitted manual line discounts. POS checkout recalculates the schedule and saves its ID, name and applied amount with the posted invoice. Invoice-linked returns use the original amounts. These pricing decisions require owner/accountant review before production.
+
+### Editing and deleting catalog discounts (2026-12-05)
+
+Category selection uses the exact category assigned to a product. A category alone selects all active products in that category. With brands, it selects matching products in those brands. Any individually added products must also belong to the selected category.
+
+Editing only the terms keeps the existing product membership. Changing the selection resolves current active catalog products again. Update and delete require the version originally loaded. Overlap checks, changes to eligibility and the audit record share one transaction. Deleting a discount releases its date reservations and archives the schedule header for invoice references. Existing invoice line snapshots remain authoritative for history and returns. Migration 0024 recovers pre-existing brand and product selections from creation audits, with the saved product membership as the fallback.

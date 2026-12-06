@@ -121,6 +121,7 @@ SalesInvoiceLine:
     quantity: *qty
     unitPrice: *money
     discount: *money
+    catalogDiscountName: { type: string, description: Name of the applied scheduled product discount. }
     orderDiscountShare: *money
     net: *money
     tax: *money
@@ -187,6 +188,7 @@ SalesInvoice:
     cogsTotal: *nullableMoney
     returnStatus: { type: string, enum: [NONE, PARTIAL, FULL] }
     voided: { type: boolean, description: 'A VOID reversal was posted against this invoice.' }
+    posReturnCancellationEligible: { type: boolean, description: 'Standalone cash POS return is eligible for cancellation, subject to posting and stock checks.' }
     salespersonUserId: *nullableUuid
     salespersonName: *text
     exchangeReturnId: *nullableUuid
@@ -317,7 +319,7 @@ SalesReturnLine:
   properties:
     id: *uuid
     lineNo: { type: integer, minimum: 1 }
-    invoiceLineId: *uuid
+    invoiceLineId: *nullableUuid
     variantId: *uuid
     sku: { type: string }
     description: { type: string }
@@ -356,8 +358,8 @@ SalesReturn:
   properties:
     id: *uuid
     documentNumber: { type: string }
-    invoiceId: *uuid
-    invoiceNumber: { type: string }
+    invoiceId: *nullableUuid
+    invoiceNumber: *text
     customerId: *uuid
     customerName: { type: string }
     shiftId: *nullableUuid
@@ -398,8 +400,8 @@ SalesReturnSummary:
   properties:
     id: *uuid
     documentNumber: { type: string }
-    invoiceId: *uuid
-    invoiceNumber: { type: string }
+    invoiceId: *nullableUuid
+    invoiceNumber: *text
     customerName: { type: string }
     businessDate: *date
     grossTotal: *money

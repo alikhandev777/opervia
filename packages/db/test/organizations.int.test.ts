@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { countAppliedMigrations, organizations, runMigrations } from '../src/index.ts';
@@ -20,6 +21,36 @@ describe('migrations', () => {
     expect(await countAppliedMigrations(t.db)).toBe(MIGRATION_COUNT);
     await runMigrations(t.db);
     expect(await countAppliedMigrations(t.db)).toBe(MIGRATION_COUNT);
+  });
+
+  it('repairs the missing sales.void permission only for existing system owners', async () => {
+    const repair = await readFile(
+      new URL('../migrations/0018_restore_owner_sales_void.sql', import.meta.url),
+      'utf8',
+    );
+    await t.db.transaction(async (tx) => {
+      const [org] = await tx
+        .insert(organizations)
+        .values({
+          code: 'REPAIR',
+          name: 'Permission repair test',
+          baseCurrency: 'PKR',
+          timezone: 'UTC',
+        })
+        .returning();
+      await tx.execute(sql`
+        INSERT INTO roles (org_id, code, name, is_system) VALUES
+          (${org!.id}, 'owner', 'Owner', true), (${org!.id}, 'cashier', 'Cashier', false)
+      `);
+      await tx.execute(sql`DELETE FROM permissions WHERE code = 'sales.void'`);
+      await tx.execute(sql.raw(repair));
+      await tx.execute(sql.raw(repair));
+      const grants = await tx.execute(sql`
+        SELECT r.code FROM roles r JOIN role_permissions rp ON rp.role_id = r.id
+        WHERE r.org_id = ${org!.id} AND rp.permission_code = 'sales.void'
+      `);
+      expect(grants.rows).toEqual([{ code: 'owner' }]);
+    });
   });
 });
 

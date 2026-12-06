@@ -136,6 +136,7 @@ export const vendorProfiles = pgTable(
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [
+    unique('vendor_profiles_org_party_uq').on(t.orgId, t.partyId),
     foreignKey({
       name: 'vendor_profiles_party_fk',
       columns: [t.orgId, t.partyId],

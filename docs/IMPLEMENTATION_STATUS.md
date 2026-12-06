@@ -2,6 +2,38 @@
 
 **Current phase:** Phase 8 (Hardening & release), in progress. Phase 7 recorded its verification on 2026-11-30.
 
+### Discount schedule search (2026-12-06)
+
+The schedule filters by any part of a discount name, ignoring case. The API applies the filter before pagination and returns the matching count. Clearing the search restores the full schedule. Both Chrome discount tests and all 15 targeted PostgreSQL checkout and contract tests passed. API and web type checks and the generated contract drift check passed.
+
+### Discount page layout (2026-12-05)
+
+The discount editor groups terms and eligibility side by side when space allows and stacks them in narrow layouts. Create and edit share one form with field-level validation, keyboard focus on the first invalid control and removable brand/product selections. The schedule displays effective date ranges and labeled status badges. Two Chrome tests passed, covering the create/edit/sale/delete flow, desktop and mobile layouts, inline errors and keyboard focus.
+
+### Discount management and category targeting (2026-12-05)
+
+Catalog price managers can create, edit and delete discounts, including a category on its own or a brand narrowed to a category. Editing the terms preserves saved membership. Deletion releases the product dates and preserves posted receipts. Migration `0024_discount_management` is applied to the local development database. See [discount management decisions](DECISIONS.md#editing-and-deleting-catalog-discounts-2026-12-05).
+
+All 15 targeted POS checkout and contract integration tests passed, including category matching, stale and conflicting writes, organization isolation, reuse of dates after deletion and posted invoice history. Chrome covered creating, editing to a brand and category, posting a discounted sale, and deleting the schedule. The API and web unit suites passed (42 and 24 tests), along with contract drift (650 generated files), architecture boundaries, API and web builds and lint for API, web and database workspaces.
+
+### Scheduled catalog discounts (2026-12-05)
+
+Catalog > Discounts schedules named percentage or fixed-amount POS discounts for individual products and whole brands. Migration `0023_catalog_discounts` enforces non-overlapping inclusive product periods in PostgreSQL. The server checks eligibility at quote and checkout and snapshots the applied promotion on each posted line. See [pricing decisions](DECISIONS.md#scheduled-catalog-discounts-for-pos-2026-12-05) for brand membership, base units, rounding and production review.
+
+The targeted Chrome test created a discount and posted a discounted POS bill. All seven POS checkout integration tests passed, including single-day eligibility, expired and future periods, partial selection rollback, brand overlap, concurrent creation, stale quotes, organization scope and the posted discount snapshot. The API and web unit suites passed (42 and 24 tests), as did contract drift (645 generated files), architecture boundaries, API and web builds, and API, web and database lint. API, web and database type checks passed. The contract-conformance, sales posting, reversal/exchange and reporting integration suites passed all 11 tests. The local development database has migration 0023.
+
+### Product master page (2026-12-03)
+
+The product create dialog is now a full page, and the product page has New, Update, Delete (archive) and Restore actions. Both pages share one set of master fields: a single product code (scan the barcode, or F2 for a system code) with a duplicate check, name, category, brand, vendor, cost price, sales price, HS code and purchase/sale tax. See [DECISIONS](DECISIONS.md#product-master-page-2026-12-03). No contract or migration changes.
+
+Checks run: contracts check OK (626 files); web typecheck and full web ESLint passed; architecture check passed (420 files / 9 workspaces); all 24 web unit and component tests passed. The new Chrome E2E `e2e/products.spec.ts` passed against a freshly reset disposable database. It covers create with F2 and Ctrl+S, update with a same-day price change, the duplicate-barcode prompt, delete and restore. The Turbo binary could not start in this environment, so `pnpm lint`/`pnpm typecheck` ran per workspace. Integration tests and the other E2E specs were not re-run for this UI-only change.
+
+### POS cash-return corrections (2026-12-02)
+
+Migration 0018 restored the missing `sales.void` permission in the local demo. Reopening the reported standalone cash return in Chrome showed both Update and Delete enabled. A separate browser test on disposable data updated a return, saved the replacement, deleted it by reversal and checked stock after each posting. All six POS checkout integration tests and all 20 database integration tests passed.
+
+Posted POS cash corrections now use a single in-app dialog for the cash acknowledgment and correction reason. Chrome E2E covered dismissing the dialog, reopening it by keyboard, validating both inputs, posting a replacement and reversing it through Delete. All 24 web unit and component tests passed.
+
 ## Phase 8 targeted hardening follow-up — source delivered, acceptance pending
 
 The updated source archive already includes the Phase 8 rehearsal below. The follow-up adds production origin/proxy safeguards, safer structured error and latency logs, pool/retry observations, media-aware readiness, optional paired local-media backup/restore, expanded read-only reconciliation and `ops:check`, operations tests in CI and broader production image smoke coverage. No new migrations or contract generation changes are required.
@@ -72,6 +104,9 @@ Release packaging, recovery commands, operating procedures and signoff responsib
 - **Purchasing module:**
   - Purchase orders go draft → approved → partially received / received / closed.
   - **Goods receipts:** from a PO or direct. Bonus units are free, over-receipt needs permission, and the capitalisable cost includes non-recoverable purchase tax. Posting is Dr Inventory / Cr GRNI.
+  - New GRN and PO forms preview their next number. First save assigns it.
+  - GRN entry supports searchable vendor and warehouse selectors, keyboard product lookup, and barcode label printing with or without the current retail price.
+  - The Saved GRNs button opens the searchable receipt register inside GRN entry. Selecting a receipt loads it into the form. Existing bookmarks to the register redirect to the same dialog.
   - **Supplier invoices:** matched across receipt lines. Posting relieves GRNI, books recoverable input tax and posts the price difference to purchase price variance, crediting AP with an open item. Supplier invoice numbers are unique per vendor.
   - **Purchase returns:**
     - Uninvoiced quantity relieves GRNI first; the rest becomes a vendor credit at the original invoice net and tax (AP debit open item).

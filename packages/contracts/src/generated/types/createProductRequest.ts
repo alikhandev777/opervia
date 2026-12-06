@@ -15,11 +15,21 @@
  */
 import type { DefaultVariantInput } from './defaultVariantInput.ts';
 import type { Name } from './name.ts';
+import type { ProductTaxBasis } from './productTaxBasis.ts';
 import type { ProductType } from './productType.ts';
 import type { Uuid } from './uuid.ts';
 
 export interface CreateProductRequest {
   name: Name;
+  taxBasis?: ProductTaxBasis;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     * @nullable
+     */
+  hsCode?: string | null;
+  /** @nullable */
+  vendorId?: string | null;
   /**
      * @maxLength 200
      * @nullable

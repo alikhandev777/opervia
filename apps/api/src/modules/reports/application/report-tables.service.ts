@@ -181,17 +181,28 @@ const DEFINITIONS: Definition[] = [
     query: (c) => {
       const dim = DIMENSIONS[c.groupBy] ?? DIMENSIONS.product!;
       return sql`
+        with documents as (
+          select l.org_id, l.variant_id, si.branch_id, si.customer_id, si.salesperson_user_id, si.register_id,
+            si.business_date, l.base_quantity - l.returned_quantity * l.unit_factor as quantity,
+            l.net, l.tax, l.returned_net, l.cogs - l.returned_cogs as cogs
+          from sales_invoice_lines l join sales_invoices si on si.org_id=l.org_id and si.id=l.invoice_id
+          where l.org_id=${c.orgId}
+          union all
+          select l.org_id, l.variant_id, sr.branch_id, sr.customer_id, (sr.receipt_snapshot->>'salespersonUserId')::uuid,
+            null::uuid, sr.business_date, -l.base_quantity, 0::numeric, 0::numeric, l.net, -l.cogs
+          from sales_return_lines l join sales_returns sr on sr.org_id=l.org_id and sr.id=l.return_id
+          where l.org_id=${c.orgId} and sr.invoice_id is null
+        )
         select ${dim.label} as "name",
-               sum(l.base_quantity - l.returned_quantity * l.unit_factor)::text as "quantity",
-               sum(l.net)::text as "net", sum(l.tax)::text as "tax", sum(l.returned_net)::text as "returnedNet",
-               sum(l.net - l.returned_net)::text as "netSales",
-               sum(l.cogs - l.returned_cogs)::text as "cogs",
-               sum(l.net - l.returned_net - l.cogs + l.returned_cogs)::text as "profit",
-               case when sum(l.net - l.returned_net) = 0 then null
-                    else (sum(l.net - l.returned_net - l.cogs + l.returned_cogs) * 100 / sum(l.net - l.returned_net))::text end as "margin"
-        from sales_invoice_lines l
-        join sales_invoices si on si.org_id = l.org_id and si.id = l.invoice_id
-        join product_variants v on v.org_id = l.org_id and v.id = l.variant_id
+               sum(si.quantity)::text as "quantity",
+               sum(si.net)::text as "net", sum(si.tax)::text as "tax", sum(si.returned_net)::text as "returnedNet",
+               sum(si.net - si.returned_net)::text as "netSales",
+               sum(si.cogs)::text as "cogs",
+               sum(si.net - si.returned_net - si.cogs)::text as "profit",
+               case when sum(si.net - si.returned_net) = 0 then null
+                    else (sum(si.net - si.returned_net - si.cogs) * 100 / sum(si.net - si.returned_net))::text end as "margin"
+        from documents si
+        join product_variants v on v.org_id = si.org_id and v.id = si.variant_id
         join products p on p.org_id = v.org_id and p.id = v.product_id
         left join categories c on c.org_id = p.org_id and c.id = p.category_id
         left join brands b on b.org_id = p.org_id and b.id = p.brand_id
@@ -199,10 +210,10 @@ const DEFINITIONS: Definition[] = [
         left join users u on u.id = si.salesperson_user_id
         join branches br on br.org_id = si.org_id and br.id = si.branch_id
         left join registers rg on rg.org_id = si.org_id and rg.id = si.register_id
-        where l.org_id = ${c.orgId} and si.business_date between ${c.from} and ${c.to}
+        where si.org_id = ${c.orgId} and si.business_date between ${c.from} and ${c.to}
           ${branchFilter(c, sql`si.branch_id`)}
         group by ${dim.key}, ${dim.label}
-        order by sum(l.net - l.returned_net) desc, 1`;
+        order by sum(si.net - si.returned_net) desc, 1`;
     },
   },
   {

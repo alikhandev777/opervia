@@ -3,6 +3,8 @@ import type { BarcodeLookup } from '@erp/contracts';
 import {
   brands,
   categories,
+  catalogDiscounts,
+  catalogDiscountProducts,
   priceListItems,
   priceLists,
   productBarcodes,
@@ -15,7 +17,7 @@ import {
   type Database,
   type TransactionContext,
 } from '@erp/db';
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { likePattern, offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
 type Db = Database | TransactionContext;
@@ -27,6 +29,208 @@ const MASTER = { category: categories, brand: brands, unit: units } as const;
 /** All catalog SQL (spec §5: repositories own SQL). Every query is organization-qualified. */
 @Injectable()
 export class CatalogRepository {
+  async listDiscounts(db: Db, orgId: string, page: PageRequest, search?: string) {
+    const where = and(
+      eq(catalogDiscounts.orgId, orgId),
+      isNull(catalogDiscounts.deletedAt),
+      search ? ilike(catalogDiscounts.name, likePattern(search, 'contains')) : undefined,
+    );
+    const items = await db
+      .select({
+        id: catalogDiscounts.id,
+        name: catalogDiscounts.name,
+        startDate: catalogDiscounts.startDate,
+        endDate: catalogDiscounts.endDate,
+        discountType: catalogDiscounts.discountType,
+        value: catalogDiscounts.value,
+        productCount: count(catalogDiscountProducts.productId),
+        version: catalogDiscounts.version,
+      })
+      .from(catalogDiscounts)
+      .innerJoin(
+        catalogDiscountProducts,
+        and(
+          eq(catalogDiscountProducts.orgId, catalogDiscounts.orgId),
+          eq(catalogDiscountProducts.discountId, catalogDiscounts.id),
+        ),
+      )
+      .where(where)
+      .groupBy(catalogDiscounts.id)
+      .orderBy(desc(catalogDiscounts.startDate), desc(catalogDiscounts.id))
+      .limit(page.pageSize)
+      .offset(offsetOf(page));
+    const [total] = await db
+      .select({ n: count() })
+      .from(catalogDiscounts)
+      .where(where);
+    return { items, total: total!.n, ...page };
+  }
+
+  async discountRecord(db: Db, orgId: string, id: string, lock = false) {
+    const query = db
+      .select()
+      .from(catalogDiscounts)
+      .where(
+        and(
+          eq(catalogDiscounts.orgId, orgId),
+          eq(catalogDiscounts.id, id),
+          isNull(catalogDiscounts.deletedAt),
+        ),
+      );
+    const [row] = await (lock ? query.for('update') : query);
+    return row;
+  }
+
+  savedDiscountProducts(db: Db, orgId: string, id: string) {
+    return db
+      .select({ id: products.id, name: products.name })
+      .from(catalogDiscountProducts)
+      .innerJoin(
+        products,
+        and(eq(products.orgId, orgId), eq(products.id, catalogDiscountProducts.productId)),
+      )
+      .where(
+        and(eq(catalogDiscountProducts.orgId, orgId), eq(catalogDiscountProducts.discountId, id)),
+      )
+      .orderBy(asc(products.id));
+  }
+
+  targetLabels(db: Db, orgId: string, kind: 'product' | 'brand', ids: string[]) {
+    const table = kind === 'brand' ? brands : products;
+    return db
+      .select({ id: table.id, name: table.name })
+      .from(table)
+      .where(and(eq(table.orgId, orgId), inArray(table.id, ids)))
+      .orderBy(asc(table.name), asc(table.id));
+  }
+
+  async clearDiscountTargets(tx: TransactionContext, orgId: string, id: string) {
+    await tx
+      .delete(catalogDiscountProducts)
+      .where(
+        and(eq(catalogDiscountProducts.orgId, orgId), eq(catalogDiscountProducts.discountId, id)),
+      );
+  }
+
+  async archiveDiscount(tx: TransactionContext, orgId: string, id: string) {
+    await this.clearDiscountTargets(tx, orgId, id);
+    await tx
+      .update(catalogDiscounts)
+      .set({ deletedAt: new Date(), version: sql`${catalogDiscounts.version} + 1` })
+      .where(and(eq(catalogDiscounts.orgId, orgId), eq(catalogDiscounts.id, id)));
+  }
+
+  activeBrandIds(db: Db, orgId: string, ids: string[]) {
+    return db
+      .select({ id: brands.id })
+      .from(brands)
+      .where(and(eq(brands.orgId, orgId), eq(brands.status, 'ACTIVE'), inArray(brands.id, ids)));
+  }
+
+  discountTargets(
+    db: Db,
+    orgId: string,
+    productIds: string[],
+    brandIds: string[],
+    categoryId: string | null,
+    start: string,
+    end: string,
+  ) {
+    return db
+      .select({ id: products.id, name: products.name, conflict: catalogDiscounts.name })
+      .from(products)
+      .leftJoin(
+        catalogDiscountProducts,
+        and(
+          eq(catalogDiscountProducts.orgId, orgId),
+          eq(catalogDiscountProducts.productId, products.id),
+          lte(catalogDiscountProducts.startDate, end),
+          gte(catalogDiscountProducts.endDate, start),
+        ),
+      )
+      .leftJoin(
+        catalogDiscounts,
+        and(
+          eq(catalogDiscounts.orgId, orgId),
+          eq(catalogDiscounts.id, catalogDiscountProducts.discountId),
+        ),
+      )
+      .where(
+        and(
+          eq(products.orgId, orgId),
+          eq(products.status, 'ACTIVE'),
+          categoryId ? eq(products.categoryId, categoryId) : undefined,
+          productIds.length || brandIds.length || !categoryId
+            ? or(inArray(products.id, productIds), inArray(products.brandId, brandIds))
+            : undefined,
+        ),
+      )
+      .orderBy(asc(products.id));
+  }
+
+  async saveDiscount(
+    tx: TransactionContext,
+    values: typeof catalogDiscounts.$inferInsert,
+    productIds: string[],
+    existingId?: string,
+  ) {
+    const [row] = existingId
+      ? await tx
+          .update(catalogDiscounts)
+          .set({ ...values, version: sql`${catalogDiscounts.version} + 1` })
+          .where(and(eq(catalogDiscounts.orgId, values.orgId), eq(catalogDiscounts.id, existingId)))
+          .returning()
+      : await tx.insert(catalogDiscounts).values(values).returning();
+    const { id, name, startDate, endDate, discountType, value, orgId, version } = row!;
+    for (let offset = 0; offset < productIds.length; offset += 1000) {
+      await tx
+        .insert(catalogDiscountProducts)
+        .values(
+          productIds
+            .slice(offset, offset + 1000)
+            .map((productId) => ({ orgId, discountId: id, productId, startDate, endDate })),
+        );
+    }
+    return {
+      id,
+      name,
+      startDate,
+      endDate,
+      discountType,
+      value,
+      version,
+      productCount: productIds.length,
+    };
+  }
+
+  async productDiscounts(db: Db, orgId: string, productIds: string[], date: string) {
+    const rows = await db
+      .select({
+        productId: catalogDiscountProducts.productId,
+        id: catalogDiscounts.id,
+        name: catalogDiscounts.name,
+        discountType: catalogDiscounts.discountType,
+        value: catalogDiscounts.value,
+      })
+      .from(catalogDiscountProducts)
+      .innerJoin(
+        catalogDiscounts,
+        and(
+          eq(catalogDiscounts.orgId, catalogDiscountProducts.orgId),
+          eq(catalogDiscounts.id, catalogDiscountProducts.discountId),
+        ),
+      )
+      .where(
+        and(
+          eq(catalogDiscountProducts.orgId, orgId),
+          inArray(catalogDiscountProducts.productId, productIds),
+          lte(catalogDiscountProducts.startDate, date),
+          gte(catalogDiscountProducts.endDate, date),
+        ),
+      );
+    return new Map(rows.map((row) => [row.productId, row]));
+  }
+
   // --- Masters --------------------------------------------------------------------------------
   async listMasters(
     db: Db,
@@ -614,6 +818,147 @@ export class CatalogRepository {
     return row ?? null;
   }
 
+  /**
+   * Every ACTIVE variant of every ACTIVE product for client-side lookup: four set queries (variants,
+   * barcodes, unit conversions, current RETAIL prices), no per-product round trips. Returns at most
+   * `limit + 1` variants so the caller can report truncation.
+   */
+  async lookupIndex(db: Db, orgId: string, date: string, limit: number) {
+    const [variants, barcodes, conversions, prices] = await Promise.all([
+      db
+        .select({
+          productId: products.id,
+          productName: products.name,
+          alternateName: products.alternateName,
+          description: products.description,
+          productType: products.productType,
+          baseUnitId: products.baseUnitId,
+          saleUnitId: products.saleUnitId,
+          variantId: productVariants.id,
+          variantName: productVariants.name,
+          sku: productVariants.sku,
+        })
+        .from(productVariants)
+        .innerJoin(
+          products,
+          and(
+            eq(products.orgId, productVariants.orgId),
+            eq(products.id, productVariants.productId),
+          ),
+        )
+        .where(
+          and(
+            eq(productVariants.orgId, orgId),
+            eq(productVariants.status, 'ACTIVE'),
+            eq(products.status, 'ACTIVE'),
+          ),
+        )
+        .orderBy(asc(products.name), asc(productVariants.sku))
+        .limit(limit + 1),
+      db
+        .select({
+          variantId: productBarcodes.variantId,
+          barcode: productBarcodes.barcode,
+          unitId: productBarcodes.unitId,
+        })
+        .from(productBarcodes)
+        .where(eq(productBarcodes.orgId, orgId))
+        .orderBy(asc(productBarcodes.createdAt)),
+      db
+        .select({
+          productId: productUnitConversions.productId,
+          unitId: productUnitConversions.unitId,
+          factor: productUnitConversions.factor,
+        })
+        .from(productUnitConversions)
+        .where(eq(productUnitConversions.orgId, orgId)),
+      db
+        .select({ variantId: productPrices.variantId, amount: productPrices.amount })
+        .from(productPrices)
+        .where(
+          and(
+            eq(productPrices.orgId, orgId),
+            eq(productPrices.priceType, 'RETAIL'),
+            lte(productPrices.effectiveFrom, date),
+            or(isNull(productPrices.effectiveTo), gte(productPrices.effectiveTo, date)),
+          ),
+        ),
+    ]);
+    return { variants, barcodes, conversions, prices };
+  }
+
+  // --- Price sheet (bulk retail price / reference cost maintenance) ----------------------------
+  /** Active variants of active products for a brand and/or a set of variant ids, by name. */
+  async priceSheetVariants(
+    db: Db,
+    orgId: string,
+    filter: { brandId?: string | undefined; variantIds?: string[] | undefined },
+    limit: number,
+  ) {
+    return db
+      .select({
+        variantId: productVariants.id,
+        productId: products.id,
+        productName: products.name,
+        variantName: productVariants.name,
+        sku: productVariants.sku,
+        brandId: products.brandId,
+        referenceCost: productVariants.referenceCost,
+        referenceCostChangedAt: productVariants.referenceCostChangedAt,
+      })
+      .from(productVariants)
+      .innerJoin(
+        products,
+        and(eq(products.orgId, productVariants.orgId), eq(products.id, productVariants.productId)),
+      )
+      .where(
+        and(
+          eq(productVariants.orgId, orgId),
+          eq(productVariants.status, 'ACTIVE'),
+          eq(products.status, 'ACTIVE'),
+          filter.brandId ? eq(products.brandId, filter.brandId) : undefined,
+          filter.variantIds ? inArray(productVariants.id, filter.variantIds) : undefined,
+        ),
+      )
+      .orderBy(asc(products.name), asc(productVariants.sku))
+      .limit(limit + 1);
+  }
+
+  /** Retail price records in effect on `date` or starting after it (scheduled). */
+  retailPricesFrom(db: Db, orgId: string, variantIds: string[], date: string) {
+    if (!variantIds.length) return Promise.resolve([]);
+    return db
+      .select({
+        variantId: productPrices.variantId,
+        amount: productPrices.amount,
+        effectiveFrom: productPrices.effectiveFrom,
+      })
+      .from(productPrices)
+      .where(
+        and(
+          eq(productPrices.orgId, orgId),
+          eq(productPrices.priceType, 'RETAIL'),
+          inArray(productPrices.variantId, variantIds),
+          or(isNull(productPrices.effectiveTo), gte(productPrices.effectiveTo, date)),
+        ),
+      )
+      .orderBy(asc(productPrices.effectiveFrom));
+  }
+
+  async setReferenceCost(tx: TransactionContext, orgId: string, id: string, amount: string) {
+    const [row] = await tx
+      .update(productVariants)
+      .set({
+        referenceCost: amount,
+        referenceCostChangedAt: new Date(),
+        updatedAt: new Date(),
+        version: sql`${productVariants.version} + 1`,
+      })
+      .where(and(eq(productVariants.orgId, orgId), eq(productVariants.id, id)))
+      .returning();
+    return row ?? null;
+  }
+
   // --- Tax integration (read-only, for the tax module) ----------------------------------------
   async variantTaxContext(db: Db, orgId: string, variantIds: string[], date: string) {
     if (!variantIds.length) return [];
@@ -622,6 +967,7 @@ export class CatalogRepository {
         variantId: productVariants.id,
         saleTaxGroupId: products.saleTaxGroupId,
         purchaseTaxGroupId: products.purchaseTaxGroupId,
+        taxBasis: products.taxBasis,
       })
       .from(productVariants)
       .innerJoin(
@@ -632,6 +978,9 @@ export class CatalogRepository {
     const prices = await this.currentPrices(db, orgId, variantIds, date);
     return rows.map((r) => ({
       ...r,
+      taxBasis: r.taxBasis as 'COST' | 'SALE_PRICE',
+      retailPrice:
+        prices.find((p) => p.variantId === r.variantId && p.priceType === 'RETAIL')?.amount ?? null,
       taxReferenceRetail:
         prices.find((p) => p.variantId === r.variantId && p.priceType === 'TAX_REFERENCE_RETAIL')
           ?.amount ?? null,
@@ -663,6 +1012,8 @@ export class CatalogRepository {
         saleUnitId: products.saleUnitId,
         saleTaxGroupId: products.saleTaxGroupId,
         reorderLevel: products.reorderLevel,
+        referenceCost: productVariants.referenceCost,
+        lastPurchaseCost: productVariants.lastPurchaseCost,
       })
       .from(productVariants)
       .innerJoin(

@@ -18,6 +18,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { users } from './identity.ts';
 import { organizations } from './organization.ts';
+import { vendorProfiles } from './parties.ts';
 import { taxGroups } from './tax.ts';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -112,6 +113,8 @@ export const products = pgTable(
     orgId: orgRef(),
     name: text('name').notNull(),
     alternateName: text('alternate_name'),
+    hsCode: text('hs_code'),
+    vendorId: uuid('vendor_id'),
     description: text('description'),
     productType: text('product_type').notNull().default('STOCK'),
     categoryId: uuid('category_id'),
@@ -121,6 +124,8 @@ export const products = pgTable(
     saleUnitId: uuid('sale_unit_id'),
     saleTaxGroupId: uuid('sale_tax_group_id'),
     purchaseTaxGroupId: uuid('purchase_tax_group_id'),
+    /** Purchase-tax base: COST = the line's cost (transaction net); SALE_PRICE = qty × current sales price. */
+    taxBasis: text('tax_basis').notNull().default('COST'),
     trackLots: boolean('track_lots').notNull().default(false),
     trackExpiry: boolean('track_expiry').notNull().default(false),
     shelfLifeDays: integer('shelf_life_days'),
@@ -131,6 +136,13 @@ export const products = pgTable(
     ...common(),
   },
   (t) => [
+    foreignKey({
+      name: 'products_vendor_fk',
+      columns: [t.orgId, t.vendorId],
+      foreignColumns: [vendorProfiles.orgId, vendorProfiles.partyId],
+    }).onDelete('restrict'),
+    check('products_hs_code_chk', sql`${t.hsCode} is null or length(btrim(${t.hsCode})) between 1 and 32`),
+    check('products_tax_basis_chk', sql`${t.taxBasis} in ('COST', 'SALE_PRICE')`),
     unique('products_org_id_uq').on(t.orgId, t.id),
     index('products_org_name_idx').on(t.orgId, t.name),
     foreignKey({
@@ -201,6 +213,8 @@ export const productVariants = pgTable(
     isDefault: boolean('is_default').notNull().default(false),
     referenceCost: amount('reference_cost'),
     lastPurchaseCost: amount('last_purchase_cost'),
+    /** When reference_cost last changed (set by the product editor and the price sheet). */
+    referenceCostChangedAt: ts('reference_cost_changed_at'),
     ...common(),
   },
   (t) => [
@@ -417,3 +431,70 @@ export type ProductImageRow = typeof productImages.$inferSelect;
 export type CategoryRow = typeof categories.$inferSelect;
 export type BrandRow = typeof brands.$inferSelect;
 export type UnitRow = typeof units.$inferSelect;
+
+export const catalogDiscounts = pgTable(
+  'catalog_discounts',
+  {
+    id: id(),
+    orgId: orgRef(),
+    name: text('name').notNull(),
+    startDate: date('start_date').notNull(),
+    endDate: date('end_date').notNull(),
+    version: integer('version').notNull().default(1),
+    deletedAt: ts('deleted_at'),
+    selectedBrandIds: uuid('selected_brand_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    selectedProductIds: uuid('selected_product_ids').array(),
+    categoryId: uuid('category_id'),
+    discountType: text('discount_type').$type<'FIXED' | 'PERCENTAGE'>().notNull(),
+    value: amount('value').notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'catalog_discounts_category_fk',
+      columns: [t.orgId, t.categoryId],
+      foreignColumns: [categories.orgId, categories.id],
+    }).onDelete('restrict'),
+    unique('catalog_discounts_org_period_uq').on(t.orgId, t.id, t.startDate, t.endDate),
+    unique('catalog_discounts_org_id_uq').on(t.orgId, t.id),
+    check('catalog_discounts_dates_chk', sql`${t.startDate} <= ${t.endDate}`),
+    check('catalog_discounts_name_chk', sql`length(btrim(${t.name})) between 1 and 200`),
+    check(
+      'catalog_discounts_value_chk',
+      sql`${t.value} > 0 and
+    (${t.discountType} = 'FIXED' or (${t.discountType} = 'PERCENTAGE' and ${t.value} <= 100))`,
+    ),
+  ],
+);
+
+// The migration adds a GiST exclusion constraint on each product's inclusive date range.
+export const catalogDiscountProducts = pgTable(
+  'catalog_discount_products',
+  {
+    orgId: uuid('org_id').notNull(),
+    discountId: uuid('discount_id').notNull(),
+    productId: uuid('product_id').notNull(),
+    startDate: date('start_date').notNull(),
+    endDate: date('end_date').notNull(),
+  },
+  (t) => [
+    unique('catalog_discount_products_uq').on(t.orgId, t.discountId, t.productId),
+    foreignKey({
+      name: 'catalog_discount_products_schedule_fk',
+      columns: [t.orgId, t.discountId, t.startDate, t.endDate],
+      foreignColumns: [
+        catalogDiscounts.orgId,
+        catalogDiscounts.id,
+        catalogDiscounts.startDate,
+        catalogDiscounts.endDate,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'catalog_discount_products_product_fk',
+      columns: [t.orgId, t.productId],
+      foreignColumns: [products.orgId, products.id],
+    }).onDelete('restrict'),
+  ],
+);

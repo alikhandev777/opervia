@@ -8,7 +8,7 @@
     "pnpm": "10.34.9"
   },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "pnpm run contracts:generate && pnpm --filter \"@erp/api^...\" --filter \"@erp/web^...\" run build && pnpm --filter \"@erp/*\" --parallel run dev",
     "build": "turbo run build",
     "lint": "turbo run lint && pnpm run lint:root && node scripts/check-architecture.ts",
     "typecheck": "turbo run typecheck",

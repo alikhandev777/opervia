@@ -54,6 +54,11 @@ export interface GoodsReceiptLineInput {
   /** @nullable */
   taxGroupId?: string | null;
   /**
+     * @nullable
+     * @pattern ^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
+     */
+  taxAmount?: string | null;
+  /**
      * @minLength 1
      * @maxLength 64
      * @nullable

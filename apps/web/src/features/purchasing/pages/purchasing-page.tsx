@@ -44,7 +44,8 @@ const labels = {
   invoice: 'Supplier invoices',
   return: 'Purchase returns',
 };
-type Kind = keyof typeof labels;
+export type PurchaseKind = keyof typeof labels;
+type Kind = PurchaseKind;
 const readers = {
   order: getPurchaseOrder,
   receipt: getGoodsReceipt,
@@ -72,15 +73,16 @@ function kindOf(doc: PurchaseDetail): Kind {
         ? 'order'
         : 'receipt';
 }
-export function PurchasingPage({ nav }: { nav?: ReactNode } = {}) {
-  const [kind, setKind] = useState<Kind>('order'),
+export function PurchasingPage({ nav, fixedKind }: { nav?: ReactNode; fixedKind?: PurchaseKind } = {}) {
+  const [kind, setKind] = useState<Kind>(fixedKind ?? 'order'),
     [q, setQ] = useState(''),
     [page, setPage] = useState(1),
     [detail, setDetail] = useState<PurchaseDetail | null>(null),
     [form, setForm] = useState<Kind | 'direct' | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [key, setKey] = useState(newIdempotencyKey);
+    [key, setKey] = useState(newIdempotencyKey),
+    [pickReceipt, setPickReceipt] = useState(false);
   const permsHere = usePermissions(),
     client = useQueryClient(),
     params = { page, pageSize: 25, q: q || undefined };
@@ -99,6 +101,7 @@ export function PurchasingPage({ nav }: { nav?: ReactNode } = {}) {
   const saved = (d: PurchaseDetail) => {
     show(d);
     void invalidatePaths(client, [
+      '/purchasing/next-number',
       '/purchase-orders',
       '/goods-receipts',
       '/purchase-invoices',
@@ -140,10 +143,13 @@ export function PurchasingPage({ nav }: { nav?: ReactNode } = {}) {
     <PageContainer>
       {nav}
       <PageHeader
-        title="Purchasing"
+        title={fixedKind ? labels[fixedKind] : 'Purchasing'}
         actions={
           <div className="flex gap-2">
-            {permsHere.has('purchasing.receive') && (
+            {fixedKind === 'return' && permsHere.has('purchasing.return') && (
+              <Button onClick={() => setPickReceipt(true)}>New purchase return</Button>
+            )}
+            {!fixedKind && permsHere.has('purchasing.receive') && (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -155,7 +161,7 @@ export function PurchasingPage({ nav }: { nav?: ReactNode } = {}) {
                 Receive without order
               </Button>
             )}
-            {permsHere.has('purchasing.order.manage') && (
+            {(!fixedKind || fixedKind === 'order') && permsHere.has('purchasing.order.manage') && (
               <Button
                 onClick={() => {
                   setDetail(null);
@@ -170,21 +176,23 @@ export function PurchasingPage({ nav }: { nav?: ReactNode } = {}) {
         }
       />
       <div className="mb-4 flex gap-3">
-        <NativeSelect
-          aria-label="Document type"
-          value={kind}
-          onChange={(e) => {
-            setKind(e.target.value as Kind);
-            setPage(1);
-            setError('');
-          }}
-        >
-          {Object.entries(labels).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </NativeSelect>
+        {!fixedKind && (
+          <NativeSelect
+            aria-label="Document type"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as Kind);
+              setPage(1);
+              setError('');
+            }}
+          >
+            {Object.entries(labels).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
         <Input
           aria-label="Search documents"
           value={q}
@@ -331,6 +339,50 @@ export function PurchasingPage({ nav }: { nav?: ReactNode } = {}) {
           ) : null}
         </DialogContent>
       </Dialog>
+      {pickReceipt && (
+        <ReceiptPicker
+          onClose={() => setPickReceipt(false)}
+          onPick={(id) => {
+            setPickReceipt(false);
+            void run(() => getGoodsReceipt(id), false).then(() => setForm('return'));
+          }}
+        />
+      )}
     </PageContainer>
+  );
+}
+
+/** Posted goods receipts to return goods from (a purchase return always references its GRN). */
+function ReceiptPicker({ onClose, onPick }: { onClose: () => void; onPick: (id: string) => void }) {
+  const [q, setQ] = useState('');
+  const receipts = useListGoodsReceipts({ status: 'POSTED', pageSize: 50, ...(q.trim() ? { q: q.trim() } : {}) });
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent title="Return goods from which GRN?" className="max-w-2xl">
+        <Input autoFocus aria-label="Search GRNs" placeholder="GRN number or vendor" value={q} onChange={(e) => setQ(e.target.value)} />
+        {receipts.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {problemMessage(receipts.error)}
+          </p>
+        ) : !receipts.data ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : !receipts.data.items.length ? (
+          <p className="text-sm text-muted-foreground">No posted GRNs match.</p>
+        ) : (
+          <ul className="max-h-96 divide-y overflow-y-auto rounded-md border">
+            {receipts.data.items.map((r) => (
+              <li key={r.id}>
+                <button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => onPick(r.id)}>
+                  <span className="font-mono text-xs">{r.documentNumber}</span>
+                  <span className="font-medium">{r.vendorName}</span>
+                  <span className="text-muted-foreground">{r.businessDate}</span>
+                  <span className="ml-auto tabular-nums">{r.total ? formatAmount(r.total) : ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

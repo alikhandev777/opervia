@@ -1,4 +1,5 @@
 import {
+  getSalesInvoice,
   useGetSalesInvoice,
   useListSalesInvoices,
   useListCustomers,
@@ -18,9 +19,10 @@ import {
   SaleReceipt,
 } from '@erp/ui';
 import type { SalesReturn } from '@erp/contracts';
-import { ReturnEditor } from './return-editor.tsx';
+import { ReturnEditor } from '../../../shared/sales-return-editor.tsx';
 import { BackOfficeSaleForm } from './back-office-sale-form.tsx';
 import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { formatAmount } from '../../../shared/format.ts';
 import { problemMessage } from '../../../shared/forms.ts';
 import { useCan, useSession } from '../../../shared/session.tsx';
@@ -37,6 +39,7 @@ export function SalesPage({
   const canVoid = useCan('sales.void') && canReturn;
   const canInvoice = useCan('sales.invoice');
   const canSell = useCan('pos.sell');
+  const navigate = useNavigate();
   const [editor, setEditor] = useState<'RETURN' | 'VOID'>(
     initialAction === 'VOID' && canVoid ? 'VOID' : 'RETURN',
   );
@@ -88,6 +91,28 @@ export function SalesPage({
   );
   const returnDetail = useGetSalesReturn(returnId, { query: { enabled: allowed && !!returnId } });
   const detail = useGetSalesInvoice(id, { query: { enabled: allowed && !!id } });
+  function openInvoice(row: { id: string; channel: string }) {
+    if (canSell && row.channel === 'POS') {
+      void navigate({ to: '/pos-terminal', search: { invoice: row.id } });
+      return;
+    }
+    setId(row.id);
+    setShowReturn(false);
+    setReturned(null);
+  }
+  async function openReturn(id: string) {
+    // Older credit notes and back-office returns have no POS receipt snapshot.
+    if (canSell) {
+      try {
+        const invoice = await getSalesInvoice(id);
+        if (invoice.channel === 'POS') {
+          void navigate({ to: '/pos-terminal', search: { invoice: id } });
+          return;
+        }
+      } catch { /* keep the existing return detail for non-POS credit notes */ }
+    }
+    setReturnId(id);
+  }
   if (!allowed)
     return (
       <PageContainer>
@@ -237,30 +262,20 @@ export function SalesPage({
           label="Sales invoices"
           rows={list.data?.items ?? []}
           getRowId={(r) => r.id}
+          onRowClick={openInvoice}
           loading={list.isPending}
           pagination={{ page, pageSize: 25, total: list.data?.total ?? 0, onPageChange: setPage }}
           columns={[
             {
               id: 'number',
               header: 'Invoice',
-              cell: (r) => (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setId(r.id);
-                    setShowReturn(false);
-                    setReturned(null);
-                  }}
-                >
-                  {r.documentNumber}
-                </Button>
-              ),
+              cell: (r) => <span className="font-medium">{r.documentNumber}</span>,
             },
             { id: 'date', header: 'Date', cell: (r) => r.businessDate },
             { id: 'customer', header: 'Customer', cell: (r) => r.customerName },
             { id: 'channel', header: 'Channel', cell: (r) => r.channel },
             { id: 'salesperson', header: 'Salesperson', cell: (r) => r.salespersonName ?? '' },
-            { id: 'returns', header: 'Returns', cell: (r) => r.returnStatus },
+            { id: 'returns', header: 'Returns', cell: (r) => r.documentNumber.startsWith('RC-') ? 'CANCELLATION' : r.grossTotal.startsWith('-') && r.returnStatus === 'FULL' ? 'VOIDED' : r.returnStatus },
             { id: 'total', header: 'Total', cell: (r) => formatAmount(r.grossTotal) },
             { id: 'paid', header: 'Paid', cell: (r) => formatAmount(r.paidTotal) },
             { id: 'credit', header: 'Credit at sale', cell: (r) => formatAmount(r.creditAmount) },
@@ -284,7 +299,7 @@ export function SalesPage({
             store={session?.activeOrganization?.name ?? 'ERP'}
             duplicate
           />
-          {canReturn && detail.data.returnStatus !== 'FULL' && !showReturn && (
+          {canReturn && !detail.data.documentNumber.startsWith('RC-') && !detail.data.totals.gross.startsWith('-') && detail.data.returnStatus !== 'FULL' && !showReturn && (
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {
@@ -310,7 +325,7 @@ export function SalesPage({
           {showReturn &&
             canReturn &&
             (editor !== 'VOID' || canVoid) &&
-            detail.data.returnStatus !== 'FULL' &&
+            !detail.data.documentNumber.startsWith('RC-') && !detail.data.totals.gross.startsWith('-') && detail.data.returnStatus !== 'FULL' &&
             !detail.data.voided && (
               <ReturnEditor
                 key={`${id}-${editor}`}
@@ -361,6 +376,7 @@ export function SalesPage({
           label="Sales returns"
           rows={returns.data?.items ?? []}
           getRowId={(r) => r.id}
+          onRowClick={(r) => void openReturn(r.id)}
           loading={returns.isPending}
           pagination={{
             page: returnPage,
@@ -372,16 +388,12 @@ export function SalesPage({
             {
               id: 'doc',
               header: 'Return',
-              cell: (r) => (
-                <Button variant="ghost" onClick={() => setReturnId(r.id)}>
-                  {r.documentNumber}
-                </Button>
-              ),
+              cell: (r) => <span className="font-medium">{r.documentNumber}</span>,
             },
-            { id: 'invoice', header: 'Invoice', cell: (r) => r.invoiceNumber },
+            { id: 'invoice', header: 'Invoice', cell: (r) => r.invoiceNumber ?? 'Unlinked POS return' },
             { id: 'kind', header: 'Type', cell: (r) => r.kind },
             { id: 'date', header: 'Date', cell: (r) => r.businessDate },
-            { id: 'gross', header: 'Total credit', cell: (r) => formatAmount(r.grossTotal) },
+            { id: 'gross', header: 'Return invoice total', cell: (r) => formatAmount(`-${r.grossTotal}`) },
             { id: 'refund', header: 'Refund', cell: (r) => formatAmount(r.refundTotal) },
           ]}
         />
@@ -392,7 +404,7 @@ export function SalesPage({
       {returnDetail.data && (
         <section className="rounded border p-3">
           <h3>
-            {returnDetail.data.documentNumber} · {returnDetail.data.invoiceNumber}
+            {returnDetail.data.documentNumber} · {returnDetail.data.invoiceNumber ?? 'Unlinked POS return'}
           </h3>
           <p>{returnDetail.data.reason}</p>
           {returnDetail.data.kind === 'VOID' && <p>Posted void (full reversal)</p>}
@@ -405,7 +417,7 @@ export function SalesPage({
           </p>
           {returnDetail.data.lines.map((l) => (
             <p key={l.id}>
-              {l.description} · {l.quantity} · {l.gross} · {l.restock ? 'Restock' : 'No restock'}
+              {l.description} · -{l.quantity} · {formatAmount(`-${l.gross}`)} · {l.restock ? 'Restock' : 'No restock'}
             </p>
           ))}
         </section>

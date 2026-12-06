@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   purchaseOrders,
   goodsReceipts,
+  goodsReceiptLines,
   purchaseInvoices,
   purchaseReturns,
   parties,
@@ -11,7 +12,7 @@ import {
   type TransactionContext,
 } from '@erp/db';
 import type { PurchaseDocumentList } from '@erp/contracts';
-import { and, asc, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
 import { likePattern, offsetOf, pageRequest } from '../../../core/http/pagination.ts';
 import { AppError } from '../../../core/errors/app-error.ts';
@@ -56,7 +57,15 @@ export class PurchasingRepository {
     db: Db,
     table: HeaderTable,
     auth: OrgAuthContext,
-    filters: { status?: string; vendorId?: string; q?: string; page?: number; pageSize?: number },
+    filters: {
+      status?: string;
+      vendorId?: string;
+      q?: string;
+      fromDate?: string;
+      toDate?: string;
+      page?: number;
+      pageSize?: number;
+    },
   ): Promise<PurchaseDocumentList> {
     const page = pageRequest(filters);
     const term = filters.q ? likePattern(filters.q, 'contains') : null;
@@ -64,6 +73,8 @@ export class PurchasingRepository {
       scoped(table, auth),
       filters.status ? eq(table.status, filters.status) : undefined,
       filters.vendorId ? eq(table.vendorId, filters.vendorId) : undefined,
+      filters.fromDate ? gte(table.businessDate, filters.fromDate) : undefined,
+      filters.toDate ? lte(table.businessDate, filters.toDate) : undefined,
       term
         ? or(
             ilike(table.documentNumber, term),
@@ -78,7 +89,10 @@ export class PurchasingRepository {
         ? purchaseInvoices.grossTotal
         : table === purchaseReturns
           ? purchaseReturns.creditTotal
-          : sql<string | null>`null`;
+          : table === goodsReceipts
+            ? // Same as the GRN screen: received quantity × (price − discount) + typed tax.
+              sql<string | null>`(select trim_scale(round(sum(${goodsReceiptLines.receivedQuantity} * (${goodsReceiptLines.unitPrice} - ${goodsReceiptLines.discount}) + coalesce(${goodsReceiptLines.taxAmount}, 0)), 6))::text from ${goodsReceiptLines} where ${goodsReceiptLines.orgId} = ${goodsReceipts.orgId} and ${goodsReceiptLines.goodsReceiptId} = ${goodsReceipts.id})`
+            : sql<string | null>`null`;
     const rows = await db
       .select({
         id: table.id,

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { todayIn } from '../../../shared/format.ts';
 import { problemMessage } from '../../../shared/forms.ts';
 import { StockVariantPicker } from '../../../shared/stock-variant-picker.tsx';
+import { PurchasingNumberField } from './purchasing-number-field.tsx';
 const blank = () => ({
   key: crypto.randomUUID(),
   variantId: '',
@@ -52,6 +53,7 @@ export function OrderForm({ saved }: { saved: (doc: PurchaseOrder) => void }) {
         }
       }}
     >
+      <PurchasingNumberField documentType="PURCHASE_ORDER" businessDate={date} />
       <FormField label="Find vendor">
         {(c) => <Input {...c} value={search} onChange={(e) => setSearch(e.target.value)} />}
       </FormField>

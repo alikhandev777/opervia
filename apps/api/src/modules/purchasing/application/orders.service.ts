@@ -89,6 +89,21 @@ export class OrdersService {
       version: doc.version,
     };
   }
+  /** Preview of the number a new GRN or purchase order would get (same sequences as saving). */
+  async nextNumber(
+    auth: OrgAuthContext,
+    documentType: 'GOODS_RECEIPT' | 'PURCHASE_ORDER',
+    businessDate: string,
+  ) {
+    return {
+      documentNumber: await this.numbering.peek(this.uow.db, {
+        orgId: auth.organizationId,
+        documentType,
+        prefix: documentType === 'GOODS_RECEIPT' ? 'GRN' : 'PO',
+        periodKey: businessDate.slice(0, 4),
+      }),
+    };
+  }
   get(auth: OrgAuthContext, id: string) {
     return this.uow.run((tx) => this.present(tx, auth, id), { isolationLevel: 'repeatable read' });
   }
@@ -115,7 +130,18 @@ export class OrdersService {
             .returning()
         : await tx
             .insert(orders)
-            .values({ ...values, orgId, createdBy: auth.userId })
+            .values({
+              ...values,
+              orgId,
+              createdBy: auth.userId,
+              // Numbered when first saved, so a held order already has its number (gaps allowed).
+              documentNumber: await this.numbering.next(tx, {
+                orgId,
+                documentType: 'PURCHASE_ORDER',
+                prefix: 'PO',
+                periodKey: input.businessDate.slice(0, 4),
+              }),
+            })
             .returning();
       const savedId = row!.id;
       if (id)
@@ -156,12 +182,14 @@ export class OrdersService {
           ? {
               approvedBy: auth.userId,
               approvedAt: new Date(),
-              documentNumber: await this.numbering.next(tx, {
-                orgId: auth.organizationId,
-                documentType: 'PURCHASE_ORDER',
-                prefix: 'PO',
-                periodKey: doc.businessDate.slice(0, 4),
-              }),
+              documentNumber:
+                doc.documentNumber ??
+                (await this.numbering.next(tx, {
+                  orgId: auth.organizationId,
+                  documentType: 'PURCHASE_ORDER',
+                  prefix: 'PO',
+                  periodKey: doc.businessDate.slice(0, 4),
+                })),
             }
           : {};
       await tx

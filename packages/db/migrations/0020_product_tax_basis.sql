@@ -1,0 +1,2 @@
+ALTER TABLE "products" ADD COLUMN "tax_basis" text DEFAULT 'COST' NOT NULL;--> statement-breakpoint
+ALTER TABLE "products" ADD CONSTRAINT "products_tax_basis_chk" CHECK ("products"."tax_basis" in ('COST', 'SALE_PRICE'));

@@ -78,6 +78,29 @@ x-anchors:
       schema: { $ref: '../../shared/schemas.yaml#/Uuid' },
     }
 
+nextDocumentNumber:
+  get:
+    operationId: getNextPurchasingNumber
+    tags: [purchasing]
+    summary: 'Preview the next GRN or purchase order number'
+    description: 'The number the next new document of this type would get. A preview only: nothing is reserved, so another user saving first takes it and the saved document then gets the following one.'
+    x-erp-permissions: [purchasing.read]
+    security: *read
+    parameters:
+      - { name: documentType, in: query, required: true, schema: { type: string, enum: [GOODS_RECEIPT, PURCHASE_ORDER] } }
+      - { name: businessDate, in: query, required: true, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+    responses:
+      '200':
+        {
+          description: 'The next number.',
+          content:
+            { application/json: { schema: { $ref: './schemas.yaml#/NextDocumentNumber' } } },
+        }
+      '400': *e400
+      '401': *e401
+      '403': *e403
+      '500': *e500
+
 purchaseOrders:
   get:
     operationId: listPurchaseOrders
@@ -265,7 +288,7 @@ goodsReceipts:
     summary: 'Goods receipts'
     x-erp-permissions: [purchasing.read]
     security: *read
-    parameters: [*page, *pageSize, *docStatus, *vendorId, *q]
+    parameters: [*page, *pageSize, *docStatus, *vendorId, *q, *fromDate, *toDate]
     responses:
       '200':
         {

@@ -1,5 +1,5 @@
 import { isApiError } from '@erp/api-client';
-import { Button, ErrorState, LoadingSkeleton, PageContainer, PageHeader } from '@erp/ui';
+import { Button, ErrorState, LoadingSkeleton, PageContainer } from '@erp/ui';
 import { RefreshCw } from 'lucide-react';
 import { useSystemStatus } from '../api/system-api.ts';
 import { SystemStatusPanel } from '../components/system-status-panel.tsx';
@@ -7,24 +7,14 @@ import { SystemStatusPanel } from '../components/system-status-panel.tsx';
 export function SystemStatusPage() {
   const status = useSystemStatus();
   return (
-    <PageContainer>
-      <PageHeader
-        title="System status"
-        description="Phase 0 foundation: contract-first API, real PostgreSQL and generated client."
-        actions={
-          <Button
-            variant="outline"
-            onClick={() => void status.refetch()}
-            disabled={status.isFetching}
-          >
-            <RefreshCw
-              aria-hidden="true"
-              className={status.isFetching ? 'animate-spin' : undefined}
-            />
-            Refresh
-          </Button>
-        }
-      />
+    <PageContainer className="max-w-[1600px] space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight">System status</h1>
+        <Button variant="outline" onClick={() => void status.refetch()} disabled={status.isFetching}>
+          <RefreshCw aria-hidden="true" />
+          {status.isFetching ? 'Refreshing…' : 'Refresh'}
+        </Button>
+      </header>
       {status.isPending ? (
         <LoadingSkeleton rows={5} label="Loading system status" />
       ) : status.isError ? (

@@ -1,4 +1,7 @@
-import { FormField, Input, Textarea } from '@erp/ui';
+import { FormField, Input, NativeSelect, Textarea } from '@erp/ui';
+import { countryOptions } from '../../../shared/countries.ts';
+
+const countries = countryOptions();
 
 export interface ContactDraft {
   name: string;
@@ -83,7 +86,26 @@ export function ContactFields({
       {field('addressLine1', 'Address line 1', { className: 'sm:col-span-2' })}
       {field('addressLine2', 'Address line 2', { className: 'sm:col-span-2' })}
       {field('city', 'City')}
-      {field('country', 'Country', { hint: 'Two-letter code, e.g. PK' })}
+      <FormField label="Country">
+        {(c) => (
+          <NativeSelect
+            {...c}
+            value={value.country.toUpperCase()}
+            onChange={(e) => onChange({ ...value, country: e.target.value })}
+          >
+            <option value="">Not set</option>
+            {/* A stored code missing from the list still shows instead of a blank. */}
+            {value.country && !countries.some((o) => o.code === value.country.toUpperCase()) && (
+              <option value={value.country.toUpperCase()}>{value.country.toUpperCase()}</option>
+            )}
+            {countries.map((o) => (
+              <option key={o.code} value={o.code}>
+                {o.name} ({o.code})
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </FormField>
       <FormField label="Notes" className="sm:col-span-2">
         {(c) => (
           <Textarea

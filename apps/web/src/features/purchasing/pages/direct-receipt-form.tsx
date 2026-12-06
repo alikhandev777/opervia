@@ -7,6 +7,7 @@ import { todayIn } from '../../../shared/format.ts';
 import { problemMessage } from '../../../shared/forms.ts';
 import { useSession } from '../../../shared/session.tsx';
 import { StockVariantPicker } from '../../../shared/stock-variant-picker.tsx';
+import { PurchasingNumberField } from './purchasing-number-field.tsx';
 
 interface Line {
   key: string;
@@ -143,6 +144,7 @@ export function DirectReceiptForm({ saved }: { saved: (doc: GoodsReceipt) => voi
         <FormField label="Delivery note / reference" className="sm:col-span-2">
           {(c) => <Input {...c} value={reference} onChange={(e) => setReference(e.target.value)} />}
         </FormField>
+        <PurchasingNumberField documentType="GOODS_RECEIPT" businessDate={businessDate} />
       </div>
       {lines.map((l, i) => (
         <fieldset key={l.key} className="flex flex-col gap-2 rounded-md border p-3">

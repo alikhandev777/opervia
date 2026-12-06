@@ -76,6 +76,14 @@ export class PurchasingController {
     return this.orders.transition(auth, input.params.id, input.body.version, 'CANCELLED');
   }
 
+  @ContractRoute('getNextPurchasingNumber')
+  getNextPurchasingNumber(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'getNextPurchasingNumber'>,
+  ) {
+    return this.orders.nextNumber(auth, input.query.documentType, input.query.businessDate);
+  }
+
   @ContractRoute('listGoodsReceipts')
   listGoodsReceipts(
     @CurrentAuth() auth: OrgAuthContext,

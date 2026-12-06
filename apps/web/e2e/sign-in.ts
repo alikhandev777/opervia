@@ -7,6 +7,6 @@ export async function signIn(page: Page, destination = '/') {
   await page.getByLabel('Email', { exact: true }).fill('owner@erp.example');
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('banner', { name: 'Workspace context' })).toBeVisible();
   await expect(page).toHaveURL((url) => url.pathname === destination);
 }

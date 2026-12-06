@@ -38,6 +38,11 @@ export interface PurchaseInvoiceLine {
      * @nullable
      * @pattern ^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
      */
+  taxAmount: string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
+     */
   netAmount: string | null;
   /**
      * @nullable

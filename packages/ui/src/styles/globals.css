@@ -130,3 +130,27 @@
     outline-offset: 2px;
   }
 }
+
+/*
+ * Fields show focus on their own border, in the primary color, instead of a separate outline.
+ * Unlayered on purpose: it must win over border utilities such as `border-input`. Invalid fields
+ * keep their red border. Buttons, links, checkboxes and radios keep the outline above.
+ */
+:is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+    select,
+    textarea,
+    button[aria-haspopup='listbox'],
+    [role='combobox']
+  ):is(:focus, :focus-visible) {
+  outline: none;
+}
+:is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+    select,
+    textarea,
+    button[aria-haspopup='listbox'],
+    [role='combobox']
+  ):is(:focus, :focus-visible):not([aria-invalid='true']) {
+  border-color: var(--primary);
+}

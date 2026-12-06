@@ -34,6 +34,7 @@ export interface PricedLine {
   listPrice: D;
   unitPrice: D;
   discount: D;
+  catalogDiscount?: { id: string; name: string };
   orderDiscountShare: string;
   lineAmount: string;
   net: string;
@@ -67,6 +68,7 @@ export class SalePricingService {
     input: {
       businessDate: string;
       priceListId: string | null;
+      applyCatalogDiscounts?: boolean;
       orderDiscount?: string | null;
       lines: SaleLineRequest[];
       permissions: ReadonlySet<string>;
@@ -78,6 +80,14 @@ export class SalePricingService {
     const items = new Map(
       (await this.catalog.stockItemInfo(db, orgId, variantIds)).map((i) => [i.variantId, i]),
     );
+    const discounts = input.applyCatalogDiscounts
+      ? await this.catalog.productDiscounts(
+          db,
+          orgId,
+          [...new Set([...items.values()].map((item) => item.productId))],
+          input.businessDate,
+        )
+      : undefined;
     const prices = await this.catalog.currentPrices(db, orgId, variantIds, input.businessDate);
     const listPrices = input.priceListId
       ? await this.catalog.priceListPrices(
@@ -188,7 +198,7 @@ export class SalePricingService {
       if (unitPrice.lt(0) || unitPrice.decimalPlaces() > 6 || unitPrice.gte('100000000000000')) {
         throw AppError.unprocessable('INVALID_PRICE', `Line ${n}: invalid unit price.`);
       }
-      const discount = dec(line.discount ?? '0');
+      let discount = dec(line.discount ?? '0');
       if (discount.lt(0) || discount.decimalPlaces() > input.minorUnits) {
         throw AppError.unprocessable(
           'INVALID_DISCOUNT',
@@ -208,6 +218,19 @@ export class SalePricingService {
           'INVALID_PRICE',
           `Line ${n}: amount exceeds document precision.`,
         );
+      const promotion = discounts?.get(item.productId);
+      if (promotion) {
+        if (discount.gt(0) || orderDiscount.gt(0))
+          throw AppError.unprocessable(
+            'DISCOUNT_ALREADY_APPLIED',
+            `Line ${n}: ${item.sku} already has the "${promotion.name}" discount. Clear the manual line or receipt discount.`,
+          );
+        const reduction =
+          promotion.discountType === 'PERCENTAGE'
+            ? amount.times(promotion.value).div(100)
+            : baseQuantity.times(promotion.value);
+        discount = ExactDecimal.min(amount, reduction.toDecimalPlaces(input.minorUnits, mode));
+      }
       if (discount.gt(amount))
         throw AppError.unprocessable(
           'DISCOUNT_EXCEEDS_AMOUNT',
@@ -227,6 +250,7 @@ export class SalePricingService {
         unitPrice,
         discount,
         minSale,
+        promotion,
       });
     }
 
@@ -283,6 +307,7 @@ export class SalePricingService {
           listPrice: p.listPrice,
           unitPrice: p.unitPrice,
           discount: p.discount,
+          ...(p.promotion ? { catalogDiscount: { id: p.promotion.id, name: p.promotion.name } } : {}),
           orderDiscountShare: q.orderDiscountShare,
           lineAmount: q.lineAmount,
           net: q.net,
@@ -308,6 +333,7 @@ export function quoteVersion(
     warehouseId?: string;
     customerId: string;
     date: string;
+    returnMode?: true;
   },
   priced: PricedSale,
 ) {

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { documentSequences, type TransactionContext } from '@erp/db';
-import { sql } from 'drizzle-orm';
+import { documentSequences, type Database, type TransactionContext } from '@erp/db';
+import { and, eq, sql } from 'drizzle-orm';
 
 export interface NumberRequest {
   orgId: string;
@@ -53,5 +53,33 @@ export class NumberingService {
     return request.periodKey === '-'
       ? `${row.prefix}-${serial}`
       : `${row.prefix}-${request.periodKey}-${serial}`;
+  }
+
+  /**
+   * The number `next` would allocate now, without allocating it (a preview for a new document's
+   * screen). Another transaction may take it first.
+   */
+  async peek(db: Database | TransactionContext, request: NumberRequest): Promise<string> {
+    const scopeKey = request.scopeKey ?? '-';
+    const [row] = await db
+      .select({
+        nextValue: documentSequences.nextValue,
+        prefix: documentSequences.prefix,
+        padding: documentSequences.padding,
+      })
+      .from(documentSequences)
+      .where(
+        and(
+          eq(documentSequences.orgId, request.orgId),
+          eq(documentSequences.documentType, request.documentType),
+          eq(documentSequences.scopeKey, scopeKey),
+          eq(documentSequences.periodKey, request.periodKey),
+        ),
+      );
+    const serial = String(row?.nextValue ?? 1).padStart(row?.padding ?? request.padding ?? 6, '0');
+    const prefix = row?.prefix ?? request.prefix;
+    return request.periodKey === '-'
+      ? `${prefix}-${serial}`
+      : `${prefix}-${request.periodKey}-${serial}`;
   }
 }

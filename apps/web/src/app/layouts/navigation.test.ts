@@ -4,15 +4,16 @@ import { getActiveNavigationSection, getVisibleNavigation } from './navigation.t
 describe('sidebar navigation', () => {
   it('removes unauthorized links and empty folders, and hides development links in production', () => {
     const groups = getVisibleNavigation(new Set(['catalog.read']), false);
-    expect(groups.map((group) => group.section)).toEqual(['Overview', 'Organization', 'Catalog']);
+    expect(groups.map((group) => group.section)).toEqual(['Catalog', 'Organization', 'Maintenance']);
     expect(groups.flatMap((group) => group.items.map((item) => item.to))).toEqual([
-      '/',
-      '/imports',
       '/catalog/products',
-      '/catalog/price-lists',
+      '/catalog/prices',
+      '/catalog/discounts',
       '/catalog/setup',
+      '/imports',
+      '/',
     ]);
-    expect(getVisibleNavigation(new Set(), true)[0]?.items.map((item) => item.to)).toEqual([
+    expect(getVisibleNavigation(new Set(), true).at(-1)?.items.map((item) => item.to)).toEqual([
       '/',
       '/system/contract-probe',
     ]);
@@ -34,7 +35,8 @@ describe('sidebar navigation', () => {
       new Set(['catalog.read', 'journal.read', 'organization.read', 'reports.financial.read']),
       false,
     );
-    expect(getActiveNavigationSection(groups, '/')).toBe('Overview');
+    expect(getActiveNavigationSection(groups, '/')).toBe('Maintenance');
+    expect(getActiveNavigationSection(groups, '/dashboard')).toBeNull();
     expect(getActiveNavigationSection(groups, '/catalog/products/123')).toBe('Catalog');
     expect(getActiveNavigationSection(groups, '/accounting/journals/new')).toBe('Accounting');
     expect(getActiveNavigationSection(groups, '/organization/locations/')).toBe('Organization');

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { newId, type TransactionContext } from '@erp/db';
+import type { SalesInvoice } from '@erp/contracts';
 import { ExactDecimal } from '@erp/domain';
 import { isPgError, PG } from '../../../core/db/pg-errors.ts';
 import { AppError } from '../../../core/errors/app-error.ts';
@@ -138,6 +139,115 @@ export class SalesPostingService {
     private readonly commissions: CommissionsService,
   ) {}
 
+  /** Warehouse POS return without an original receipt. A real credit note, never a fake sale. */
+  async postUnlinkedReturn(tx: TransactionContext, auth: OrgAuthContext, cmd: SaleCommand): Promise<string> {
+    if (!auth.permissions.has('sales.return'))
+      throw new AppError(403, 'PERMISSION_DENIED', 'Forbidden', 'Missing permission: sales.return');
+    if (cmd.channel !== 'POS' || cmd.shiftId || cmd.registerId || cmd.exchangeReturnId)
+      throw AppError.unprocessable('INVALID_RETURN_LOCATION', 'Use the warehouse POS for an unlinked return.');
+    const orgId = auth.organizationId;
+    const settings = await this.tenant.get(tx, orgId, true);
+    const minor = settings.currencyMinorUnits;
+    const rounding = settings.roundingMode === 'HALF_EVEN' ? ExactDecimal.ROUND_HALF_EVEN : ExactDecimal.ROUND_HALF_UP;
+    const customer = await this.parties.customerForSale(tx, orgId, cmd.customerId, true);
+    await this.posting.assertPostingDate(tx, orgId, cmd.businessDate, auth);
+    const salespersonUserId = cmd.salespersonUserId ?? auth.userId;
+    const [salesperson] = await this.repository.salespeople(tx, orgId, salespersonUserId);
+    if (salespersonUserId !== auth.userId && !salesperson)
+      throw AppError.unprocessable('INVALID_SALESPERSON', 'Select an active organization member.');
+    const priced = await this.pricing.price(tx, orgId, {
+      businessDate: cmd.businessDate, priceListId: customer.priceListId, orderDiscount: cmd.orderDiscount ?? null,
+      lines: cmd.lines, permissions: auth.permissions, minorUnits: minor, roundingMode: settings.roundingMode,
+    });
+    if (cmd.expectedQuoteVersion !== quoteVersion({ orgId, warehouseId: cmd.warehouseId, customerId: customer.id, date: cmd.businessDate, returnMode: true }, priced))
+      throw AppError.conflict('QUOTE_CHANGED', 'Prices or taxes changed. Review a new quote before refunding.');
+    if (priced.lines.some((l) => l.productType === 'STOCK' && l.trackLots))
+      throw AppError.unprocessable('LOT_REQUIRED', 'Lot-tracked items require an invoice-linked return from sales history.');
+    if ((dec(priced.totals.discount).gt(0) || priced.lines.some((l) => !l.unitPrice.eq(l.listPrice))) && !cmd.overrideReason?.trim())
+      throw AppError.unprocessable('OVERRIDE_REASON_REQUIRED', 'Record the reason for the discount or price override.');
+    const gross = dec(priced.totals.gross);
+    const { tenders, applied, change } = validateTenders(cmd.tenders, true, minor);
+    if (gross.lte(0) || !applied.eq(gross) || !change.isZero())
+      throw AppError.unprocessable('INVALID_RETURN_REFUND', 'Unlinked returns must refund the exact positive total, without credit or change.');
+    const id = cmd.invoiceId;
+    const documentNumber = await this.numbering.next(tx, { orgId, documentType: 'SALES_RETURN', prefix: 'SR', periodKey: cmd.businessDate.slice(0, 4) });
+    const reason = cmd.notes?.trim().slice(0, 300) || 'POS return without original invoice';
+    const header = await this.repository.receiptHeader(tx, orgId, cmd.branchId, auth.userId);
+    const lineIds = priced.lines.map(() => newId());
+    const costs = new Map<number, D>();
+    const order = priced.lines.map((_, i) => i).sort((a,b) => priced.lines[a]!.variantId.localeCompare(priced.lines[b]!.variantId) || a-b);
+    // Obtain one cost per variant before receiving the first line of that variant.
+    const unitCosts = new Map<string, D>();
+    for (const i of order) {
+      const l = priced.lines[i]!;
+      if (l.productType !== 'STOCK') { costs.set(i, dec(0)); continue; }
+      let unitCost = unitCosts.get(l.variantId);
+      if (unitCost === undefined) {
+        unitCost = await this.engine.unlinkedReturnCost(tx, orgId, cmd.warehouseId, l.variantId);
+        unitCosts.set(l.variantId, unitCost);
+      }
+      const value = unitCost.times(l.baseQuantity).toDecimalPlaces(minor, rounding);
+      await this.engine.receive(tx, orgId, { sourceType: 'sales_return', sourceId: id, sourceLineId: lineIds[i]!, documentNumber,
+        businessDate: cmd.businessDate, userId: auth.userId, warehouseId: cmd.warehouseId, variantId: l.variantId,
+        lotId: null, movementType: 'CUSTOMER_RETURN', quantity: l.baseQuantity, value });
+      costs.set(i, value);
+    }
+    const cogs = [...costs.values()].reduce((s, c) => s.plus(c), dec(0));
+    const journal = await this.posting.postSystem(tx, orgId, {
+      businessDate: cmd.businessDate, description: `${documentNumber}: ${reason}`, branchId: cmd.branchId,
+      sourceType: 'sales_return', sourceId: id, sourceEvent: 'POSTED',
+      lines: [
+        { mappingKey: 'SALES_RETURNS', amount: dec(priced.totals.net) },
+        { mappingKey: 'OUTPUT_TAX', amount: dec(priced.totals.tax) },
+        { mappingKey: 'INVENTORY', amount: cogs },
+        { mappingKey: 'COST_OF_GOODS_SOLD', amount: cogs.negated() },
+        ...(['CASH', 'CARD', 'BANK', 'WALLET'] as const).map((m) => ({ mappingKey: TENDER_ACCOUNT[m], amount: tenders.filter((t) => t.method === m).reduce((s,t) => s.plus(t.amount),dec(0)).negated(), description: `${m.toLowerCase()} refund` })),
+      ],
+    }, auth);
+    const neg = (v: string | D) => dec(v.toString()).isZero() ? '0' : dec(v.toString()).negated().toFixed(6);
+    const receiptLines: SalesInvoice['lines'] = priced.lines.map((l,i) => ({
+      id: lineIds[i]!, lineNo: i+1, variantId: l.variantId, sku: l.sku, description: l.description,
+      unitId: l.unitId, unitCode: l.unitCode, quantity: neg(l.quantity), unitPrice: l.unitPrice.toFixed(6),
+      discount: neg(l.discount), orderDiscountShare: neg(l.orderDiscountShare), net: neg(l.net), tax: neg(l.tax), gross: neg(l.gross),
+      cogs: neg(costs.get(i)!), returnedQuantity: '0', lots: [],
+    }));
+    const tenderIds = tenders.map(() => newId());
+    const receipt: SalesInvoice = {
+      id, documentNumber, channel: 'POS', branchId: cmd.branchId, warehouseId: cmd.warehouseId, registerId: null, shiftId: null,
+      customerId: customer.id, customerName: customer.name, isWalkIn: customer.isWalkIn, businessDate: cmd.businessDate,
+      status: 'POSTED', currency: priced.currency, lines: receiptLines,
+      tenders: tenders.map((t,i) => ({ id: tenderIds[i]!, method: t.method, amount: neg(t.amount), tendered: null, change: '0', reference: t.reference })),
+      totals: { lineAmount: neg(priced.totals.lineAmount), discount: neg(priced.totals.discount), net: neg(priced.totals.net), tax: neg(priced.totals.tax), gross: neg(gross) },
+      paidTotal: neg(applied), creditAmount: '0', changeGiven: '0', cogsTotal: neg(cogs), returnStatus: 'NONE', voided: false,
+      salespersonUserId, salespersonName: salesperson?.displayName ?? header.cashierName, exchangeReturnId: null, exchangeReturnNumber: null,
+      header: { ...header, customerName: customer.name, customerLegalName: customer.legalName ?? null, customerTaxRegistrationNo: customer.taxRegistrationNo ?? null, customerAddress: customer.address ?? null },
+      notes: cmd.notes?.trim() || null, journalEntryId: journal.entry.id, postedAt: new Date().toISOString(),
+    };
+    try {
+      await this.repository.insertReturn(tx, {
+        id, orgId, documentNumber, invoiceId: null, receiptSnapshot: receipt, branchId: cmd.branchId, warehouseId: cmd.warehouseId,
+        customerId: customer.id, shiftId: null, kind: 'RETURN', businessDate: cmd.businessDate, reason,
+        netTotal: priced.totals.net, taxTotal: priced.totals.tax, grossTotal: priced.totals.gross, cogsTotal: cogs.toFixed(6),
+        arReduction: '0', refundTotal: applied.toFixed(6), customerCredit: '0', journalEntryId: journal.entry.id, createdBy: auth.userId,
+      }, priced.lines.map((l,i) => ({
+        id: lineIds[i]!, orgId, returnId: id, lineNo: i+1, invoiceLineId: null,
+        receiptLine: { ...receiptLines[i]!, unitFactor: l.unitFactor, taxSnapshot: l.taxSnapshot }, variantId: l.variantId,
+        quantity: l.quantity.toFixed(6), baseQuantity: l.baseQuantity.toFixed(6), restock: true,
+        net: l.net, tax: l.tax, gross: l.gross, cogs: costs.get(i)!.toFixed(6),
+      })), tenders.map((t,i) => ({ id: tenderIds[i]!, orgId, documentType: 'RETURN', documentId: id, shiftId: null,
+        method: t.method, amount: t.amount.toFixed(6), tendered: null, changeGiven: '0', reference: t.reference })));
+    } catch (error) {
+      if (isPgError(error, PG.uniqueViolation, 'sales_tenders_reference_uq'))
+        throw AppError.conflict('DUPLICATE_TENDER_REFERENCE', 'Refund reference already used.');
+      throw error;
+    }
+    await this.audit.record(tx, { orgId, branchId: cmd.branchId, actorUserId: auth.userId, action: 'sales_return.posted',
+      reason, entityType: 'sales_return', entityId: id, correlationId: auth.requestId ?? null,
+      after: { documentNumber, invoiceId: null, gross: gross.toFixed(minor), refund: applied.toFixed(minor), costPolicy: 'WAREHOUSE_AVERAGE_OR_LAST_MOVEMENT_OR_ZERO',
+        zeroCostVariantIds: [...unitCosts].filter(([, cost]) => cost.isZero()).map(([variantId]) => variantId), salespersonUserId } });
+    return id;
+  }
+
   async post(tx: TransactionContext, auth: OrgAuthContext, cmd: SaleCommand): Promise<string> {
     const orgId = auth.organizationId;
     const settings = await this.tenant.get(tx, orgId, true);
@@ -175,6 +285,7 @@ export class SalesPostingService {
     const header = await this.repository.receiptHeader(tx, orgId, cmd.branchId, auth.userId);
     const priced = await this.pricing.price(tx, orgId, {
       businessDate: cmd.businessDate,
+      applyCatalogDiscounts: cmd.channel === 'POS',
       priceListId: customer.priceListId,
       orderDiscount: cmd.orderDiscount ?? null,
       lines: cmd.lines,
@@ -201,8 +312,8 @@ export class SalesPostingService {
       );
     }
     if (
-      (dec(priced.totals.discount).gt(0) ||
-        priced.lines.some((l) => !l.unitPrice.eq(l.listPrice))) &&
+      (dec(cmd.orderDiscount ?? '0').gt(0) ||
+        priced.lines.some((l) => (!l.catalogDiscount && l.discount.gt(0)) || !l.unitPrice.eq(l.listPrice))) &&
       !cmd.overrideReason?.trim()
     ) {
       throw AppError.unprocessable(
@@ -395,6 +506,8 @@ export class SalesPostingService {
           unitPrice: l.unitPrice.toFixed(6),
           listPrice: l.listPrice.toFixed(6),
           discount: l.discount.toFixed(6),
+          catalogDiscountId: l.catalogDiscount?.id ?? null,
+          catalogDiscountName: l.catalogDiscount?.name ?? null,
           orderDiscountShare: l.orderDiscountShare,
           net: l.net,
           tax: l.tax,

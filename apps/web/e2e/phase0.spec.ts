@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { signIn } from './sign-in.ts';
+import { chooseOption } from './choose-option.ts';
 
 /** The E2E database is reset with every committed migration, so the journal is the expected count. */
 const MIGRATION_COUNT = (
@@ -41,7 +42,7 @@ test.describe('Phase 0 vertical slice (real API + PostgreSQL)', () => {
 
     await page.getByLabel('Unit amount').fill('1.125');
     await page.getByLabel('Quantity').fill('1');
-    await page.getByLabel('Rounding (header)').selectOption('HALF_EVEN');
+    await chooseOption(page.getByLabel('Rounding (header)'), 'HALF_EVEN');
     await page.getByRole('button', { name: 'Submit probe' }).click();
     await expect(page.getByTestId('line-total')).toHaveText('PKR 1.12');
   });
@@ -49,7 +50,7 @@ test.describe('Phase 0 vertical slice (real API + PostgreSQL)', () => {
   test('server contract validation errors map onto form fields', async ({ page }) => {
     await page.goto('/system/contract-probe');
     await page.getByLabel(/Validate in the browser first/).uncheck();
-    await page.getByLabel('Result scale (query)').selectOption('7');
+    await chooseOption(page.getByLabel('Result scale (query)'), '7');
     await page.getByLabel('Currency').fill('PK');
     await page.getByRole('button', { name: 'Submit probe' }).click();
     await expect(page.getByText('The server rejected the request')).toBeVisible();

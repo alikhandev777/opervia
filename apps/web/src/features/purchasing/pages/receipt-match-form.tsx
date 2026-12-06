@@ -5,6 +5,7 @@ import { Button, FormField, Input } from '@erp/ui';
 import { useState } from 'react';
 import { problemMessage } from '../../../shared/forms.ts';
 import { todayIn } from '../../../shared/format.ts';
+import { PurchasingNumberField } from './purchasing-number-field.tsx';
 export type PurchaseDetail = PurchaseOrder | GoodsReceipt | PurchaseInvoice | PurchaseReturn;
 type Props =
   { source: PurchaseOrder; kind: 'receipt' } | { source: GoodsReceipt; kind: 'invoice' | 'return' };
@@ -118,6 +119,9 @@ export function ReceiptMatchForm(props: Props & { saved: (doc: PurchaseDetail) =
           />
         )}
       </FormField>
+      {kind === 'receipt' && (
+        <PurchasingNumberField documentType="GOODS_RECEIPT" businessDate={date} />
+      )}
       {kind !== 'receipt' && (
         <FormField label={kind === 'invoice' ? 'Supplier invoice number' : 'Return reason'}>
           {(c) => (

@@ -134,8 +134,12 @@ paths:
     $ref: './features/catalog/paths.yaml#/units'
   /units/{id}:
     $ref: './features/catalog/paths.yaml#/unit'
+  /product-codes:
+    $ref: './features/catalog/paths.yaml#/productCodes'
   /products:
     $ref: './features/catalog/paths.yaml#/products'
+  /products/lookup-index:
+    $ref: './features/catalog/paths.yaml#/productLookupIndex'
   /products/{id}:
     $ref: './features/catalog/paths.yaml#/product'
   /products/{id}/unit-conversions:
@@ -158,6 +162,12 @@ paths:
     $ref: './features/catalog/paths.yaml#/productImage'
   /product-images/{id}/content:
     $ref: './features/catalog/paths.yaml#/productImageContent'
+  /catalog-discounts/{id}:
+    $ref: './features/catalog/paths.yaml#/catalogDiscount'
+  /catalog-discounts:
+    $ref: './features/catalog/paths.yaml#/catalogDiscounts'
+  /price-sheet:
+    $ref: './features/catalog/paths.yaml#/priceSheet'
   /price-lists:
     $ref: './features/catalog/paths.yaml#/priceLists'
   /price-lists/{id}/items:
@@ -224,6 +234,8 @@ paths:
     $ref: './features/inventory/paths.yaml#/stockCountPost'
   /stock-counts/{id}/cancel:
     $ref: './features/inventory/paths.yaml#/stockCountCancel'
+  /purchasing/next-number:
+    $ref: './features/purchasing/paths.yaml#/nextDocumentNumber'
   /purchase-orders:
     $ref: './features/purchasing/paths.yaml#/purchaseOrders'
   /purchase-orders/{id}:

@@ -4,6 +4,9 @@ import { FinalizePosCheckoutBody } from '@erp/contracts/zod';
 export type CartLine = SaleLineInput & { label: string; key: string; catalogPrice?: string | null };
 export type DraftPaymentMode = TenderInput['method'] | 'CREDIT' | 'SPLIT';
 export type PosDraft = {
+  returnMode?: boolean;
+  returnInvoiceId?: string;
+  returnInvoiceNumber?: string;
   cart: CartLine[];
   customerId: string;
   salesperson: string;
@@ -28,6 +31,9 @@ export function readDraft(key: string, warehouseId: string): PosDraft | null {
     const d = JSON.parse(raw) as PosDraft;
     if (
       !d ||
+      (d.returnMode !== undefined && typeof d.returnMode !== 'boolean') ||
+      (d.returnInvoiceId !== undefined && typeof d.returnInvoiceId !== 'string') ||
+      (d.returnInvoiceNumber !== undefined && typeof d.returnInvoiceNumber !== 'string') ||
       !Array.isArray(d.cart) ||
       d.cart.length > 300 ||
       !d.cart.every(
@@ -67,7 +73,7 @@ export function writeDraft(key: string, draft: PosDraft | null): boolean {
   if (!key) return false;
   try {
     if (draft?.pending && !FinalizePosCheckoutBody.safeParse(draft.pending).success) return false;
-    if (!draft || (!draft.cart.length && !draft.pending)) sessionStorage.removeItem(key);
+    if (!draft || (!draft.cart.length && !draft.pending && !(draft.returnMode && draft.returnInvoiceId))) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(draft));
     return true;
   } catch {
