@@ -155,20 +155,22 @@ export class PeriodEndService {
     return this.uow.run(async (tx) => {
       const found = await this.fiscal.getYear(tx, orgId, yearId);
       if (!found) throw AppError.notFound('Fiscal year');
-      const { year, periods } = found;
+      // Lock all periods in deterministic order; wait for postings/reopens already in flight.
+      for (const period of found.periods) {
+        if (!(await this.fiscal.lockPeriod(tx, orgId, period.id)))
+          throw AppError.notFound('Fiscal period');
+      }
+      const fresh = await this.fiscal.getYear(tx, orgId, yearId);
+      if (!fresh) throw AppError.notFound('Fiscal year');
+      const { year, periods } = fresh;
       if (year.status === 'CLOSED')
         throw AppError.conflict('INVALID_STATE', 'The fiscal year is already closed.');
-      if (periods.some((p) => p.status === 'OPEN'))
+      const locked = periods.find((p) => p.endDate === year.endDate);
+      if (!locked || locked.status !== 'SOFT_CLOSED' ||
+          periods.some((p) => p.id !== locked.id && p.status !== 'CLOSED'))
         throw AppError.conflict(
           'PERIODS_OPEN',
-          'Soft-close or close every period of the year before closing it.',
-        );
-      const last = periods.find((p) => p.endDate === year.endDate) ?? periods.at(-1)!;
-      const locked = await this.fiscal.lockPeriod(tx, orgId, last.id);
-      if (!locked || locked.status !== 'SOFT_CLOSED')
-        throw AppError.conflict(
-          'PERIODS_OPEN',
-          'The year-end period must be SOFT_CLOSED so the closing entry can be posted into it.',
+          'Close every earlier period and soft-close the year-end period before closing the year.',
         );
       const nets = (await this.reports.accountNets(tx, orgId, year.startDate, year.endDate)).filter(
         (r) => (r.account_type === 'REVENUE' || r.account_type === 'EXPENSE') && !d(r.net).isZero(),

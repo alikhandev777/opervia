@@ -16,6 +16,7 @@ import {
   toast,
 } from '@erp/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { problemMessage } from '../../../shared/forms.ts';
@@ -194,6 +195,22 @@ export function OrganizationSettingsPage() {
         title="Organization"
         description="Legal entity settings. Tax rules and jurisdiction settings arrive in later phases."
       />
+      <Card>
+        <CardHeader>
+          <CardTitle>Branding</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Workspace logo and interface style for your organization.
+          </p>
+          <Link
+            to="/organization/branding"
+            className="rounded-md border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"
+          >
+            Open branding
+          </Link>
+        </CardContent>
+      </Card>
       <AppearanceSettings />
       <Card>
         <CardHeader>

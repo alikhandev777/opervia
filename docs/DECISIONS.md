@@ -341,3 +341,9 @@ A fixed amount is in organization currency per base unit. Percentage reductions 
 Category selection uses the exact category assigned to a product. A category alone selects all active products in that category. With brands, it selects matching products in those brands. Any individually added products must also belong to the selected category.
 
 Editing only the terms keeps the existing product membership. Changing the selection resolves current active catalog products again. Update and delete require the version originally loaded. Overlap checks, changes to eligibility and the audit record share one transaction. Deleting a discount releases its date reservations and archives the schedule header for invoice references. Existing invoice line snapshots remain authoritative for history and returns. Migration 0024 recovers pre-existing brand and product selections from creation audits, with the saved product membership as the fallback.
+
+### Tenant workspace branding (2026-12-06)
+
+The UI bundles the Maritime and Woodland text fonts locally. Styles control typography and general-purpose table density in both color modes. The POS cart retains its dedicated sizing.
+
+An organization manager saves one shared style and optional logo per tenant. Every active member can read their workspace appearance. The signed-out screen uses Opervia, and each viewer keeps their own light or dark mode. Classic is the default for existing and new tenants. The browser fits PNG, JPEG and WebP uploads into a 320 by 160 pixel box and the API validates and re-encodes the PNG. PostgreSQL stores this bounded thumbnail with the style so backups, restores and versioned updates cover them together. The audit records the style, logo presence and version.

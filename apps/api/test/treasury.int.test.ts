@@ -64,6 +64,36 @@ describe('Phase 5 treasury, allocations, reconciliation, statements and year clo
     await t?.close();
   });
 
+  it('reconstructs closed AR and AP items before later payments and excludes later documents', async () => {
+    const isolated = await ownerSession(t.app, await provisionTenant(t.app, 'HISTARAP'));
+    const accounts = ok(await isolated.get<FinancialAccountList>('/financial-accounts')).items;
+    const bank = accounts.find((a) => a.code === 'BANK')!;
+    const customer = ok(await isolated.post<Customer>('/customers', { name: 'Historical AR' }));
+    const vendor = ok(await isolated.post<Vendor>('/vendors', { name: 'Historical AP' }));
+    const initial = '2026-01-01';
+    const later = '2026-01-02';
+    const opening = async (kind: 'AR' | 'AP', partyId: string, amount: string, businessDate: string, reference: string) =>
+      ok(await isolated.post<OpenItem>('/party-opening-balances', { kind, partyId, amount, businessDate, reference }, idem()));
+    const ar = await opening('AR', customer.id, '100', initial, 'AR-1');
+    const ap = await opening('AP', vendor.id, '70', initial, 'AP-1');
+    await opening('AR', customer.id, '30', later, 'AR-2');
+    const pay = async (direction: string, partyId: string, item: OpenItem, amount: string) =>
+      ok(await isolated.post<Payment>('/payments', { direction, partyId, financialAccountId: bank.id, businessDate: later, amount, allocations: [{ openItemId: item.id, amount }] }, idem()));
+    await pay('CUSTOMER_RECEIPT', customer.id, ar, '100');
+    await pay('VENDOR_PAYMENT', vendor.id, ap, '70');
+    for (const [kind, asOf, expected] of [
+      ['AR', initial, '100.00'], ['AP', initial, '70.00'],
+      ['AR', later, '30.00'], ['AP', later, '0.00'],
+    ] as const) {
+      const aging = ok(await isolated.get<AgingReport>(`/reports/aging?kind=${kind}&asOf=${asOf}`));
+      expect(m(aging.totals.total)).toBe(expected);
+    }
+    const statement = ok(await isolated.get<PartyStatement>(`/reports/party-statement?partyId=${customer.id}&kind=AR&fromDate=${initial}&toDate=${initial}`));
+    expect(m(statement.closingBalance)).toBe('100.00');
+    expect(m(statement.subledgerOutstanding)).toBe('100.00');
+    expect(statement.openItems.map((item) => item.id)).toEqual([ar.id]);
+  });
+
   it('pays, receives, settles, reconciles and reports from the posted GL', async () => {
     const accounts = ok(await s.get<FinancialAccountList>('/financial-accounts')).items;
     const fa = (code: string) => accounts.find((a) => a.code === code)!;
@@ -405,7 +435,7 @@ describe('Phase 5 treasury, allocations, reconciliation, statements and year clo
       ),
     );
     for (const p of fy.periods) {
-      const target = p.endDate === fy.endDate ? 'SOFT_CLOSED' : 'CLOSED';
+      const target = p.startDate === fy.startDate || p.endDate === fy.endDate ? 'SOFT_CLOSED' : 'CLOSED';
       ok(
         await s.post(`/fiscal-periods/${p.id}/close`, {
           targetStatus: target,
@@ -414,11 +444,24 @@ describe('Phase 5 treasury, allocations, reconciliation, statements and year clo
         }),
       );
     }
-    const closed = ok(
-      await s.post<FiscalYear>(`/fiscal-years/${fy.id}/close`, { reason: 'Year end' }),
-    );
+    const closeYear = () => s.post<FiscalYear>(`/fiscal-years/${fy.id}/close`, { reason: 'Year end' });
+    const premature = await closeYear();
+    expect(premature.status).toBe(409);
+    expect(premature.body).toMatchObject({ code: 'PERIODS_OPEN' });
+    const first = ok(await s.get<FiscalYearList>('/fiscal-years')).items.find((year) => year.id === fy.id)!
+      .periods.find((p) => p.startDate === fy.startDate)!;
+    ok(await s.post(`/fiscal-periods/${first.id}/close`, {
+      targetStatus: 'CLOSED', reason: 'Finalize first period', version: first.version,
+    }));
+    const attempts = await Promise.all([closeYear(), closeYear()]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+    const closed = ok(attempts.find((r) => r.status === 200)!);
     expect(closed.status).toBe('CLOSED');
     expect(closed.periods.every((p) => p.status === 'CLOSED')).toBe(true);
+    const closedPeriod = closed.periods[0]!;
+    expect((await s.post(`/fiscal-periods/${closedPeriod.id}/reopen`, {
+      reason: 'Attempt to reopen closed year', version: closedPeriod.version,
+    })).status).toBe(409);
     const plAfter = ok(
       await s.get<ProfitAndLoss>(
         `/reports/profit-and-loss?fromDate=${fy.startDate}&toDate=${fy.endDate}`,

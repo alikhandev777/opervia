@@ -1778,7 +1778,7 @@ export const useCreatePartyOpeningBalance = <TError = ErrorType<BadRequestRespon
 }
 
 /**
- * Requires every period to be SOFT_CLOSED or CLOSED; the year-end period must be SOFT_CLOSED. Posts one idempotent closing journal dated the year end (Dr revenue / Cr expense / net to RETAINED_EARNINGS), then closes the last period and the year.
+ * Requires every earlier period to be CLOSED and the year-end period to be SOFT_CLOSED. Posts a closing journal when there are balances to transfer to retained earnings, then closes the last period and the year. Periods in a closed year cannot be reopened.
  * @summary Close a fiscal year: transfer net profit to retained earnings and close every period
  */
 export const closeFiscalYear = async (id: string,
@@ -1832,7 +1832,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CloseFiscalYearMutationVariables = {id: string;data: CloseFiscalYearRequest}
 
     /**
- * Requires every period to be SOFT_CLOSED or CLOSED; the year-end period must be SOFT_CLOSED. Posts one idempotent closing journal dated the year end (Dr revenue / Cr expense / net to RETAINED_EARNINGS), then closes the last period and the year.
+ * Requires every earlier period to be CLOSED and the year-end period to be SOFT_CLOSED. Posts a closing journal when there are balances to transfer to retained earnings, then closes the last period and the year. Periods in a closed year cannot be reopened.
  * @summary Close a fiscal year: transfer net profit to retained earnings and close every period
  */
 export const useCloseFiscalYear = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,

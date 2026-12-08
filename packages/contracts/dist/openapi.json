@@ -1070,6 +1070,102 @@
         }
       }
     },
+    "/organization/branding": {
+      "get": {
+        "operationId": "getWorkspaceBranding",
+        "tags": [
+          "organization"
+        ],
+        "summary": "Read the signed-in viewer's active workspace appearance",
+        "description": "Available to every active member so the shell can display its tenant identity.",
+        "x-erp-scope": "user",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branding for the session's active organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceBranding"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWorkspaceBranding",
+        "tags": [
+          "organization"
+        ],
+        "summary": "Save the active organization's shared workspace appearance",
+        "x-erp-permissions": [
+          "organization.manage"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspaceBrandingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved workspace appearance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceBranding"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/branches": {
       "get": {
         "operationId": "listBranches",
@@ -12834,7 +12930,7 @@
           "accounting"
         ],
         "summary": "Close a fiscal year: transfer net profit to retained earnings and close every period",
-        "description": "Requires every period to be SOFT_CLOSED or CLOSED; the year-end period must be SOFT_CLOSED. Posts one idempotent closing journal dated the year end (Dr revenue / Cr expense / net to RETAINED_EARNINGS), then closes the last period and the year.",
+        "description": "Requires every earlier period to be CLOSED and the year-end period to be SOFT_CLOSED. Posts a closing journal when there are balances to transfer to retained earnings, then closes the last period and the year. Periods in a closed year cannot be reopened.",
         "x-erp-permissions": [
           "accounting.year_close",
           "journal.post_soft_closed"
@@ -16346,6 +16442,67 @@
           },
           "settings": {
             "$ref": "#/components/schemas/UpdateOrganizationSettings"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "WorkspaceStyle": {
+        "type": "string",
+        "enum": [
+          "classic",
+          "maritime",
+          "woodland"
+        ]
+      },
+      "WorkspaceBranding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organizationId",
+          "style",
+          "logoPng",
+          "version"
+        ],
+        "properties": {
+          "organizationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "style": {
+            "$ref": "#/components/schemas/WorkspaceStyle"
+          },
+          "logoPng": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Base64 PNG for the workspace logo, or null for Opervia.",
+            "maxLength": 349528
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "UpdateWorkspaceBrandingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "style",
+          "version"
+        ],
+        "properties": {
+          "style": {
+            "$ref": "#/components/schemas/WorkspaceStyle"
+          },
+          "logoPng": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A base64 PNG up to 320 by 160 pixels. Omit to keep the current logo or send null to remove it.",
+            "maxLength": 349528
           },
           "version": {
             "$ref": "#/components/schemas/Version"
@@ -27382,7 +27539,7 @@
       "AgingReport": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Current open-item outstanding bucketed by days past due at asOf.",
+        "description": "Open-item balances as of the selected business date, grouped by days past due on that date.",
         "required": [
           "kind",
           "asOf",

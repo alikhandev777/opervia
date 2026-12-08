@@ -200,7 +200,7 @@ export class FinancialReportsService {
       partyId: q.partyId,
     });
     const lines = this.lines(rows, opening, sign, fmt);
-    const items = await this.repo.outstanding(db, orgId, q.kind, q.partyId);
+    const items = await this.repo.outstanding(db, orgId, q.kind, q.toDate, q.partyId);
     return {
       partyId: party.id,
       partyCode: party.code,
@@ -226,7 +226,7 @@ export class FinancialReportsService {
 
   async aging(orgId: string, kind: 'AR' | 'AP', asOf: string): Promise<AgingReport> {
     const fmt = await this.fmt(orgId);
-    const rows = await this.repo.outstanding(this.uow.db, orgId, kind);
+    const rows = await this.repo.outstanding(this.uow.db, orgId, kind, asOf);
     type B = { current: D; d30: D; d60: D; d90: D; over: D; credit: D };
     const empty = (): B => ({
       current: ZERO,
@@ -470,7 +470,7 @@ export class FinancialReportsService {
     const gl = (await this.balanceAsOf(undefined, orgId, m.accountId, asOf)).times(
       kind === 'AR' ? 1 : -1,
     );
-    const sub = d(await this.repo.subledgerTotal(db, orgId, kind));
+    const sub = d(await this.repo.subledgerTotal(db, orgId, kind, asOf));
     return { gl, sub };
   }
 

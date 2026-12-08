@@ -82,6 +82,8 @@ paths:
     $ref: './features/roles/paths.yaml#/role'
   /organization:
     $ref: './features/organization/paths.yaml#/organization'
+  /organization/branding:
+    $ref: './features/organization/paths.yaml#/branding'
   /branches:
     $ref: './features/organization/paths.yaml#/branches'
   /branches/{id}:

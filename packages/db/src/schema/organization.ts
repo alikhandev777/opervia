@@ -75,6 +75,26 @@ export const organizationSettings = pgTable(
   ],
 );
 
+/** One workspace identity per tenant. Unconfigured tenants use the classic appearance. */
+export const organizationBranding = pgTable(
+  'organization_branding',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    style: text('style', { enum: ['classic', 'maritime', 'woodland'] })
+      .notNull()
+      .default('classic'),
+    logoPng: text('logo_png'),
+    version: version(),
+  },
+  (t) => [
+    check('org_branding_style_chk', sql`${t.style} in ('classic', 'maritime', 'woodland')`),
+    check('org_branding_logo_chk', sql`length(${t.logoPng}) between 1 and 349528`),
+    check('org_branding_version_chk', sql`${t.version} >= 1`),
+  ],
+);
+
 const CODE_CHECK = `'^[A-Z0-9][A-Z0-9_-]{0,31}$'`;
 const STATUS_CHECK = `('ACTIVE', 'INACTIVE')`;
 

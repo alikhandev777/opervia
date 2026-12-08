@@ -562,6 +562,14 @@ export class InventoryRepository {
     return new Map(rows.map((r) => [r.variantId, r.quantity]));
   }
 
+  async totalValueAsOf(db: Db, orgId: string, asOf: string): Promise<string> {
+    const [row] = await db
+      .select({ value: sql<string>`coalesce(sum(${stockMovements.value}), 0)::text` })
+      .from(stockMovements)
+      .where(and(eq(stockMovements.orgId, orgId), lte(stockMovements.businessDate, asOf)));
+    return row?.value ?? '0';
+  }
+
   async totalValue(db: Database | TransactionContext, orgId: string): Promise<string> {
     const [row] = await db
       .select({ value: sql<string>`coalesce(sum(${valuationBalances.value}), 0)::text` })

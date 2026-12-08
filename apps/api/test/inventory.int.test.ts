@@ -5,6 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
+  CloseChecklist,
+  FiscalYearList,
   InventoryItemList,
   Product,
   StockAdjustment,
@@ -93,6 +95,15 @@ describe('Inventory documents', () => {
     expect(postedOpening.status).toBe('POSTED');
     expect(postedOpening.journalEntryId).not.toBeNull();
     expect(await stock(wh1)).toEqual({ quantity: '10', value: '50.00' });
+
+    // A later opening must not appear on the previous month's close checklist.
+    const years = ok(await s.get<FiscalYearList>('/fiscal-years')).items;
+    const july = years.flatMap((year) => year.periods).find((p) => p.endDate === '2026-07-31')!;
+    const historical = ok(await s.get<CloseChecklist>(`/reports/close-checklist?periodId=${july.id}`));
+    expect(historical.checks.find((check) => check.code === 'STOCK_TO_GL')).toMatchObject({
+      status: 'PASS',
+      detail: 'GL 0.00 vs stock valuation 0.00.',
+    });
 
     // Two losses of 6 race for 10 units: exactly one posts, never negative stock.
     const [a, b] = [await adjust('ADJUSTMENT', wh1, '-6'), await adjust('ADJUSTMENT', wh1, '-6')];

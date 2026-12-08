@@ -74,6 +74,11 @@ export class InventoryEngine {
     return this.repository.totalValue(db, orgId);
   }
 
+  /** Historical perpetual value uses signed movements, never today's valuation balance. */
+  totalValueAsOf(db: Parameters<InventoryRepository['totalValueAsOf']>[0], orgId: string, asOf: string) {
+    return this.repository.totalValueAsOf(db, orgId, asOf);
+  }
+
   ensureLot(
     tx: TransactionContext,
     orgId: string,

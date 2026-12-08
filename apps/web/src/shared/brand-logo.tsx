@@ -1,9 +1,24 @@
+import { logoSource } from './workspace-branding.ts';
+
 interface BrandLogoProps {
   className?: string;
+  logoPng?: string | null;
+  name?: string;
   darkBackground?: boolean;
 }
 
-export function BrandLogo({ className, darkBackground = false }: BrandLogoProps) {
+export function BrandLogo({ className, darkBackground = false, logoPng, name }: BrandLogoProps) {
+  if (logoPng) {
+    return (
+      <span className={className}>
+        <img
+          alt={name ?? 'Organization logo'}
+          className="h-14 w-full rounded-md bg-white object-contain p-1.5"
+          src={logoSource(logoPng)}
+        />
+      </span>
+    );
+  }
   if (darkBackground) {
     return (
       <span className={className}>

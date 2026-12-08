@@ -96,6 +96,10 @@ export class FiscalCalendarService {
       // FOR UPDATE conflicts with the FOR SHARE lock every posting takes on its period.
       const period = await this.repository.lockPeriod(tx, auth.organizationId, periodId);
       if (!period) throw AppError.notFound('Fiscal period');
+      const year = await this.repository.getYear(tx, auth.organizationId, period.fiscalYearId);
+      if (!year) throw AppError.notFound('Fiscal year');
+      if (year.year.status === 'CLOSED')
+        throw AppError.conflict('FISCAL_YEAR_CLOSED', 'A period in a closed fiscal year cannot be reopened or changed.');
       const allowed =
         target === 'OPEN'
           ? period.status !== 'OPEN'

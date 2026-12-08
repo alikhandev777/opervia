@@ -221,7 +221,7 @@ export const GetAgingReportResponse = zod.strictObject({
   "credit": zod.string().regex(getAgingReportResponseTotalsCreditRegExp).describe('Unapplied credits/advances (negative items).'),
   "total": zod.string().regex(getAgingReportResponseTotalsTotalRegExp).describe('Monetary amount as an exact decimal string, e.g. "1250.50". Never a JSON number.')
 })
-}).describe('Current open-item outstanding bucketed by days past due at asOf.')
+}).describe('Open-item balances as of the selected business date, grouped by days past due on that date.')
 
 /**
  * @summary Profit and loss from posted GL

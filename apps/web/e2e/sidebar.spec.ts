@@ -80,12 +80,13 @@ test('workspace context stays available outside the sidebar', async ({ page }) =
   await expect(branch).toBeVisible();
   const originalBranch = await branch.innerText();
   await branch.focus();
-  await page.keyboard.press('ArrowDown');
-  const list = page.getByRole('listbox');
-  await expect(list).toBeVisible();
+  await expect(branch).toBeFocused();
   await expect(branch).toHaveCSS('outline-style', 'none');
   const primary = await branch.evaluate((el) => getComputedStyle(el).getPropertyValue('--primary').trim());
   await expect(branch).toHaveCSS('border-top-color', primary);
+  await page.keyboard.press('ArrowDown');
+  const list = page.getByRole('listbox');
+  await expect(list).toBeVisible();
   await list.getByRole('option', { name: 'MAIN · Main branch', exact: true }).click();
   await expect(branch).toHaveText('MAIN · Main branch');
   await branch.click();

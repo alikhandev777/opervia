@@ -27,6 +27,7 @@ import {
   Monitor,
   Package,
   PackageCheck,
+  Palette,
   Receipt,
   Scale,
   Settings,
@@ -80,7 +81,12 @@ const NAV: NavGroup[] = [
         icon: Tags,
         permission: 'catalog.read',
       },
-      { to: '/catalog/discounts', label: 'Discounts', icon: BadgePercent, permission: 'catalog.read' },
+      {
+        to: '/catalog/discounts',
+        label: 'Discounts',
+        icon: BadgePercent,
+        permission: 'catalog.read',
+      },
       {
         to: '/catalog/setup',
         label: 'Catalog setup',
@@ -261,6 +267,12 @@ const NAV: NavGroup[] = [
         icon: Settings,
         permission: 'organization.read',
         exact: true,
+      },
+      {
+        to: '/organization/branding',
+        label: 'Branding',
+        icon: Palette,
+        permission: 'organization.read',
       },
       {
         to: '/organization/locations',

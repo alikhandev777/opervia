@@ -11,6 +11,8 @@ import {
   TenantSettingsService,
 } from '../../../core/tenancy/tenant-settings.service.ts';
 
+import { historicalOpenItems } from '../../accounting/public.ts';
+
 type ReportId = ReportTable['reportId'];
 type Row = Record<string, string | null>;
 type Param = ReportDefinition['parameters'][number];
@@ -587,7 +589,7 @@ const DEFINITIONS: Definition[] = [
     permission: 'reports.financial.read',
     parameters: ['asOf'],
     scope: (c) =>
-      `GL balances on ${c.asOf} (sign-adjusted to each subledger) against subledgers on the same date where dated (inventory, payroll, commission, advances) or current open items (AR, AP). Differences are flagged, never adjusted.`,
+      `GL balances on ${c.asOf} (sign-adjusted to each subledger) against subledgers at the selected date. Differences are flagged, never adjusted.`,
     columns: () => [
       { key: 'area', label: 'Area', type: 'text' },
       { key: 'gl', label: 'GL balance', type: 'money', total: 'none' },
@@ -605,10 +607,11 @@ const DEFINITIONS: Definition[] = [
           and m.mapping_key in ('INVENTORY', 'ACCOUNTS_RECEIVABLE', 'ACCOUNTS_PAYABLE', 'SALARY_PAYABLE', 'COMMISSION_PAYABLE', 'EMPLOYEE_ADVANCES')
           and (e.id is null or (e.status = 'POSTED' and e.business_date <= ${c.asOf}))
         group by m.mapping_key),
+      historical_items as (${historicalOpenItems(c.orgId, c.asOf)}),
       sub as (
         select 'INVENTORY' as k, coalesce((select sum(value) from stock_movements where org_id = ${c.orgId} and business_date <= ${c.asOf}), 0) as v
-        union all select 'ACCOUNTS_RECEIVABLE', coalesce((select sum(original_amount - settled_amount) from open_items where org_id = ${c.orgId} and kind = 'AR'), 0)
-        union all select 'ACCOUNTS_PAYABLE', coalesce((select sum(original_amount - settled_amount) from open_items where org_id = ${c.orgId} and kind = 'AP'), 0)
+        union all select 'ACCOUNTS_RECEIVABLE', coalesce((select sum(historical_outstanding) from historical_items where kind = 'AR'), 0)
+        union all select 'ACCOUNTS_PAYABLE', coalesce((select sum(historical_outstanding) from historical_items where kind = 'AP'), 0)
         union all select 'SALARY_PAYABLE', coalesce((
           select sum(x.net) from payroll_run_employees x join payroll_runs r on r.org_id = x.org_id and r.id = x.run_id
           where x.org_id = ${c.orgId} and r.status = 'APPROVED' and r.period_end <= ${c.asOf}), 0)

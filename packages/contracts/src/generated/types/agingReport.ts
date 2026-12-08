@@ -19,7 +19,7 @@ import type { AgingRow } from './agingRow.ts';
 import type { BusinessDate } from './businessDate.ts';
 
 /**
- * Current open-item outstanding bucketed by days past due at asOf.
+ * Open-item balances as of the selected business date, grouped by days past due on that date.
  */
 export interface AgingReport {
   kind: AgingReportKind;

@@ -59,12 +59,11 @@ export class CloseChecklistService {
       checks.push({
         code: `${kind}_SUBLEDGER`,
         label: `${kind === 'AR' ? 'Receivables' : 'Payables'} control account agrees to open items`,
-        // The subledger is current; a difference can be later activity, so it is a review item.
         status: diff.isZero() ? 'PASS' : 'WARN',
         detail: `GL ${fmt(r.gl)} vs open items ${fmt(r.sub)} (difference ${fmt(diff)}).`,
       });
     }
-    const stock = d(await this.inventory.totalValue(this.uow.db, orgId));
+    const stock = d(await this.inventory.totalValueAsOf(this.uow.db, orgId, end));
     const inventoryGl = await this.reports.mappedBalance(orgId, 'INVENTORY', end);
     if (inventoryGl) {
       const diff = inventoryGl.minus(stock);

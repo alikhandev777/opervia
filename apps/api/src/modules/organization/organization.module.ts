@@ -7,12 +7,17 @@ import type {
   RegisterList,
   Warehouse,
   WarehouseList,
+  WorkspaceBranding,
 } from '@erp/contracts';
 import { ContractInput } from '../../core/contract/contract-input.decorator.ts';
 import { ContractRoute } from '../../core/contract/contract-route.decorator.ts';
 import type { OperationInput } from '../../core/contract/contract-types.ts';
 import { pageRequest } from '../../core/http/pagination.ts';
-import { CurrentAuth, type OrgAuthContext } from '../../core/security/auth-context.ts';
+import {
+  CurrentAuth,
+  type AuthContext,
+  type OrgAuthContext,
+} from '../../core/security/auth-context.ts';
 import { AccountingModule } from '../accounting/public.ts';
 import { CatalogModule } from '../catalog/public.ts';
 import { PartiesModule } from '../parties/public.ts';
@@ -20,6 +25,7 @@ import { TreasuryModule } from '../treasury/public.ts';
 import { HrModule } from '../hr/public.ts';
 import { RolesModule } from '../roles/public.ts';
 import { UsersModule } from '../users/public.ts';
+import { BrandingService } from './application/branding.service.ts';
 import { OrganizationService } from './application/organization.service.ts';
 import { TenantProvisioningService } from './application/tenant-provisioning.service.ts';
 import { OrganizationRepository } from './infrastructure/organization.repository.ts';
@@ -31,7 +37,26 @@ const filters = (q: { status?: 'ACTIVE' | 'INACTIVE'; branchId?: string }) => ({
 
 @Controller()
 export class OrganizationController {
-  constructor(private readonly organization: OrganizationService) {}
+  constructor(
+    private readonly organization: OrganizationService,
+    private readonly branding: BrandingService,
+  ) {}
+
+  @ContractRoute('getWorkspaceBranding')
+  getBranding(
+    @CurrentAuth() auth: AuthContext,
+    @ContractInput() _input: OperationInput<'getWorkspaceBranding'>,
+  ): Promise<WorkspaceBranding> {
+    return this.branding.get(auth);
+  }
+
+  @ContractRoute('updateWorkspaceBranding')
+  updateBranding(
+    @CurrentAuth() auth: OrgAuthContext,
+    @ContractInput() input: OperationInput<'updateWorkspaceBranding'>,
+  ): Promise<WorkspaceBranding> {
+    return this.branding.save(auth, input.body);
+  }
 
   @ContractRoute('getOrganization')
   getOrganization(@CurrentAuth() auth: OrgAuthContext): Promise<Organization> {
@@ -154,7 +179,12 @@ export class OrganizationController {
     HrModule,
   ],
   controllers: [OrganizationController],
-  providers: [OrganizationRepository, OrganizationService, TenantProvisioningService],
+  providers: [
+    OrganizationRepository,
+    OrganizationService,
+    BrandingService,
+    TenantProvisioningService,
+  ],
   exports: [OrganizationRepository, TenantProvisioningService],
 })
 export class OrganizationModule {}

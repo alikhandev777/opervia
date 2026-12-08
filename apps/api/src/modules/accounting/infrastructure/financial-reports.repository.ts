@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Database, TransactionContext } from '@erp/db';
 import { sql, type SQL } from 'drizzle-orm';
+import { historicalOpenItems } from './historical-open-items.ts';
 
 type Db = Database | TransactionContext;
 
@@ -164,25 +165,24 @@ export class FinancialReportsRepository {
     return r.rows;
   }
 
-  async outstanding(db: Db, orgId: string, kind: 'AR' | 'AP', partyId?: string) {
+  async outstanding(db: Db, orgId: string, kind: 'AR' | 'AP', asOf: string, partyId?: string) {
     const r = await db.execute<OutstandingRow>(sql`
       select o.id, o.party_id, p.code as party_code, p.name as party_name, o.document_number,
              o.document_date::text as document_date, o.due_date::text as due_date,
              o.original_amount::text as original_amount,
-             (o.original_amount - o.settled_amount)::text as outstanding
-      from open_items o
+             o.historical_outstanding::text as outstanding
+      from (${historicalOpenItems(orgId, asOf)}) o
       join parties p on p.org_id = o.org_id and p.id = o.party_id
-      where o.org_id = ${orgId} and o.kind = ${kind} and o.status = 'OPEN'
-        and o.original_amount <> o.settled_amount
+      where o.kind = ${kind} and o.historical_outstanding <> 0
         ${partyId ? sql`and o.party_id = ${partyId}` : sql``}
       order by p.name, p.id, o.due_date, o.id`);
     return r.rows;
   }
 
-  async subledgerTotal(db: Db, orgId: string, kind: 'AR' | 'AP'): Promise<string> {
+  async subledgerTotal(db: Db, orgId: string, kind: 'AR' | 'AP', asOf: string): Promise<string> {
     const r = await db.execute<{ total: string }>(sql`
-      select coalesce(sum(original_amount - settled_amount), 0)::text as total
-      from open_items where org_id = ${orgId} and kind = ${kind}`);
+      select coalesce(sum(historical_outstanding), 0)::text as total
+      from (${historicalOpenItems(orgId, asOf)}) o where kind = ${kind}`);
     return r.rows[0]?.total ?? '0';
   }
 

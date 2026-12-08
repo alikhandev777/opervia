@@ -15,7 +15,8 @@
  */
 import {
   EntityStatus,
-  RoundingMode
+  RoundingMode,
+  WorkspaceStyle
 } from '@erp/contracts';
 import type {
   Branch,
@@ -28,8 +29,10 @@ import type {
   RegisterList,
   UpdateLocationRequest,
   UpdateOrganizationRequest,
+  UpdateWorkspaceBrandingRequest,
   Warehouse,
-  WarehouseList
+  WarehouseList,
+  WorkspaceBranding
 } from '@erp/contracts';
 
 import {
@@ -50,6 +53,10 @@ import type {
 export const getGetOrganizationResponseMock = (overrideResponse: Partial<Extract<Organization, object>> = {}): Organization => ({id: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), baseCurrency: faker.helpers.fromRegExp("^[A-Z]{3}$"), timezone: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(Object.values(EntityStatus)), settings: {currencyMinorUnits: faker.number.int({min: 0, max: 4}), roundingMode: faker.helpers.arrayElement(Object.values(RoundingMode)), fiscalYearStartMonth: faker.number.int({min: 1, max: 12}), locale: faker.helpers.fromRegExp("^[a-z]{2}(-[A-Z]{2})?$")}, version: faker.number.int({min: 1}), ...overrideResponse})
 
 export const getUpdateOrganizationResponseMock = (overrideResponse: Partial<Extract<Organization, object>> = {}): Organization => ({id: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), baseCurrency: faker.helpers.fromRegExp("^[A-Z]{3}$"), timezone: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(Object.values(EntityStatus)), settings: {currencyMinorUnits: faker.number.int({min: 0, max: 4}), roundingMode: faker.helpers.arrayElement(Object.values(RoundingMode)), fiscalYearStartMonth: faker.number.int({min: 1, max: 12}), locale: faker.helpers.fromRegExp("^[a-z]{2}(-[A-Z]{2})?$")}, version: faker.number.int({min: 1}), ...overrideResponse})
+
+export const getGetWorkspaceBrandingResponseMock = (overrideResponse: Partial<Extract<WorkspaceBranding, object>> = {}): WorkspaceBranding => ({organizationId: faker.string.uuid(), style: faker.helpers.arrayElement(Object.values(WorkspaceStyle)), logoPng: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 349528}}), null]), version: faker.number.int({min: 1}), ...overrideResponse})
+
+export const getUpdateWorkspaceBrandingResponseMock = (overrideResponse: Partial<Extract<WorkspaceBranding, object>> = {}): WorkspaceBranding => ({organizationId: faker.string.uuid(), style: faker.helpers.arrayElement(Object.values(WorkspaceStyle)), logoPng: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 349528}}), null]), version: faker.number.int({min: 1}), ...overrideResponse})
 
 export const getListBranchesResponseMock = (overrideResponse: Partial<Extract<BranchList, object>> = {}): BranchList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), code: faker.helpers.fromRegExp("^[A-Z0-9][A-Z0-9_-]{0,31}$"), name: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(Object.values(EntityStatus)), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', version: faker.number.int({min: 1})})), page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
 
@@ -95,6 +102,30 @@ export const getUpdateOrganizationMockHandler = (overrideResponse?: Organization
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUpdateOrganizationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetWorkspaceBrandingMockHandler = (overrideResponse?: WorkspaceBranding | ((info: Parameters<HttpResponseResolver>[0]) => Promise<WorkspaceBranding> | WorkspaceBranding), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/organization/branding', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetWorkspaceBrandingResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateWorkspaceBrandingMockHandler = (overrideResponse?: WorkspaceBranding | ((info: Parameters<HttpResponseResolver<PathParams, UpdateWorkspaceBrandingRequest>>[0]) => Promise<WorkspaceBranding> | WorkspaceBranding), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, UpdateWorkspaceBrandingRequest>('/api/v1/organization/branding', async (info: Parameters<HttpResponseResolver<PathParams, UpdateWorkspaceBrandingRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateWorkspaceBrandingResponseMock(),
       { status: 200
       })
   }, options)
@@ -246,6 +277,8 @@ export const getUpdateRegisterMockHandler = (overrideResponse?: Register | ((inf
 export const getOrganizationMock = () => [
   getGetOrganizationMockHandler(),
   getUpdateOrganizationMockHandler(),
+  getGetWorkspaceBrandingMockHandler(),
+  getUpdateWorkspaceBrandingMockHandler(),
   getListBranchesMockHandler(),
   getCreateBranchMockHandler(),
   getGetBranchMockHandler(),

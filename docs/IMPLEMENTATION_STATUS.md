@@ -329,3 +329,9 @@ Added optional warehouse-based quote/checkout, held cart and cash refund flows w
 - F1/F6 lookup now supports independent barcode/SKU substring (including suffix), name/description and exact displayed retail price filters. Filters combine with the global query on the same variant before server pagination; partial matches never auto-select a packaging unit. Existing price sorting is within a fetched product page. Exact scanner checkout and F6 stock permission behavior remain unchanged.
 - The compact payment panel exposes keyboard-accessible Cash, Card, Credit, Bank, Wallet and Split modes before F10. Single paid modes require full payment; split can include a permitted customer credit remainder. Full credit produces no tender and requires customer selection and permission; noncash records require a confirmed reference. No external payment capture is added. Checkout still requotes and enforces all server checks.
 - New optional OpenAPI listProducts query parameters require regeneration. No migration or dependency changes. PostgreSQL and browser regression cases added; architecture, syntax and YAML parsing verified locally, full typecheck, runtime and viewport tests pending.
+
+### Tenant branding (2026-12-06)
+
+The style gallery displays a sample inventory view using the saved style's heading and body fonts, panel shapes and table spacing.
+
+Organization settings now link to a Branding page. The signed-in shell uses the tenant's saved logo and one of three styles in light or dark mode. Migration 0025 adds the versioned organization branding table. The API validates logo content, restricts edits to organization managers and records changes in the audit trail. PostgreSQL identity and tenancy tests cover isolated defaults, access checks, invalid uploads and concurrent saves. Chrome exercised logo upload, discard, persistence, dark mode, mobile layout, restore and sign-out.

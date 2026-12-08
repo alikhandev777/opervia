@@ -441,3 +441,61 @@ register:
         $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
       '500':
         $ref: '../../shared/responses.yaml#/InternalError'
+
+branding:
+  get:
+    operationId: getWorkspaceBranding
+    tags: [organization]
+    summary: Read the signed-in viewer's active workspace appearance
+    description: Available to every active member so the shell can display its tenant identity.
+    x-erp-scope: user
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Branding for the session's active organization.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/WorkspaceBranding'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+  patch:
+    operationId: updateWorkspaceBranding
+    tags: [organization]
+    summary: Save the active organization's shared workspace appearance
+    x-erp-permissions: [organization.manage]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateWorkspaceBrandingRequest'
+    responses:
+      '200':
+        description: Saved workspace appearance.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/WorkspaceBranding'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'

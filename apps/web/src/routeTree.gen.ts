@@ -40,6 +40,7 @@ import { Route as AppHrEmployeesRouteImport } from './routes/_app/hr/employees'
 import { Route as AppHrLeaveRouteImport } from './routes/_app/hr/leave'
 import { Route as AppHrSetupRouteImport } from './routes/_app/hr/setup'
 import { Route as AppOrganizationIndexRouteImport } from './routes/_app/organization/index'
+import { Route as AppOrganizationBrandingRouteImport } from './routes/_app/organization/branding'
 import { Route as AppOrganizationLocationsRouteImport } from './routes/_app/organization/locations'
 import { Route as AppPartiesCreditTermsRouteImport } from './routes/_app/parties/credit-terms'
 import { Route as AppPartiesCustomersRouteImport } from './routes/_app/parties/customers'
@@ -215,6 +216,11 @@ const AppOrganizationIndexRoute = AppOrganizationIndexRouteImport.update({
   path: '/organization/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppOrganizationBrandingRoute = AppOrganizationBrandingRouteImport.update({
+  id: '/organization/branding',
+  path: '/organization/branding',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOrganizationLocationsRoute =
   AppOrganizationLocationsRouteImport.update({
     id: '/organization/locations',
@@ -350,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/hr/employees': typeof AppHrEmployeesRoute
   '/hr/leave': typeof AppHrLeaveRoute
   '/hr/setup': typeof AppHrSetupRoute
+  '/organization/branding': typeof AppOrganizationBrandingRoute
   '/organization/locations': typeof AppOrganizationLocationsRoute
   '/parties/credit-terms': typeof AppPartiesCreditTermsRoute
   '/parties/customers': typeof AppPartiesCustomersRoute
@@ -402,6 +409,7 @@ export interface FileRoutesByTo {
   '/hr/employees': typeof AppHrEmployeesRoute
   '/hr/leave': typeof AppHrLeaveRoute
   '/hr/setup': typeof AppHrSetupRoute
+  '/organization/branding': typeof AppOrganizationBrandingRoute
   '/organization/locations': typeof AppOrganizationLocationsRoute
   '/parties/credit-terms': typeof AppPartiesCreditTermsRoute
   '/parties/customers': typeof AppPartiesCustomersRoute
@@ -456,6 +464,7 @@ export interface FileRoutesById {
   '/_app/hr/employees': typeof AppHrEmployeesRoute
   '/_app/hr/leave': typeof AppHrLeaveRoute
   '/_app/hr/setup': typeof AppHrSetupRoute
+  '/_app/organization/branding': typeof AppOrganizationBrandingRoute
   '/_app/organization/locations': typeof AppOrganizationLocationsRoute
   '/_app/parties/credit-terms': typeof AppPartiesCreditTermsRoute
   '/_app/parties/customers': typeof AppPartiesCustomersRoute
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | '/hr/employees'
     | '/hr/leave'
     | '/hr/setup'
+    | '/organization/branding'
     | '/organization/locations'
     | '/parties/credit-terms'
     | '/parties/customers'
@@ -562,6 +572,7 @@ export interface FileRouteTypes {
     | '/hr/employees'
     | '/hr/leave'
     | '/hr/setup'
+    | '/organization/branding'
     | '/organization/locations'
     | '/parties/credit-terms'
     | '/parties/customers'
@@ -615,6 +626,7 @@ export interface FileRouteTypes {
     | '/_app/hr/employees'
     | '/_app/hr/leave'
     | '/_app/hr/setup'
+    | '/_app/organization/branding'
     | '/_app/organization/locations'
     | '/_app/parties/credit-terms'
     | '/_app/parties/customers'
@@ -862,6 +874,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOrganizationIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/organization/branding': {
+      id: '/_app/organization/branding'
+      path: '/organization/branding'
+      fullPath: '/organization/branding'
+      preLoaderRoute: typeof AppOrganizationBrandingRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/organization/locations': {
       id: '/_app/organization/locations'
       path: '/organization/locations'
@@ -1034,6 +1053,7 @@ interface AppRouteChildren {
   AppHrEmployeesRoute: typeof AppHrEmployeesRoute
   AppHrLeaveRoute: typeof AppHrLeaveRoute
   AppHrSetupRoute: typeof AppHrSetupRoute
+  AppOrganizationBrandingRoute: typeof AppOrganizationBrandingRoute
   AppOrganizationLocationsRoute: typeof AppOrganizationLocationsRoute
   AppPartiesCreditTermsRoute: typeof AppPartiesCreditTermsRoute
   AppPartiesCustomersRoute: typeof AppPartiesCustomersRoute
@@ -1086,6 +1106,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppHrEmployeesRoute: AppHrEmployeesRoute,
   AppHrLeaveRoute: AppHrLeaveRoute,
   AppHrSetupRoute: AppHrSetupRoute,
+  AppOrganizationBrandingRoute: AppOrganizationBrandingRoute,
   AppOrganizationLocationsRoute: AppOrganizationLocationsRoute,
   AppPartiesCreditTermsRoute: AppPartiesCreditTermsRoute,
   AppPartiesCustomersRoute: AppPartiesCustomersRoute,

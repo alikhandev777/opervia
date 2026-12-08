@@ -114,6 +114,12 @@ scripts/             contract generation, drift check, architecture check, local
 
 Catalog > Discounts lets price managers create, edit and delete fixed or percentage POS discounts. Search the discount schedule by any part of a discount name. Choose products, brands or a category. Choose both a brand and a category to discount their intersection. Start and end dates are inclusive. Deleting releases the selected products for other discounts and preserves posted bills. Apply migrations through `0024_discount_management` before starting the updated API.
 
+## Workspace branding
+
+Classic uses the familiar system sans-serif layout. Maritime uses Barlow Semi Condensed, flat panels and compact table rows. Woodland pairs Source Sans 3 with serif headings, gently raised panels and roomier tables. The style picker previews the same typography and spacing used in the workspace.
+
+Open **Organization → Settings → Open branding** to preview the workspace styles or upload a tenant logo. Organization managers can save a shared appearance or restore the Opervia logo. The signed-in sidebar and browser tab display the saved logo. Each browser can switch between light and dark mode in Settings.
+
 ## Release rehearsal
 
 Run `pnpm test:load` with the local PostgreSQL service running to exercise 20 register shifts and restore the resulting synthetic database. Run `pnpm db:backup` for a logical snapshot and `pnpm db:restore-drill` to validate the newest snapshot on the configured drill server. Build, deployment, recovery and acceptance procedures are in [the release runbook](docs/RELEASE_RUNBOOK.md).

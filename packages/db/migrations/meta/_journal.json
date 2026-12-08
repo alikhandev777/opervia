@@ -176,6 +176,13 @@
       "when": 1796488002009,
       "tag": "0024_discount_management",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796580782363,
+      "tag": "0025_organization_branding",
+      "breakpoints": true
     }
   ]
 }

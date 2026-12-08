@@ -120,7 +120,7 @@ export class PostingService {
         `No fiscal period covers ${entry.businessDate}.`,
       );
     }
-    if (period.status === 'CLOSED') {
+    if (period.status === 'CLOSED' || period.fiscalYearStatus === 'CLOSED') {
       throw AppError.unprocessable(
         'PERIOD_CLOSED',
         `The fiscal period containing ${entry.businessDate} is closed.`,
@@ -393,7 +393,7 @@ export class PostingService {
     const period = await this.fiscal.periodForDate(tx, orgId, businessDate);
     if (!period)
       throw AppError.unprocessable('PERIOD_NOT_FOUND', `No fiscal period covers ${businessDate}.`);
-    if (period.status === 'CLOSED') {
+    if (period.status === 'CLOSED' || period.fiscalYearStatus === 'CLOSED') {
       throw AppError.unprocessable(
         'PERIOD_CLOSED',
         `The fiscal period containing ${businessDate} is closed.`,

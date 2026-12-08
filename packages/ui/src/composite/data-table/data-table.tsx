@@ -145,7 +145,7 @@ export function DataTable<T extends RowData>({
                       <td
                         key={cell.id}
                         className={cn(
-                          'px-3 py-2 align-middle',
+                          'px-3 py-(--table-cell-padding) align-middle',
                           alignClass[col?.align ?? 'left'],
                           col?.className,
                         )}

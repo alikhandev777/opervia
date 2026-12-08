@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   branches,
   organizationMemberships,
+  organizationBranding,
   organizationSettings,
   organizations,
   userRoleAssignments,
@@ -31,6 +32,32 @@ export class OrganizationRepository {
       .where(eq(organizations.id, orgId));
     const [row] = await (forUpdate ? query.for('update', { of: organizationSettings }) : query);
     return row ?? null;
+  }
+
+  async getBranding(db: Db, orgId: string) {
+    const [row] = await db
+      .select()
+      .from(organizationBranding)
+      .where(eq(organizationBranding.orgId, orgId));
+    return row;
+  }
+
+  async saveBranding(
+    tx: TransactionContext,
+    orgId: string,
+    version: number,
+    patch: {
+      style: typeof organizationBranding.$inferSelect.style;
+      logoPng?: string | null;
+    },
+  ) {
+    await tx.insert(organizationBranding).values({ orgId }).onConflictDoNothing();
+    const [row] = await tx
+      .update(organizationBranding)
+      .set({ ...patch, version: sql`${organizationBranding.version} + 1` })
+      .where(and(eq(organizationBranding.orgId, orgId), eq(organizationBranding.version, version)))
+      .returning();
+    return row;
   }
 
   async findByCode(db: Db, code: string) {

@@ -3,11 +3,18 @@
  * All brand values live in CSS variables so the theme can be swapped without code changes.
  * Zinc workspace neutrals with a primary-teal light sidebar and dark green dark sidebar.
  */
+@import '@fontsource/barlow-semi-condensed/latin-400.css';
+@import '@fontsource/barlow-semi-condensed/latin-500.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-700.css';
+@import '@fontsource-variable/source-sans-3/wght.css';
+
 @source "../";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
+:root,
+[data-workspace-style='classic'] {
   --radius: 0.5rem;
   --background: oklch(0.985 0 0);
   --foreground: oklch(0.21 0.006 285.885);
@@ -38,11 +45,17 @@
   --warning-foreground: oklch(0.25 0.04 70);
   --destructive: oklch(0.56 0.2 27);
   --destructive-foreground: oklch(0.99 0 0);
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --workspace-font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --heading-font: var(--workspace-font);
+  --heading-weight: 600;
+  --heading-spacing: -0.025em;
+  --panel-shadow: var(--shadow-sm);
+  --table-cell-padding: 0.5rem;
   --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, monospace;
 }
 
-.dark {
+.dark,
+.dark [data-workspace-style='classic'] {
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
@@ -71,6 +84,94 @@
   --warning-foreground: oklch(0.2 0.03 70);
   --destructive: oklch(0.65 0.19 27);
   --destructive-foreground: oklch(0.99 0 0);
+}
+
+/* Workspace styles apply equally to the shell, portal content and settings previews. */
+[data-workspace-style='maritime'] {
+  --workspace-font: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  --heading-font: var(--workspace-font);
+  --heading-weight: 700;
+  --heading-spacing: 0.005em;
+  --panel-shadow: none;
+  --table-cell-padding: 0.375rem;
+  --radius: 0.25rem;
+  --background: #f1f5f9;
+  --foreground: #172b42;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --muted: #e7eef5;
+  --muted-foreground: #4d6177;
+  --border: #cbd7e2;
+  --input: #a9bbcc;
+  --primary: #245782;
+  --primary-foreground: #fff;
+  --ring: #3878a8;
+  --sidebar: #152e46;
+  --sidebar-hover: #23435e;
+  --sidebar-active: #345d7e;
+  --sidebar-icon: #bbdaed;
+  --sidebar-border: #36546b;
+  --sidebar-control: #203c54;
+  --sidebar-muted-foreground: #d0dfeb;
+}
+[data-workspace-style='woodland'] {
+  --workspace-font: 'Source Sans 3 Variable', 'Segoe UI', sans-serif;
+  --heading-font: Georgia, 'Times New Roman', serif;
+  --heading-weight: 500;
+  --heading-spacing: -0.02em;
+  --panel-shadow: 0 2px 6px color-mix(in srgb, var(--sidebar) 12%, transparent);
+  --table-cell-padding: 0.625rem;
+  --radius: 0.75rem;
+  --background: #f5f3ec;
+  --foreground: #25362e;
+  --card: #fffefa;
+  --card-foreground: var(--foreground);
+  --muted: #eaeae0;
+  --muted-foreground: #566153;
+  --border: #d7d9cc;
+  --input: #b0b7a7;
+  --primary: #325e49;
+  --primary-foreground: #fff;
+  --ring: #527961;
+  --sidebar: #263e33;
+  --sidebar-hover: #365342;
+  --sidebar-active: #476a53;
+  --sidebar-icon: #d5deba;
+  --sidebar-border: #506554;
+  --sidebar-control: #30493a;
+  --sidebar-muted-foreground: #d9e1d3;
+}
+:is([data-workspace-style='maritime'], [data-workspace-style='woodland']) {
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --sidebar-foreground: #f9faf8;
+  --sidebar-active-foreground: #fff;
+}
+:is(.dark[data-workspace-style='maritime'], .dark [data-workspace-style='maritime']) {
+  --background: #101b27;
+  --foreground: #e6eef5;
+  --card: #172838;
+  --muted: #23394c;
+  --muted-foreground: #aec3d3;
+  --border: #334b5f;
+  --input: #516b80;
+  --primary: #8bc1e9;
+  --primary-foreground: #10273c;
+  --ring: #96c5e5;
+  --sidebar: #0e202f;
+}
+:is(.dark[data-workspace-style='woodland'], .dark [data-workspace-style='woodland']) {
+  --background: #161e19;
+  --foreground: #e7ece2;
+  --card: #212d24;
+  --muted: #303e32;
+  --muted-foreground: #b9c8b9;
+  --border: #3f5142;
+  --input: #596e5b;
+  --primary: #a7cbb0;
+  --primary-foreground: #1c3627;
+  --ring: #a7cbb0;
+  --sidebar: #17281e;
 }
 
 @theme inline {
@@ -105,7 +206,7 @@
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--workspace-font);
   --font-mono: var(--font-mono);
 }
 
@@ -122,7 +223,7 @@
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family: var(--font-sans);
+    font-family: var(--workspace-font);
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
@@ -131,18 +232,37 @@
   }
 }
 
+/* The thumbnail renders the same type, panel and row treatments as the workspace. */
+.workspace-style-preview {
+  font-family: var(--workspace-font);
+}
+.workspace-style-preview [data-preview-title],
+html:is([data-workspace-style='maritime'], [data-workspace-style='woodland'])
+  :where(main h1, main h2, [role='dialog'] h2) {
+  font-family: var(--heading-font);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-spacing);
+}
+.workspace-style-preview [data-preview-panel],
+html:is([data-workspace-style='maritime'], [data-workspace-style='woodland']) [data-slot='card'] {
+  box-shadow: var(--panel-shadow);
+}
+.workspace-style-preview [data-preview-row] {
+  padding-block: calc(var(--table-cell-padding) / 2);
+}
+
 /*
  * Fields show focus on their own border, in the primary color, instead of a separate outline.
  * Unlayered on purpose: it must win over border utilities such as `border-input`. Invalid fields
  * keep their red border. Buttons, links, checkboxes and radios keep the outline above.
  */
 :is(
-    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
-    select,
-    textarea,
-    button[aria-haspopup='listbox'],
-    [role='combobox']
-  ):is(:focus, :focus-visible) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+  select,
+  textarea,
+  button[aria-haspopup='listbox'],
+  [role='combobox']
+):is(:focus, :focus-visible) {
   outline: none;
 }
 :is(

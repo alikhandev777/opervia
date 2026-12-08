@@ -35,8 +35,10 @@ import type {
   UnsupportedMediaTypeResponse,
   UpdateLocationRequest,
   UpdateOrganizationRequest,
+  UpdateWorkspaceBrandingRequest,
   Warehouse,
-  WarehouseList
+  WarehouseList,
+  WorkspaceBranding
 } from '@erp/contracts';
 
 import {
@@ -277,6 +279,190 @@ export const useUpdateOrganization = <TError = ErrorType<BadRequestResponse | Un
         TContext
       > => {
       return useMutation(getUpdateOrganizationMutationOptions(options), queryClient);
+    }
+    export const getGetWorkspaceBrandingUrl = () => {
+
+
+
+
+  return `/organization/branding`
+}
+
+/**
+ * Available to every active member so the shell can display its tenant identity.
+ * @summary Read the signed-in viewer's active workspace appearance
+ */
+export const getWorkspaceBranding = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WorkspaceBranding> => {
+
+  return apiFetch<WorkspaceBranding>(getGetWorkspaceBrandingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkspaceBrandingQueryKey = () => {
+    return [
+    `/organization/branding`
+    ] as const;
+    }
+
+
+export const getGetWorkspaceBrandingQueryOptions = <TData = Awaited<ReturnType<typeof getWorkspaceBranding>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceBranding>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkspaceBrandingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceBranding>>> = ({ signal }) => getWorkspaceBranding({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceBranding>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorkspaceBrandingQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkspaceBranding>>>
+export type GetWorkspaceBrandingQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+/**
+ * Available to every active member so the shell can display its tenant identity.
+ * @summary Read the signed-in viewer's active workspace appearance
+ */
+export function useGetWorkspaceBranding<TData = Awaited<ReturnType<typeof getWorkspaceBranding>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceBranding>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceBranding>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceBranding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Available to every active member so the shell can display its tenant identity.
+ * @summary Read the signed-in viewer's active workspace appearance
+ */
+export function useGetWorkspaceBranding<TData = Awaited<ReturnType<typeof getWorkspaceBranding>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceBranding>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceBranding>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceBranding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Available to every active member so the shell can display its tenant identity.
+ * @summary Read the signed-in viewer's active workspace appearance
+ */
+export function useGetWorkspaceBranding<TData = Awaited<ReturnType<typeof getWorkspaceBranding>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceBranding>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Available to every active member so the shell can display its tenant identity.
+ * @summary Read the signed-in viewer's active workspace appearance
+ */
+export function useGetWorkspaceBranding<TData = Awaited<ReturnType<typeof getWorkspaceBranding>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceBranding>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorkspaceBrandingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdateWorkspaceBrandingUrl = () => {
+
+
+
+
+  return `/organization/branding`
+}
+
+/**
+ * @summary Save the active organization's shared workspace appearance
+ */
+export const updateWorkspaceBranding = async (updateWorkspaceBrandingRequest: UpdateWorkspaceBrandingRequest, options?: Parameters<typeof apiFetch>[1]): Promise<WorkspaceBranding> => {
+
+  return apiFetch<WorkspaceBranding>(getUpdateWorkspaceBrandingUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateWorkspaceBrandingRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateWorkspaceBrandingMutationKey = () => ['updateWorkspaceBranding'] as const;
+
+export const getUpdateWorkspaceBrandingMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceBranding>>, TError,UpdateWorkspaceBrandingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceBranding>>, TError,UpdateWorkspaceBrandingMutationVariables, TContext> => {
+
+const mutationKey = getUpdateWorkspaceBrandingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateWorkspaceBranding>>, UpdateWorkspaceBrandingMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateWorkspaceBranding(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateWorkspaceBrandingMutationResult = NonNullable<Awaited<ReturnType<typeof updateWorkspaceBranding>>>
+    export type UpdateWorkspaceBrandingMutationBody = UpdateWorkspaceBrandingRequest
+    export type UpdateWorkspaceBrandingMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>
+    export type UpdateWorkspaceBrandingMutationVariables = {data: UpdateWorkspaceBrandingRequest}
+
+    /** @summary Save the active organization's shared workspace appearance */
+export const useUpdateWorkspaceBranding = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceBranding>>, TError,UpdateWorkspaceBrandingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateWorkspaceBranding>>,
+        TError,
+        UpdateWorkspaceBrandingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateWorkspaceBrandingMutationOptions(options), queryClient);
     }
     export const getListBranchesUrl = (params?: ListBranchesParams,) => {
   const normalizedParams = new URLSearchParams();

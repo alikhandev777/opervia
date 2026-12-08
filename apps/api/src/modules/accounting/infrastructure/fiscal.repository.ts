@@ -14,6 +14,7 @@ type Db = Database | TransactionContext;
 
 export interface PeriodWithYear extends FiscalPeriodRow {
   fiscalYearCode: string;
+  fiscalYearStatus: string;
 }
 
 @Injectable()
@@ -89,7 +90,7 @@ export class FiscalRepository {
     date: string,
   ): Promise<PeriodWithYear | null> {
     const [row] = await tx
-      .select({ period: fiscalPeriods, fiscalYearCode: fiscalYears.code })
+      .select({ period: fiscalPeriods, fiscalYearCode: fiscalYears.code, fiscalYearStatus: fiscalYears.status })
       .from(fiscalPeriods)
       .innerJoin(
         fiscalYears,
@@ -106,7 +107,7 @@ export class FiscalRepository {
         ),
       )
       .for('share', { of: fiscalPeriods });
-    return row ? { ...row.period, fiscalYearCode: row.fiscalYearCode } : null;
+    return row ? { ...row.period, fiscalYearCode: row.fiscalYearCode, fiscalYearStatus: row.fiscalYearStatus } : null;
   }
 
   async lockPeriod(

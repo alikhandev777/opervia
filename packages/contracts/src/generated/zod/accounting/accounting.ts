@@ -910,7 +910,7 @@ export const CreatePartyOpeningBalanceResponse = zod.strictObject({
 }).describe('Subledger obligation. AP positive = owed to the vendor; negative = vendor credit.')
 
 /**
- * Requires every period to be SOFT_CLOSED or CLOSED; the year-end period must be SOFT_CLOSED. Posts one idempotent closing journal dated the year end (Dr revenue / Cr expense / net to RETAINED_EARNINGS), then closes the last period and the year.
+ * Requires every earlier period to be CLOSED and the year-end period to be SOFT_CLOSED. Posts a closing journal when there are balances to transfer to retained earnings, then closes the last period and the year. Periods in a closed year cannot be reopened.
  * @summary Close a fiscal year: transfer net profit to retained earnings and close every period
  */
 export const CloseFiscalYearParams = zod.strictObject({

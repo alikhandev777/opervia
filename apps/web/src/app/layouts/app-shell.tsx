@@ -7,10 +7,12 @@ import { BrandLogo } from '../../shared/brand-logo.tsx';
 import { installGridKeyboard } from '../../shared/grid-keyboard.ts';
 import { usePrefetchProductLookupIndex } from '../../shared/product-lookup-dialog.tsx';
 import { useSession } from '../../shared/session.tsx';
+import { useShellBranding } from '../../shared/workspace-branding.ts';
 import { SidebarNavigation } from './sidebar-navigation.tsx';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
+  const branding = useShellBranding();
   // Load the product lookup index once after sign-in so F1/F6 open instantly with live search.
   usePrefetchProductLookupIndex();
   // Arrow keys move between fields in every editable table.
@@ -38,7 +40,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="flex flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:h-dvh md:min-h-0 md:w-64 md:shrink-0 md:border-b-0 md:border-r"
         >
           <div className="flex shrink-0 items-center gap-1 px-2 py-2">
-            <BrandLogo className="block min-w-0 flex-1" darkBackground />
+            <BrandLogo
+              className="block min-w-0 flex-1"
+              darkBackground
+              logoPng={branding?.logoPng ?? null}
+              name={session?.activeOrganization?.name ?? 'Organization'}
+            />
             <button
               type="button"
               className="shrink-0 rounded-md p-2 text-sidebar-muted-foreground hover:bg-sidebar-hover hover:text-sidebar-foreground"

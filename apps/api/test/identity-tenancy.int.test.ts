@@ -84,6 +84,36 @@ it('upgrades a Phase 0 organization in place, exactly once across concurrent see
   expect((await session.get<Json>('/fiscal-years')).body.items).toHaveLength(1);
 });
 
+it('keeps branding tenant-scoped, validates uploaded images, and rejects stale or unauthorized edits', async () => {
+  const path = '/organization/branding';
+  const initial = { style: 'classic', logoPng: null, version: 1 };
+  expect((await ownerA.get(path)).body).toMatchObject(initial);
+  expect(
+    (await ownerA.patch(path, { version: 1, style: 'woodland', logoPng: 'bm90IGFuIGltYWdl' }))
+      .status,
+  ).toBe(422);
+  const writes = await Promise.all(
+    ['woodland', 'maritime'].map((style) => ownerA.patch<Json>(path, { version: 1, style })),
+  );
+  expect(writes.map((r) => r.status).sort()).toEqual([200, 409]);
+  const saved = writes.find((r) => r.status === 200)!.body;
+  expect((await ownerB.get(path)).body).toMatchObject({ ...initial, organizationId: orgB.orgId });
+  expect(
+    (
+      await ownerA.patch(
+        path,
+        { style: 'classic', version: 2 },
+        { 'x-organization-id': orgB.orgId },
+      )
+    ).status,
+  ).toBe(403);
+  await createMember(ownerA, 'branding-reader@test.local', 'auditor');
+  const viewer = new ApiSession(t.app);
+  await viewer.login('branding-reader@test.local', 'member-password-123');
+  expect((await viewer.get(path)).body).toEqual(saved);
+  expect((await viewer.patch(path, { style: 'classic', version: 2 })).status).toBe(403);
+});
+
 describe('permission catalog', () => {
   it('database catalog, code catalog and contract permissions agree', async () => {
     const rows = await t.database!.db.select().from(permissions);

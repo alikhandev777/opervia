@@ -241,3 +241,35 @@ CreateRegisterRequest:
       $ref: '../../shared/schemas.yaml#/Code'
     name:
       $ref: '../../shared/schemas.yaml#/Name'
+
+WorkspaceStyle:
+  type: string
+  enum: [classic, maritime, woodland]
+WorkspaceBranding:
+  type: object
+  additionalProperties: false
+  required: [organizationId, style, logoPng, version]
+  properties:
+    organizationId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    style:
+      $ref: '#/WorkspaceStyle'
+    logoPng:
+      type: [string, 'null']
+      description: Base64 PNG for the workspace logo, or null for Opervia.
+      maxLength: 349528
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+UpdateWorkspaceBrandingRequest:
+  type: object
+  additionalProperties: false
+  required: [style, version]
+  properties:
+    style:
+      $ref: '#/WorkspaceStyle'
+    logoPng:
+      type: [string, 'null']
+      description: A base64 PNG up to 320 by 160 pixels. Omit to keep the current logo or send null to remove it.
+      maxLength: 349528
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
