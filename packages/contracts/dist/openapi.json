@@ -354,6 +354,372 @@
         }
       }
     },
+    "/desktop/enroll": {
+      "post": {
+        "operationId": "enrollDesktopProfile",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Enroll a device key for the active branch and user",
+        "x-erp-scope": "organization",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopEnrollRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful desktop operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopEnrollment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "Desktop pilot not configured.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/desktop/lease": {
+      "post": {
+        "operationId": "issueDesktopLease",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Issue a signed draft-only authorization",
+        "x-erp-scope": "organization",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopLeaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful desktop operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopLeaseEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "Desktop pilot not configured.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/desktop/revoke": {
+      "post": {
+        "operationId": "revokeDesktopProfile",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke an enrolled profile belonging to the active user",
+        "x-erp-scope": "user",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopRevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Profile revoked."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "Desktop pilot not configured.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/desktop/catalog-snapshot": {
+      "post": {
+        "operationId": "getDesktopCatalogSnapshot",
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Fetch a scoped unpriced catalog snapshot for an enrolled draft device",
+        "x-erp-scope": "organization",
+        "x-erp-permissions": [
+          "pos.sell",
+          "catalog.read"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopLeaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped catalog snapshot, not a stock or pricing authorization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopCatalogSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "Desktop pilot not configured.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/desktop/push-draft": {
+      "post": {
+        "operationId": "pushDesktopDraft",
+        "tags": [
+          "pos"
+        ],
+        "summary": "Synchronize an independent held-cart draft exactly once",
+        "x-erp-scope": "organization",
+        "x-erp-permissions": [
+          "pos.sell"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopPushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful desktop operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopDraftReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "Desktop pilot not configured.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/session/context": {
       "put": {
         "operationId": "switchSessionContext",
@@ -15895,6 +16261,468 @@
           }
         }
       },
+      "DesktopPublicKey": {
+        "type": "string",
+        "description": "Ed25519 SPKI DER encoded as unpadded base64url.",
+        "pattern": "^[A-Za-z0-9_-]{59}$"
+      },
+      "DesktopEpochMs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "DesktopSignature": {
+        "type": "string",
+        "description": "Ed25519 signature encoded as unpadded base64url.",
+        "pattern": "^[A-Za-z0-9_-]{86}$"
+      },
+      "DesktopEnrollRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deviceId",
+          "publicKey",
+          "requestedAt",
+          "signature"
+        ],
+        "properties": {
+          "deviceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "publicKey": {
+            "$ref": "#/components/schemas/DesktopPublicKey"
+          },
+          "requestedAt": {
+            "$ref": "#/components/schemas/DesktopEpochMs"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/DesktopSignature"
+          }
+        }
+      },
+      "DesktopScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organizationId",
+          "userId",
+          "branchId",
+          "deviceId"
+        ],
+        "properties": {
+          "organizationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "userId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "branchId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      },
+      "DesktopEnrollment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "serverPublicKey"
+        ],
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/DesktopScope"
+          },
+          "serverPublicKey": {
+            "$ref": "#/components/schemas/DesktopPublicKey"
+          }
+        }
+      },
+      "DesktopLeaseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deviceId",
+          "requestedAt",
+          "signature"
+        ],
+        "properties": {
+          "deviceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "requestedAt": {
+            "$ref": "#/components/schemas/DesktopEpochMs"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/DesktopSignature"
+          }
+        }
+      },
+      "DesktopLeasePayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "audience",
+          "scope",
+          "issuedAt",
+          "expiresAt",
+          "permissionVersion",
+          "authorityGeneration",
+          "operations"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "opervia-offline-v1"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DesktopScope"
+          },
+          "issuedAt": {
+            "$ref": "#/components/schemas/DesktopEpochMs"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/DesktopEpochMs"
+          },
+          "permissionVersion": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "authorityGeneration": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "SAVE_DRAFT"
+              ]
+            }
+          }
+        }
+      },
+      "DesktopLeaseEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "payload",
+          "signature"
+        ],
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/DesktopLeasePayload"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/DesktopSignature"
+          }
+        }
+      },
+      "DesktopRevokeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deviceId"
+        ],
+        "properties": {
+          "deviceId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      },
+      "DesktopCatalogSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "businessDate",
+          "truncated",
+          "items"
+        ],
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/DesktopScope"
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "variantId",
+                "productName",
+                "variantName",
+                "sku",
+                "barcodes"
+              ],
+              "properties": {
+                "variantId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "productName": {
+                  "type": "string"
+                },
+                "variantName": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "barcodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "SaleLineInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "variantId",
+          "quantity"
+        ],
+        "properties": {
+          "variantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "unitId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Default: the product sale unit, else the base unit."
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "unitPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Price override per unit (pos.price_override). Default: customer price list, else retail."
+          },
+          "discount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Line discount amount (pos.discount)."
+          }
+        }
+      },
+      "HeldCartPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Draft sales inputs only; no tenders, card details, computed totals or stock reservations.",
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "returnMode": {
+            "type": "boolean"
+          },
+          "returnInvoiceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "customerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "orderDiscount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative decimal."
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 300,
+            "items": {
+              "$ref": "#/components/schemas/SaleLineInput"
+            }
+          }
+        }
+      },
+      "HoldCartRequest": {
+        "description": "Provide exactly one of warehouseId or legacy registerId. To update an existing held draft, supply both replaceHeldCartId and expectedRevision.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "cart"
+        ],
+        "properties": {
+          "registerId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "warehouseId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "replaceHeldCartId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "cart": {
+            "$ref": "#/components/schemas/HeldCartPayload"
+          }
+        }
+      },
+      "DesktopDraftCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "scope",
+          "operation",
+          "payload",
+          "dependsOn",
+          "schemaVersion",
+          "occurredAt"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DesktopScope"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "SAVE_DRAFT"
+            ]
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lease",
+              "cart"
+            ],
+            "properties": {
+              "lease": {
+                "$ref": "#/components/schemas/DesktopLeaseEnvelope"
+              },
+              "cart": {
+                "$ref": "#/components/schemas/HoldCartRequest"
+              }
+            }
+          },
+          "dependsOn": {
+            "description": "Only independent drafts are supported in this pilot; must be empty.",
+            "type": "array",
+            "maxItems": 0,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "occurredAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "DesktopPushRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "signature"
+        ],
+        "properties": {
+          "command": {
+            "$ref": "#/components/schemas/DesktopDraftCommand"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/DesktopSignature"
+          }
+        }
+      },
+      "DesktopDraftReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "commandId",
+          "status"
+        ],
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/DesktopScope"
+          },
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "CONFLICT"
+            ]
+          },
+          "receiptId": {
+            "description": "Held cart ID, present on acceptance.",
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "description": "Stable conflict code, present on conflict.",
+            "type": "string"
+          }
+        }
+      },
       "SwitchContextRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -24293,48 +25121,6 @@
           }
         }
       },
-      "SaleLineInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "variantId",
-          "quantity"
-        ],
-        "properties": {
-          "variantId": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "unitId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid",
-            "description": "Default: the product sale unit, else the base unit."
-          },
-          "quantity": {
-            "type": "string",
-            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
-            "description": "Non-negative decimal."
-          },
-          "unitPrice": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
-            "description": "Price override per unit (pos.price_override). Default: customer price list, else retail."
-          },
-          "discount": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
-            "description": "Line discount amount (pos.discount)."
-          }
-        }
-      },
       "TenderMethod": {
         "type": "string",
         "enum": [
@@ -25906,42 +26692,6 @@
           }
         }
       },
-      "HeldCartPayload": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "Draft sales inputs only; no tenders, card details, computed totals or stock reservations.",
-        "required": [
-          "lines"
-        ],
-        "properties": {
-          "returnMode": {
-            "type": "boolean"
-          },
-          "returnInvoiceId": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "customerId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "orderDiscount": {
-            "type": "string",
-            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
-            "description": "Non-negative decimal."
-          },
-          "lines": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 300,
-            "items": {
-              "$ref": "#/components/schemas/SaleLineInput"
-            }
-          }
-        }
-      },
       "HeldCart": {
         "type": "object",
         "additionalProperties": false,
@@ -25998,38 +26748,6 @@
             "items": {
               "$ref": "#/components/schemas/HeldCart"
             }
-          }
-        }
-      },
-      "HoldCartRequest": {
-        "description": "Provide exactly one of warehouseId or legacy registerId. To update an existing held draft, supply both replaceHeldCartId and expectedRevision.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "label",
-          "cart"
-        ],
-        "properties": {
-          "registerId": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "warehouseId": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "replaceHeldCartId": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "expectedRevision": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "cart": {
-            "$ref": "#/components/schemas/HeldCartPayload"
           }
         }
       },
@@ -30737,6 +31455,16 @@
           }
         }
       },
+      "NotFound": {
+        "description": "The resource does not exist in the active organization.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
       "Conflict": {
         "description": "Conflict (STALE_VERSION, DUPLICATE_CODE, IDEMPOTENCY_CONFLICT, INVALID_STATE).",
         "content": {
@@ -30749,16 +31477,6 @@
       },
       "UnprocessableEntity": {
         "description": "A business rule rejected the request (e.g. UNBALANCED_JOURNAL, PERIOD_CLOSED).",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/ProblemDetails"
-            }
-          }
-        }
-      },
-      "NotFound": {
-        "description": "The resource does not exist in the active organization.",
         "content": {
           "application/problem+json": {
             "schema": {

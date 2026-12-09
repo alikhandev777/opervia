@@ -66,6 +66,16 @@ paths:
     $ref: './features/auth/paths.yaml#/logout'
   /auth/me:
     $ref: './features/auth/paths.yaml#/me'
+  /desktop/enroll:
+    $ref: './features/desktop-sync/paths.yaml#/enroll'
+  /desktop/lease:
+    $ref: './features/desktop-sync/paths.yaml#/lease'
+  /desktop/revoke:
+    $ref: './features/desktop-sync/paths.yaml#/revoke'
+  /desktop/catalog-snapshot:
+    $ref: './features/desktop-sync/paths.yaml#/catalogSnapshot'
+  /desktop/push-draft:
+    $ref: './features/desktop-sync/paths.yaml#/pushDraft'
   /auth/session/context:
     $ref: './features/auth/paths.yaml#/sessionContext'
   /users:

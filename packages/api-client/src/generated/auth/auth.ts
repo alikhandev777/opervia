@@ -15,14 +15,23 @@
  */
 import type {
   BadRequestResponse,
+  ConflictResponse,
   CsrfToken,
+  DesktopEnrollRequest,
+  DesktopEnrollment,
+  DesktopLeaseEnvelope,
+  DesktopLeaseRequest,
+  DesktopRevokeRequest,
   ForbiddenResponse,
   InternalErrorResponse,
   LoginRequest,
+  NotFoundResponse,
+  ProblemDetails,
   SessionInfo,
   SwitchContextRequest,
   TooManyRequestsResponse,
   UnauthorizedResponse,
+  UnprocessableEntityResponse,
   UnsupportedMediaTypeResponse
 } from '@erp/contracts';
 
@@ -466,7 +475,220 @@ export function useGetCurrentSession<TData = Awaited<ReturnType<typeof getCurren
 
 
 
-export const getSwitchSessionContextUrl = () => {
+export const getEnrollDesktopProfileUrl = () => {
+
+
+
+
+  return `/desktop/enroll`
+}
+
+/**
+ * @summary Enroll a device key for the active branch and user
+ */
+export const enrollDesktopProfile = async (desktopEnrollRequest: DesktopEnrollRequest, options?: Parameters<typeof apiFetch>[1]): Promise<DesktopEnrollment> => {
+
+  return apiFetch<DesktopEnrollment>(getEnrollDesktopProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(desktopEnrollRequest)
+  }
+);}
+
+
+
+
+
+export const getEnrollDesktopProfileMutationKey = () => ['enrollDesktopProfile'] as const;
+
+export const getEnrollDesktopProfileMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollDesktopProfile>>, TError,EnrollDesktopProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrollDesktopProfile>>, TError,EnrollDesktopProfileMutationVariables, TContext> => {
+
+const mutationKey = getEnrollDesktopProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrollDesktopProfile>>, EnrollDesktopProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  enrollDesktopProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrollDesktopProfileMutationResult = NonNullable<Awaited<ReturnType<typeof enrollDesktopProfile>>>
+    export type EnrollDesktopProfileMutationBody = DesktopEnrollRequest
+    export type EnrollDesktopProfileMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>
+    export type EnrollDesktopProfileMutationVariables = {data: DesktopEnrollRequest}
+
+    /** @summary Enroll a device key for the active branch and user */
+export const useEnrollDesktopProfile = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollDesktopProfile>>, TError,EnrollDesktopProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrollDesktopProfile>>,
+        TError,
+        EnrollDesktopProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEnrollDesktopProfileMutationOptions(options), queryClient);
+    }
+    export const getIssueDesktopLeaseUrl = () => {
+
+
+
+
+  return `/desktop/lease`
+}
+
+/**
+ * @summary Issue a signed draft-only authorization
+ */
+export const issueDesktopLease = async (desktopLeaseRequest: DesktopLeaseRequest, options?: Parameters<typeof apiFetch>[1]): Promise<DesktopLeaseEnvelope> => {
+
+  return apiFetch<DesktopLeaseEnvelope>(getIssueDesktopLeaseUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(desktopLeaseRequest)
+  }
+);}
+
+
+
+
+
+export const getIssueDesktopLeaseMutationKey = () => ['issueDesktopLease'] as const;
+
+export const getIssueDesktopLeaseMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueDesktopLease>>, TError,IssueDesktopLeaseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof issueDesktopLease>>, TError,IssueDesktopLeaseMutationVariables, TContext> => {
+
+const mutationKey = getIssueDesktopLeaseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof issueDesktopLease>>, IssueDesktopLeaseMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  issueDesktopLease(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IssueDesktopLeaseMutationResult = NonNullable<Awaited<ReturnType<typeof issueDesktopLease>>>
+    export type IssueDesktopLeaseMutationBody = DesktopLeaseRequest
+    export type IssueDesktopLeaseMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>
+    export type IssueDesktopLeaseMutationVariables = {data: DesktopLeaseRequest}
+
+    /** @summary Issue a signed draft-only authorization */
+export const useIssueDesktopLease = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueDesktopLease>>, TError,IssueDesktopLeaseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof issueDesktopLease>>,
+        TError,
+        IssueDesktopLeaseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getIssueDesktopLeaseMutationOptions(options), queryClient);
+    }
+    export const getRevokeDesktopProfileUrl = () => {
+
+
+
+
+  return `/desktop/revoke`
+}
+
+/**
+ * @summary Revoke an enrolled profile belonging to the active user
+ */
+export const revokeDesktopProfile = async (desktopRevokeRequest: DesktopRevokeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRevokeDesktopProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(desktopRevokeRequest)
+  }
+);}
+
+
+
+
+
+export const getRevokeDesktopProfileMutationKey = () => ['revokeDesktopProfile'] as const;
+
+export const getRevokeDesktopProfileMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeDesktopProfile>>, TError,RevokeDesktopProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeDesktopProfile>>, TError,RevokeDesktopProfileMutationVariables, TContext> => {
+
+const mutationKey = getRevokeDesktopProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeDesktopProfile>>, RevokeDesktopProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  revokeDesktopProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeDesktopProfileMutationResult = NonNullable<Awaited<ReturnType<typeof revokeDesktopProfile>>>
+    export type RevokeDesktopProfileMutationBody = DesktopRevokeRequest
+    export type RevokeDesktopProfileMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>
+    export type RevokeDesktopProfileMutationVariables = {data: DesktopRevokeRequest}
+
+    /** @summary Revoke an enrolled profile belonging to the active user */
+export const useRevokeDesktopProfile = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeDesktopProfile>>, TError,RevokeDesktopProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeDesktopProfile>>,
+        TError,
+        RevokeDesktopProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeDesktopProfileMutationOptions(options), queryClient);
+    }
+    export const getSwitchSessionContextUrl = () => {
 
 
 

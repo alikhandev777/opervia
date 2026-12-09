@@ -28,3 +28,6 @@
 **/test-results
 **/playwright-report
 **/*.tsbuildinfo
+
+# Desktop is distributed independently, not inside server images.
+desktop/

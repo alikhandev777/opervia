@@ -33,6 +33,7 @@ import { RolesModule } from './modules/roles/public.ts';
 import { SystemModule } from './modules/system/public.ts';
 import { TaxModule } from './modules/tax/public.ts';
 import { TreasuryModule } from './modules/treasury/public.ts';
+import { DesktopSyncModule } from './modules/desktop-sync/public.ts';
 import { HrModule } from './modules/hr/public.ts';
 import { CommissionsModule } from './modules/commissions/public.ts';
 import { PayrollModule } from './modules/payroll/public.ts';
@@ -68,6 +69,7 @@ export class AppModule {
         CommissionsModule,
         PayrollModule,
         PosModule,
+        DesktopSyncModule,
         AccountingModule,
         ReportsModule,
         AuditModule,

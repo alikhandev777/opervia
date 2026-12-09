@@ -188,7 +188,15 @@ describe('POS cart quote: real PostgreSQL and HTTP contract', () => {
     ).toBe(422);
     expect((await owner.post(path, { ...input, orderDiscount: '0.001' })).status).toBe(422);
     expect((await other.post(path, input)).status).toBe(404);
-    expect((await owner.post(path, { lines: input.lines })).status).toBe(400);
+    const missingLocation = await owner.post(path, { lines: input.lines });
+    expect(missingLocation.status).toBe(422);
+    expect(missingLocation.body).toMatchObject({ code: 'POS_LOCATION_REQUIRED' });
+    const ambiguousLocation = await owner.post(path, { ...input, warehouseId: shift.warehouseId });
+    expect(ambiguousLocation.status).toBe(422);
+    expect(ambiguousLocation.body).toMatchObject({ code: 'POS_LOCATION_REQUIRED' });
+    const missingLines = await owner.post(path, { shiftId: shift.id });
+    expect(missingLines.status).toBe(400);
+    expect(missingLines.body).toMatchObject({ code: 'VALIDATION_FAILED' });
     ok(
       await owner.post(`/product-variants/${variantId}/prices`, {
         priceType: 'RETAIL',

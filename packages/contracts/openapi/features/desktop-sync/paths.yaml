@@ -1,0 +1,225 @@
+enroll:
+  post:
+    operationId: enrollDesktopProfile
+    tags: [auth]
+    summary: Enroll a device key for the active branch and user
+    x-erp-scope: organization
+    x-erp-permissions: [pos.sell]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/DesktopEnrollRequest'
+    responses:
+      '200':
+        description: Successful desktop operation.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/DesktopEnrollment'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+      '503':
+        description: Desktop pilot not configured.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../../shared/schemas.yaml#/ProblemDetails'
+
+lease:
+  post:
+    operationId: issueDesktopLease
+    tags: [auth]
+    summary: Issue a signed draft-only authorization
+    x-erp-scope: organization
+    x-erp-permissions: [pos.sell]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/DesktopLeaseRequest'
+    responses:
+      '200':
+        description: Successful desktop operation.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/DesktopLeaseEnvelope'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+      '503':
+        description: Desktop pilot not configured.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../../shared/schemas.yaml#/ProblemDetails'
+
+revoke:
+  post:
+    operationId: revokeDesktopProfile
+    tags: [auth]
+    summary: Revoke an enrolled profile belonging to the active user
+    x-erp-scope: user
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/DesktopRevokeRequest'
+    responses:
+      '204':
+        description: Profile revoked.
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+      '503':
+        description: Desktop pilot not configured.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../../shared/schemas.yaml#/ProblemDetails'
+
+pushDraft:
+  post:
+    operationId: pushDesktopDraft
+    tags: [pos]
+    summary: Synchronize an independent held-cart draft exactly once
+    x-erp-scope: organization
+    x-erp-permissions: [pos.sell]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/DesktopPushRequest'
+    responses:
+      '200':
+        description: Successful desktop operation.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/DesktopDraftReceipt'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+      '503':
+        description: Desktop pilot not configured.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../../shared/schemas.yaml#/ProblemDetails'
+
+
+catalogSnapshot:
+  post:
+    operationId: getDesktopCatalogSnapshot
+    tags: [catalog]
+    summary: Fetch a scoped unpriced catalog snapshot for an enrolled draft device
+    x-erp-scope: organization
+    x-erp-permissions: [pos.sell, catalog.read]
+    security:
+      - sessionCookie: []
+        csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/DesktopLeaseRequest'
+    responses:
+      '200':
+        description: Scoped catalog snapshot, not a stock or pricing authorization.
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/DesktopCatalogSnapshot'
+      '400':
+        $ref: '../../shared/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../../shared/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../../shared/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../../shared/responses.yaml#/NotFound'
+      '409':
+        $ref: '../../shared/responses.yaml#/Conflict'
+      '415':
+        $ref: '../../shared/responses.yaml#/UnsupportedMediaType'
+      '422':
+        $ref: '../../shared/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../../shared/responses.yaml#/InternalError'
+      '503':
+        description: Desktop pilot not configured.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../../shared/schemas.yaml#/ProblemDetails'

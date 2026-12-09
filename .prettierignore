@@ -17,3 +17,6 @@ apps/web/src/routeTree.gen.ts
 docs/ERP_MASTER_SPEC_V3.md
 packages/contracts/dist
 packages/ui/components.json
+
+# Independently packaged desktop pilot (not a pnpm workspace).
+/desktop/

@@ -19,6 +19,8 @@ import {
 import type {
   CashEventRequest,
   ClosePosShiftRequest,
+  DesktopDraftReceipt,
+  DesktopPushRequest,
   HeldCart,
   HeldCartList,
   HoldCartRequest,
@@ -46,6 +48,8 @@ import type {
 } from 'msw';
 
 
+export const getPushDesktopDraftResponseMock = (overrideResponse: Partial<Extract<DesktopDraftReceipt, object>> = {}): DesktopDraftReceipt => ({scope: {organizationId: faker.string.uuid(), userId: faker.string.uuid(), branchId: faker.string.uuid(), deviceId: faker.string.uuid()}, commandId: faker.string.uuid(), status: faker.helpers.arrayElement(['ACCEPTED','CONFLICT'] as const), receiptId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), code: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
 export const getListPosShiftsResponseMock = (overrideResponse: Partial<Extract<PosShiftList, object>> = {}): PosShiftList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), registerId: faker.string.uuid(), registerCode: faker.string.alpha({length: {min: 10, max: 20}}), cashierName: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['OPEN','CLOSED'] as const), businessDate: faker.date.past().toISOString().slice(0, 10), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), variance: faker.helpers.arrayElement([faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), null])})), page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
 
 export const getOpenPosShiftResponseMock = (overrideResponse: Partial<Extract<PosShift, object>> = {}): PosShift => ({id: faker.string.uuid(), registerId: faker.string.uuid(), registerCode: faker.string.alpha({length: {min: 10, max: 20}}), branchId: faker.string.uuid(), warehouseId: faker.string.uuid(), cashierUserId: faker.string.uuid(), cashierName: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['OPEN','CLOSED'] as const), businessDate: faker.date.past().toISOString().slice(0, 10), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', openingFloat: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), countedCash: faker.helpers.arrayElement([faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), null]), expectedCash: faker.string.alpha({length: {min: 10, max: 20}}), variance: faker.helpers.arrayElement([faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), null]), totals: {salesCount: faker.number.int({min: 0}), salesGross: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), cash: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), card: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), bank: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), wallet: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), credit: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), cashRefunds: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), otherRefunds: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), payIns: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), payOuts: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$")}, cashEvents: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), type: faker.helpers.arrayElement(['PAY_IN','PAY_OUT'] as const), amount: faker.helpers.fromRegExp("^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), reason: faker.string.alpha({length: {min: 10, max: 20}}), accountId: faker.string.uuid(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), notes: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), version: faker.number.int({min: 1}), ...overrideResponse})
@@ -64,6 +68,18 @@ export const getListHeldCartsResponseMock = (overrideResponse: Partial<Extract<H
 
 export const getHoldCartResponseMock = (overrideResponse: Partial<Extract<HeldCart, object>> = {}): HeldCart => ({id: faker.string.uuid(), registerId: faker.helpers.arrayElement([faker.string.uuid(), null]), warehouseId: faker.helpers.arrayElement([faker.string.uuid(), null]), label: faker.string.alpha({length: {min: 10, max: 20}}), cart: {returnMode: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), returnInvoiceId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), customerId: faker.helpers.arrayElement([faker.string.uuid(), null]), orderDiscount: faker.helpers.arrayElement([faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), undefined]), lines: Array.from({ length: faker.number.int({min: 1, max: 300}) }, (_, i) => i + 1).map(() => ({variantId: faker.string.uuid(), unitId: faker.helpers.arrayElement([faker.string.uuid(), null]), quantity: faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), unitPrice: faker.helpers.arrayElement([faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), null]), discount: faker.helpers.arrayElement([faker.helpers.fromRegExp("^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"), null])}))}, createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', revision: faker.helpers.fromRegExp("^[a-f0-9]{64}$"), ...overrideResponse})
 
+
+export const getPushDesktopDraftMockHandler = (overrideResponse?: DesktopDraftReceipt | ((info: Parameters<HttpResponseResolver<PathParams, DesktopPushRequest>>[0]) => Promise<DesktopDraftReceipt> | DesktopDraftReceipt), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, DesktopPushRequest>('/api/v1/desktop/push-draft', async (info: Parameters<HttpResponseResolver<PathParams, DesktopPushRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPushDesktopDraftResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 
 export const getListPosShiftsMockHandler = (overrideResponse?: PosShiftList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PosShiftList> | PosShiftList), options?: RequestHandlerOptions) => {
   return http.get('/api/v1/pos/shifts', async (info: Parameters<HttpResponseResolver>[0]) => {
@@ -183,6 +199,7 @@ export const getDeleteHeldCartMockHandler = (overrideResponse?: void | ((info: P
   }, options)
 }
 export const getPosMock = () => [
+  getPushDesktopDraftMockHandler(),
   getListPosShiftsMockHandler(),
   getOpenPosShiftMockHandler(),
   getGetPosShiftMockHandler(),
