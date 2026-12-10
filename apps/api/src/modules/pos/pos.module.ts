@@ -14,6 +14,6 @@ import { PosRepository } from './infrastructure/pos.repository.ts';
   imports: [AccountingModule, CatalogModule, PartiesModule, SalesModule],
   controllers: [PosController],
   providers: [PosRepository, ShiftsService, HeldCartsService, QuotesService, CheckoutService],
-  exports: [ShiftsService],
+  exports: [ShiftsService, HeldCartsService],
 })
 export class PosModule {}

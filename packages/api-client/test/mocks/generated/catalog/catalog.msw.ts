@@ -36,6 +36,8 @@ import type {
   CreateProductRequest,
   CreateUnitRequest,
   CreateVariantRequest,
+  DesktopCatalogSnapshot,
+  DesktopLeaseRequest,
   GeneratedProductCode,
   ImportProductsRequest,
   ImportResult,
@@ -80,6 +82,8 @@ import type {
   RequestHandlerOptions
 } from 'msw';
 
+
+export const getGetDesktopCatalogSnapshotResponseMock = (overrideResponse: Partial<Extract<DesktopCatalogSnapshot, object>> = {}): DesktopCatalogSnapshot => ({scope: {organizationId: faker.string.uuid(), userId: faker.string.uuid(), branchId: faker.string.uuid(), deviceId: faker.string.uuid()}, businessDate: faker.date.past().toISOString().slice(0, 10), truncated: faker.datatype.boolean(), items: Array.from({ length: faker.number.int({min: 1, max: 50000}) }, (_, i) => i + 1).map(() => ({variantId: faker.string.uuid(), productName: faker.string.alpha({length: {min: 10, max: 20}}), variantName: faker.string.alpha({length: {min: 10, max: 20}}), sku: faker.string.alpha({length: {min: 10, max: 20}}), barcodes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))})), ...overrideResponse})
 
 export const getListCategoriesResponseMock = (overrideResponse: Partial<Extract<CategoryList, object>> = {}): CategoryList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), code: faker.helpers.fromRegExp("^[A-Z0-9][A-Z0-9_.-]{0,31}$"), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.uuid(), null]), status: faker.helpers.arrayElement(Object.values(EntityStatus)), version: faker.number.int({min: 1})})), page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
 
@@ -165,6 +169,18 @@ export const getSetPriceListItemResponseMock = (overrideResponse: Partial<Extrac
 
 export const getImportProductsResponseMock = (overrideResponse: Partial<Extract<ImportResult, object>> = {}): ImportResult => ({dryRun: faker.datatype.boolean(), created: faker.number.int({min: 0}), skipped: faker.number.int({min: 0}), failed: faker.number.int({min: 0}), documentId: faker.helpers.arrayElement([faker.string.uuid(), null]), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({row: faker.number.int({min: 1}), status: faker.helpers.arrayElement(['VALID','CREATED','EXISTS','INVALID'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.helpers.arrayElement([faker.string.uuid(), null])})), ...overrideResponse})
 
+
+export const getGetDesktopCatalogSnapshotMockHandler = (overrideResponse?: DesktopCatalogSnapshot | ((info: Parameters<HttpResponseResolver<PathParams, DesktopLeaseRequest>>[0]) => Promise<DesktopCatalogSnapshot> | DesktopCatalogSnapshot), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, DesktopLeaseRequest>('/api/v1/desktop/catalog-snapshot', async (info: Parameters<HttpResponseResolver<PathParams, DesktopLeaseRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetDesktopCatalogSnapshotResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 
 export const getListCategoriesMockHandler = (overrideResponse?: CategoryList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CategoryList> | CategoryList), options?: RequestHandlerOptions) => {
   return http.get('/api/v1/categories', async (info: Parameters<HttpResponseResolver>[0]) => {
@@ -629,6 +645,7 @@ export const getImportProductsMockHandler = (overrideResponse?: ImportResult | (
   }, options)
 }
 export const getCatalogMock = () => [
+  getGetDesktopCatalogSnapshotMockHandler(),
   getListCategoriesMockHandler(),
   getCreateCategoryMockHandler(),
   getUpdateCategoryMockHandler(),

@@ -1,0 +1,32 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { mkdtempSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { randomUUID, generateKeyPairSync, sign } = require('node:crypto');
+const { QueueStore, newCommand, canonical } = require('../src/queue-store.cjs');
+const { quantityUnits } = require('../src/reservation.cjs');
+const scope = { organizationId: randomUUID(), userId: randomUUID(), branchId: randomUUID(), deviceId: randomUUID() };
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const signEnvelope = (payload) => ({ payload, signature: sign(null, Buffer.from(canonical(payload)), privateKey).toString('base64url') });
+test('exact decimal quantities and rejection of imprecise values', () => {
+  assert.equal(quantityUnits('0.000001'), 1n); assert.equal(quantityUnits('1.123456'), 1123456n); assert.throws(() => quantityUnits('0.0000001')); assert.throws(() => quantityUnits(1));
+});
+test('atomic quota consumption survives restart, rejects oversell and rolls back multi-line failure', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'opervia-reservation-')); const pass = 'reservation-passphrase-123';
+  let store = new QueueStore(root, scope, pass);
+  t.after(() => { store.close(); rmSync(root, { recursive: true, force: true }); });
+  const issuedAt = Date.now() - 1000, expiresAt = issuedAt + 3600000;
+  const auth = { authorityGeneration: 1, minimumPermissionVersion: 1 };
+  const grant = signEnvelope({ version: 1, audience: 'opervia-stock-reservation-v1', scope, authorityGeneration: 1, allocationId: randomUUID(), warehouseId: randomUUID(), variantId: randomUUID(), lotId: null, quantity: '10.5', issuedAt, expiresAt });
+  const lease = signEnvelope({ version: 1, audience: 'opervia-offline-v1', scope, authorityGeneration: 1, permissionVersion: 1, operations: ['RESERVED_STOCK_COMMAND'], issuedAt, expiresAt });
+  const command = (...amounts) => newCommand(scope, 'RESERVED_STOCK_COMMAND', { lease, spends: amounts.map((quantity) => ({ grant, quantity })) });
+  const first = command('6'); store.enqueueReserved(first, publicKey, auth); store.enqueueReserved(first, publicKey, auth);
+  assert.throws(() => store.enqueueReserved(command('2','3'), publicKey, auth), /exhausted/);
+  assert.throws(() => store.enqueue(command('1')), /enqueueReserved/);
+  store.close(); store = new QueueStore(root, scope, pass);
+  store.enqueueReserved(command('4.5'), publicKey, auth);
+  assert.throws(() => store.enqueueReserved(command('0.000001'), publicKey, auth), /exhausted/);
+  assert.equal(store.list().length, 2);
+});

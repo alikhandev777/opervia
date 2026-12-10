@@ -32,6 +32,8 @@ import type {
   CreateUnitRequest,
   CreateVariantRequest,
   DeleteCatalogDiscountParams,
+  DesktopCatalogSnapshot,
+  DesktopLeaseRequest,
   ForbiddenResponse,
   GeneratedProductCode,
   GetPriceSheetParams,
@@ -55,6 +57,7 @@ import type {
   PriceRecord,
   PriceSheet,
   PriceSheetUpdateResult,
+  ProblemDetails,
   Product,
   ProductBarcode,
   ProductImage,
@@ -140,7 +143,78 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListCategoriesUrl = (params?: ListCategoriesParams,) => {
+export const getGetDesktopCatalogSnapshotUrl = () => {
+
+
+
+
+  return `/desktop/catalog-snapshot`
+}
+
+/**
+ * @summary Fetch a scoped unpriced catalog snapshot for an enrolled draft device
+ */
+export const getDesktopCatalogSnapshot = async (desktopLeaseRequest: DesktopLeaseRequest, options?: Parameters<typeof apiFetch>[1]): Promise<DesktopCatalogSnapshot> => {
+
+  return apiFetch<DesktopCatalogSnapshot>(getGetDesktopCatalogSnapshotUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(desktopLeaseRequest)
+  }
+);}
+
+
+
+
+
+export const getGetDesktopCatalogSnapshotMutationKey = () => ['getDesktopCatalogSnapshot'] as const;
+
+export const getGetDesktopCatalogSnapshotMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getDesktopCatalogSnapshot>>, TError,GetDesktopCatalogSnapshotMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getDesktopCatalogSnapshot>>, TError,GetDesktopCatalogSnapshotMutationVariables, TContext> => {
+
+const mutationKey = getGetDesktopCatalogSnapshotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getDesktopCatalogSnapshot>>, GetDesktopCatalogSnapshotMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getDesktopCatalogSnapshot(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetDesktopCatalogSnapshotMutationResult = NonNullable<Awaited<ReturnType<typeof getDesktopCatalogSnapshot>>>
+    export type GetDesktopCatalogSnapshotMutationBody = DesktopLeaseRequest
+    export type GetDesktopCatalogSnapshotMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>
+    export type GetDesktopCatalogSnapshotMutationVariables = {data: DesktopLeaseRequest}
+
+    /** @summary Fetch a scoped unpriced catalog snapshot for an enrolled draft device */
+export const useGetDesktopCatalogSnapshot = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getDesktopCatalogSnapshot>>, TError,GetDesktopCatalogSnapshotMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getDesktopCatalogSnapshot>>,
+        TError,
+        GetDesktopCatalogSnapshotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetDesktopCatalogSnapshotMutationOptions(options), queryClient);
+    }
+    export const getListCategoriesUrl = (params?: ListCategoriesParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

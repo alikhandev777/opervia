@@ -12,3 +12,4 @@ export * from './treasury.ts';
 export * from './hr.ts';
 export * from './payroll.ts';
 export * from './commissions.ts';
+export * from './desktop.ts';

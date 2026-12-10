@@ -20,6 +20,8 @@ import type {
   ClosePosShiftRequest,
   ConflictResponse,
   DeleteHeldCartParams,
+  DesktopDraftReceipt,
+  DesktopPushRequest,
   FinalizePosCheckoutHeaders,
   ForbiddenResponse,
   HeldCart,
@@ -35,6 +37,7 @@ import type {
   PosQuoteRequest,
   PosShift,
   PosShiftList,
+  ProblemDetails,
   RecordCashEventHeaders,
   SalesInvoice,
   UnauthorizedResponse,
@@ -104,7 +107,78 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListPosShiftsUrl = (params?: ListPosShiftsParams,) => {
+export const getPushDesktopDraftUrl = () => {
+
+
+
+
+  return `/desktop/push-draft`
+}
+
+/**
+ * @summary Synchronize an independent held-cart draft exactly once
+ */
+export const pushDesktopDraft = async (desktopPushRequest: DesktopPushRequest, options?: Parameters<typeof apiFetch>[1]): Promise<DesktopDraftReceipt> => {
+
+  return apiFetch<DesktopDraftReceipt>(getPushDesktopDraftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(desktopPushRequest)
+  }
+);}
+
+
+
+
+
+export const getPushDesktopDraftMutationKey = () => ['pushDesktopDraft'] as const;
+
+export const getPushDesktopDraftMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pushDesktopDraft>>, TError,PushDesktopDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pushDesktopDraft>>, TError,PushDesktopDraftMutationVariables, TContext> => {
+
+const mutationKey = getPushDesktopDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pushDesktopDraft>>, PushDesktopDraftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  pushDesktopDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PushDesktopDraftMutationResult = NonNullable<Awaited<ReturnType<typeof pushDesktopDraft>>>
+    export type PushDesktopDraftMutationBody = DesktopPushRequest
+    export type PushDesktopDraftMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>
+    export type PushDesktopDraftMutationVariables = {data: DesktopPushRequest}
+
+    /** @summary Synchronize an independent held-cart draft exactly once */
+export const usePushDesktopDraft = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse | ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pushDesktopDraft>>, TError,PushDesktopDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pushDesktopDraft>>,
+        TError,
+        PushDesktopDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPushDesktopDraftMutationOptions(options), queryClient);
+    }
+    export const getListPosShiftsUrl = (params?: ListPosShiftsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

@@ -16,6 +16,11 @@
 import type {
   BranchSummary,
   CsrfToken,
+  DesktopEnrollRequest,
+  DesktopEnrollment,
+  DesktopLeaseEnvelope,
+  DesktopLeaseRequest,
+  DesktopRevokeRequest,
   LoginRequest,
   OrganizationSummary,
   SessionInfo,
@@ -50,6 +55,10 @@ export const getGetCurrentSessionResponseOrganizationSummaryMock = (overrideResp
 export const getGetCurrentSessionResponseBranchSummaryMock = (overrideResponse: Partial<BranchSummary> = {}): BranchSummary => ({...{id: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse});
 
 export const getGetCurrentSessionResponseMock = (overrideResponse: Partial<Extract<SessionInfo, object>> = {}): SessionInfo => ({user: {id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), displayName: faker.string.alpha({length: {min: 10, max: 20}})}, activeOrganization: faker.helpers.arrayElement([{...getGetCurrentSessionResponseOrganizationSummaryMock()},null,]), activeBranch: faker.helpers.arrayElement([{...getGetCurrentSessionResponseBranchSummaryMock()},null,]), memberships: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({organization: {id: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), baseCurrency: faker.helpers.fromRegExp("^[A-Z]{3}$"), currencyMinorUnits: faker.number.int({min: 0, max: 4}), timezone: faker.string.alpha({length: {min: 10, max: 20}})}, branches: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}))})), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), sessionExpiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getEnrollDesktopProfileResponseMock = (overrideResponse: Partial<Extract<DesktopEnrollment, object>> = {}): DesktopEnrollment => ({scope: {organizationId: faker.string.uuid(), userId: faker.string.uuid(), branchId: faker.string.uuid(), deviceId: faker.string.uuid()}, serverPublicKey: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{59}$"), ...overrideResponse})
+
+export const getIssueDesktopLeaseResponseMock = (overrideResponse: Partial<Extract<DesktopLeaseEnvelope, object>> = {}): DesktopLeaseEnvelope => ({payload: {version: faker.helpers.arrayElement([1] as const), audience: faker.helpers.arrayElement(['opervia-offline-v1'] as const), scope: {organizationId: faker.string.uuid(), userId: faker.string.uuid(), branchId: faker.string.uuid(), deviceId: faker.string.uuid()}, issuedAt: faker.number.int({min: 0, max: 9007199254740991}), expiresAt: faker.number.int({min: 0, max: 9007199254740991}), permissionVersion: faker.helpers.arrayElement([1] as const), authorityGeneration: faker.helpers.arrayElement([1] as const), operations: faker.helpers.arrayElements(['SAVE_DRAFT'] as const)}, signature: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{86}$"), ...overrideResponse})
 
 export const getSwitchSessionContextResponseOrganizationSummaryMock = (overrideResponse: Partial<OrganizationSummary> = {}): OrganizationSummary => ({...{id: faker.string.uuid(), code: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), baseCurrency: faker.helpers.fromRegExp("^[A-Z]{3}$"), currencyMinorUnits: faker.number.int({min: 0, max: 4}), timezone: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse});
 
@@ -104,6 +113,40 @@ export const getGetCurrentSessionMockHandler = (overrideResponse?: SessionInfo |
   }, options)
 }
 
+export const getEnrollDesktopProfileMockHandler = (overrideResponse?: DesktopEnrollment | ((info: Parameters<HttpResponseResolver<PathParams, DesktopEnrollRequest>>[0]) => Promise<DesktopEnrollment> | DesktopEnrollment), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, DesktopEnrollRequest>('/api/v1/desktop/enroll', async (info: Parameters<HttpResponseResolver<PathParams, DesktopEnrollRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getEnrollDesktopProfileResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getIssueDesktopLeaseMockHandler = (overrideResponse?: DesktopLeaseEnvelope | ((info: Parameters<HttpResponseResolver<PathParams, DesktopLeaseRequest>>[0]) => Promise<DesktopLeaseEnvelope> | DesktopLeaseEnvelope), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, DesktopLeaseRequest>('/api/v1/desktop/lease', async (info: Parameters<HttpResponseResolver<PathParams, DesktopLeaseRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getIssueDesktopLeaseResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRevokeDesktopProfileMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, DesktopRevokeRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, DesktopRevokeRequest>('/api/v1/desktop/revoke', async (info: Parameters<HttpResponseResolver<PathParams, DesktopRevokeRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getSwitchSessionContextMockHandler = (overrideResponse?: SessionInfo | ((info: Parameters<HttpResponseResolver<PathParams, SwitchContextRequest>>[0]) => Promise<SessionInfo> | SessionInfo), options?: RequestHandlerOptions) => {
   return http.put<PathParams, SwitchContextRequest>('/api/v1/auth/session/context', async (info: Parameters<HttpResponseResolver<PathParams, SwitchContextRequest>>[0]) => {
 
@@ -120,5 +163,8 @@ export const getAuthMock = () => [
   getLoginMockHandler(),
   getLogoutMockHandler(),
   getGetCurrentSessionMockHandler(),
+  getEnrollDesktopProfileMockHandler(),
+  getIssueDesktopLeaseMockHandler(),
+  getRevokeDesktopProfileMockHandler(),
   getSwitchSessionContextMockHandler()
 ]

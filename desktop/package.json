@@ -1,0 +1,10 @@
+{
+  "name": "opervia-desktop-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Opervia connected desktop pilot; offline financial writes are disabled",
+  "main": "src/main.cjs",
+  "scripts": { "start": "electron .", "test": "node --test test/*.test.cjs", "package:win": "electron-builder --win nsis --x64 --publish never" },
+  "devDependencies": { "electron": "~45.0.0", "electron-builder": "26.18.0" },
+  "build": { "appId": "com.opervia.desktop.pilot", "productName": "Opervia", "asar": true, "files": ["src/**/*", "package.json"], "directories": { "output": "release" }, "win": { "target": "nsis", "icon": "src/assets/opervia.ico" }, "nsis": { "shortcutName": "Opervia", "oneClick": false, "perMachine": false, "deleteAppDataOnUninstall": false } }
+}

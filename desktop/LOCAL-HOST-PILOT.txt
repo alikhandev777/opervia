@@ -1,0 +1,12 @@
+LOCAL HOST / LAN PILOT (not cloud-branch synchronization)
+Use only an isolated test database on this host. Never clone an active cloud database and accept live financial writes in both. All clients connect to one authority. PostgreSQL stays on loopback. No installer, service, discovery or automatic pairing is included.
+
+1. Stop the earlier API, Vite and Caddy terminals. Keep PostgreSQL running. Build from repo root: pnpm build. Apply migration 0026 to your isolated local database only after integration testing. Configure .env for local PostgreSQL. Use a unique CSRF_SECRET (generate using node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"). Use a dedicated test account.
+2. Reuse your protected Ed25519 signing key. Do not copy it to clients. In PowerShell from repo root:
+   $key = Join-Path $env:LOCALAPPDATA 'opervia-local-issuer.pem'
+   $caddy = Join-Path $env:LOCALAPPDATA 'Caddy\caddy.exe'
+   node desktop/scripts/local-host.cjs localhost "$caddy" "$key" --isolated-test-db
+3. Check https://localhost:8443/health/ready in Chrome. Start Electron and enter https://localhost:8443. Caddy serves built frontend directly; Vite is not needed. This launcher stops both child processes on failure or Ctrl+C; not a Windows Service.
+4. For LAN testing, select the assigned private IPv4 address from ipconfig (reserve it in the router), replace localhost in the command with that address, and connect all test clients using exactly the same HTTPS origin. If necessary, allow TCP 8443 on Windows Firewall Private profile only and limit to known client addresses. Never port-forward. Do not expose port 3000 or 5432.
+5. On authorized test clients, trust ONLY the verified Caddy local root public certificate. Transfer the root.crt securely, compare its SHA-256 fingerprint with the host by an independent trusted channel, and install it through the Windows certificate manager. Do not transfer the CA private key, issuer PEM, or disable TLS verification. Remove test trust when no longer needed. Caddy may use a different data directory depending on account/environment; consult its startup output. Use stable address; a changed origin is a different desktop profile, not an automatic data migration.
+6. Switch off internet access at the router while retaining LAN and test the existing connected UI. Stop the launcher to test the offline draft center. Reconnect to the same origin and verify held-cart synchronization. No completed offline sales or branch/cloud replication are supported.
