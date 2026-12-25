@@ -18,6 +18,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.prepare"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -41,6 +42,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -64,6 +66,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -87,6 +90,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.reconcile","journal.post"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -110,6 +114,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.approve"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -133,6 +138,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.order.approve"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -141,6 +147,30 @@ export const operationMap = {
       header: null,
       body: z.ApprovePurchaseOrderBody,
       response: z.ApprovePurchaseOrderResponse,
+    },
+  },
+  approveTenantApplication: {
+    operationId: 'approveTenantApplication',
+    method: 'POST',
+    path: '/platform/tenant-applications/{id}/approve',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: z.ApproveTenantApplicationParams,
+      query: null,
+      header: null,
+      body: z.ApproveTenantApplicationBody,
+      response: z.ApproveTenantApplicationResponse,
     },
   },
   cancelGoodsReceipt: {
@@ -156,6 +186,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.receive"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -179,6 +210,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["journal.create"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -202,6 +234,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.prepare"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -225,6 +258,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.invoice"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -248,6 +282,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.order.approve"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -271,6 +306,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.return"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -294,6 +330,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.adjust"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -317,6 +354,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.count"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -340,6 +378,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.transfer"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -348,6 +387,30 @@ export const operationMap = {
       header: null,
       body: z.CancelStockTransferBody,
       response: z.CancelStockTransferResponse,
+    },
+  },
+  changeTenantPlan: {
+    operationId: 'changeTenantPlan',
+    method: 'PUT',
+    path: '/platform/tenants/{id}/plan',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: z.ChangeTenantPlanParams,
+      query: null,
+      header: null,
+      body: z.ChangeTenantPlanBody,
+      response: z.ChangeTenantPlanResponse,
     },
   },
   closeBankReconciliation: {
@@ -363,6 +426,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.reconcile"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -386,6 +450,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.period.close"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -409,6 +474,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.year_close","journal.post_soft_closed"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -432,6 +498,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.shift"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -455,6 +522,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.order.approve"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -478,6 +546,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.account.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -501,6 +570,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -524,6 +594,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -547,6 +618,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.price.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -570,6 +642,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -593,6 +666,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["commissions.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -616,6 +690,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.payment"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -639,6 +714,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -662,6 +738,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -685,6 +762,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -708,6 +786,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -731,6 +810,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.prepare","treasury.payment"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -754,6 +834,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -777,6 +858,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -800,6 +882,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.period.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -823,6 +906,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.transfer"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -846,6 +930,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.receive"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -869,6 +954,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["journal.create"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -892,6 +978,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.leave.request"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -915,6 +1002,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -938,6 +1026,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.opening_balance"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -961,6 +1050,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.payment"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -984,6 +1074,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.prepare"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1007,6 +1098,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.price.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1030,6 +1122,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1053,6 +1146,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1076,6 +1170,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.invoice"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1099,6 +1194,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.order.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1122,6 +1218,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.return"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1145,6 +1242,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1168,6 +1266,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["roles.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1191,6 +1290,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1214,6 +1314,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.invoice"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1237,6 +1338,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.return"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1260,6 +1362,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.adjust"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1283,6 +1386,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.count"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1306,6 +1410,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.transfer"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1314,6 +1419,30 @@ export const operationMap = {
       header: null,
       body: z.CreateStockTransferBody,
       response: z.CreateStockTransferResponse,
+    },
+  },
+  createSubscriptionPlan: {
+    operationId: 'createSubscriptionPlan',
+    method: 'POST',
+    path: '/platform/plans',
+    tag: 'platform-admin',
+    successStatus: 201,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"201":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: null,
+      query: null,
+      header: null,
+      body: z.CreateSubscriptionPlanBody,
+      response: z.CreateSubscriptionPlanResponse,
     },
   },
   createTaxComponent: {
@@ -1329,6 +1458,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1352,6 +1482,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1360,6 +1491,30 @@ export const operationMap = {
       header: null,
       body: z.CreateTaxGroupBody,
       response: z.CreateTaxGroupResponse,
+    },
+  },
+  createTenantApplication: {
+    operationId: 'createTenantApplication',
+    method: 'POST',
+    path: '/tenant-applications',
+    tag: 'platform-admin',
+    successStatus: 201,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"201":["application/json"],"400":["application/problem+json"],"403":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"429":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: false,
+    scope: 'public',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: null,
+      query: null,
+      header: null,
+      body: z.CreateTenantApplicationBody,
+      response: z.CreateTenantApplicationResponse,
     },
   },
   createUnit: {
@@ -1375,6 +1530,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1398,6 +1554,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["users.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1421,6 +1578,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1444,6 +1602,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1467,6 +1626,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.leave.approve"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1490,6 +1650,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.price.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"version","required":true,"type":"integer"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1513,6 +1674,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"expectedRevision","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1536,6 +1698,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.transfer"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1544,6 +1707,30 @@ export const operationMap = {
       header: z.DispatchStockTransferHeader,
       body: z.DispatchStockTransferBody,
       response: z.DispatchStockTransferResponse,
+    },
+  },
+  endImpersonation: {
+    operationId: 'endImpersonation',
+    method: 'DELETE',
+    path: '/platform/impersonation',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"401":["application/problem+json"],"403":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'user',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: true,
+    parameters: {"path":[],"query":[],"header":[]},
+    requestBody: null,
+    schemas: {
+      params: null,
+      query: null,
+      header: null,
+      body: null,
+      response: z.EndImpersonationResponse,
     },
   },
   enrollDesktopProfile: {
@@ -1559,6 +1746,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1582,6 +1770,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.operational.read","reports.export"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"reportId","required":true,"type":"string"}],"query":[{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"},{"name":"asOf","required":false,"type":"string"},{"name":"groupBy","required":false,"type":"string"},{"name":"warehouseId","required":false,"type":"string"},{"name":"days","required":false,"type":"integer"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1605,6 +1794,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1628,6 +1818,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1651,6 +1842,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.account.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1674,6 +1866,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read","accounting.open_item.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"kind","required":true,"type":"string"},{"name":"asOf","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1697,6 +1890,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"asOf","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1720,6 +1914,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1743,6 +1938,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"fromDate","required":true,"type":"string"},{"name":"toDate","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1766,6 +1962,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1789,6 +1986,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["commissions.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1812,6 +2010,7 @@ export const operationMap = {
     scope: 'public',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1835,6 +2034,7 @@ export const operationMap = {
     scope: 'user',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1858,6 +2058,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1881,6 +2082,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.operational.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1904,6 +2106,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell","catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -1927,6 +2130,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1950,6 +2154,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -1973,6 +2178,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"fromDate","required":true,"type":"string"},{"name":"toDate","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -1996,6 +2202,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"accountId","required":true,"type":"string"},{"name":"fromDate","required":true,"type":"string"},{"name":"toDate","required":true,"type":"string"},{"name":"partyId","required":false,"type":"string"},{"name":"branchId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2019,6 +2226,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2042,6 +2250,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["journal.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2065,6 +2274,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"documentType","required":true,"type":"string"},{"name":"businessDate","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2088,6 +2298,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2111,6 +2322,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read","accounting.open_item.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"partyId","required":true,"type":"string"},{"name":"kind","required":true,"type":"string"},{"name":"fromDate","required":true,"type":"string"},{"name":"toDate","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2134,6 +2346,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2157,6 +2370,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.export","hr.bank.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2180,6 +2394,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2203,6 +2418,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"},{"name":"employeeId","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2226,6 +2442,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read","accounting.period.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"periodId","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2249,6 +2466,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.shift"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2272,6 +2490,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"brandId","required":false,"type":"string"},{"name":"variantIds","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2295,6 +2514,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2318,6 +2538,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2341,6 +2562,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2364,6 +2586,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"fromDate","required":true,"type":"string"},{"name":"toDate","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2387,6 +2610,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2410,6 +2634,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2433,6 +2658,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2456,6 +2682,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2479,6 +2706,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.operational.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"reportId","required":true,"type":"string"}],"query":[{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"},{"name":"asOf","required":false,"type":"string"},{"name":"groupBy","required":false,"type":"string"},{"name":"warehouseId","required":false,"type":"string"},{"name":"days","required":false,"type":"integer"},{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2502,6 +2730,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["roles.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2525,6 +2754,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2548,6 +2778,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2571,6 +2802,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2594,6 +2826,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2617,6 +2850,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2640,6 +2874,7 @@ export const operationMap = {
     scope: 'public',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2663,6 +2898,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"fromDate","required":true,"type":"string"},{"name":"toDate","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2671,6 +2907,30 @@ export const operationMap = {
       header: null,
       body: null,
       response: z.GetTaxSummaryResponse,
+    },
+  },
+  getTenant: {
+    operationId: 'getTenant',
+    method: 'GET',
+    path: '/platform/tenants/{id}',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: false,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: null,
+    schemas: {
+      params: z.GetTenantParams,
+      query: null,
+      header: null,
+      body: null,
+      response: z.GetTenantResponse,
     },
   },
   getTrialBalance: {
@@ -2686,6 +2946,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.financial.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"fromDate","required":true,"type":"string"},{"name":"toDate","required":true,"type":"string"},{"name":"includeZero","required":false,"type":"boolean"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2709,6 +2970,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["users.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2732,6 +2994,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2755,6 +3018,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2778,6 +3042,7 @@ export const operationMap = {
     scope: 'user',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2801,6 +3066,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -2824,6 +3090,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.reconcile"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -2847,6 +3114,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.adjust"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -2870,6 +3138,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -2893,6 +3162,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -2916,6 +3186,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -2939,6 +3210,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.mapping.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -2962,6 +3234,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.account.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"accountType","required":false,"type":"string"},{"name":"postingOnly","required":false,"type":"boolean"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -2985,6 +3258,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["audit.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"entityType","required":false,"type":"string"},{"name":"entityId","required":false,"type":"string"},{"name":"action","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3008,6 +3282,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"financialAccountId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3031,6 +3306,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"status","required":false,"type":"string"},{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3054,6 +3330,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3077,6 +3354,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3100,6 +3378,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3123,6 +3402,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3146,6 +3426,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["commissions.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"employeeId","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3169,6 +3450,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["commissions.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3192,6 +3474,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3215,6 +3498,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3238,6 +3522,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3261,6 +3546,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"employeeId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3284,6 +3570,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3307,6 +3594,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"q","required":false,"type":"string"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3330,6 +3618,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"warehouseId","required":false,"type":"string"},{"name":"expiringBefore","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3353,6 +3642,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3376,6 +3666,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.period.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3399,6 +3690,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"financialAccountId","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3422,6 +3714,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"vendorId","required":false,"type":"string"},{"name":"q","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3445,6 +3738,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"registerId","required":false,"type":"string"},{"name":"warehouseId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3468,6 +3762,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"warehouseId","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3491,6 +3786,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["journal.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"kind","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3514,6 +3810,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"employeeId","required":false,"type":"string"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3537,6 +3834,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3560,6 +3858,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.open_item.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"kind","required":false,"type":"string"},{"name":"partyId","required":false,"type":"string"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3583,6 +3882,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"direction","required":false,"type":"string"},{"name":"partyId","required":false,"type":"string"},{"name":"financialAccountId","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3606,6 +3906,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3629,6 +3930,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["roles.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3652,6 +3954,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.shift"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"registerId","required":false,"type":"string"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3675,6 +3978,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3698,6 +4002,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3721,6 +4026,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"q","required":false,"type":"string"},{"name":"barcode","required":false,"type":"string"},{"name":"description","required":false,"type":"string"},{"name":"retailPrice","required":false,"type":"string"},{"name":"categoryId","required":false,"type":"string"},{"name":"brandId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3744,6 +4050,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"vendorId","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3767,6 +4074,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"vendorId","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3790,6 +4098,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"vendorId","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3813,6 +4122,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"branchId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3836,6 +4146,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["reports.operational.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3859,6 +4170,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["roles.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3882,6 +4194,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3905,6 +4218,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"q","required":false,"type":"string"},{"name":"customerId","required":false,"type":"string"},{"name":"shiftId","required":false,"type":"string"},{"name":"salespersonUserId","required":false,"type":"string"},{"name":"channel","required":false,"type":"string"},{"name":"variantId","required":false,"type":"string"},{"name":"tenderMethod","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3928,6 +4242,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -3951,6 +4266,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"q","required":false,"type":"string"},{"name":"customerId","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3974,6 +4290,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"kind","required":false,"type":"string"},{"name":"warehouseId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -3997,6 +4314,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"warehouseId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4020,6 +4338,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"warehouseId","required":false,"type":"string"},{"name":"variantId","required":false,"type":"string"},{"name":"movementType","required":false,"type":"string"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4043,6 +4362,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"warehouseId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4051,6 +4371,30 @@ export const operationMap = {
       header: null,
       body: null,
       response: z.ListStockTransfersResponse,
+    },
+  },
+  listSubscriptionPlans: {
+    operationId: 'listSubscriptionPlans',
+    method: 'GET',
+    path: '/platform/plans',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: false,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
+    requestBody: null,
+    schemas: {
+      params: null,
+      query: z.ListSubscriptionPlansQueryParams,
+      header: null,
+      body: null,
+      response: z.ListSubscriptionPlansResponse,
     },
   },
   listTaxComponents: {
@@ -4066,6 +4410,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -4089,6 +4434,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -4097,6 +4443,78 @@ export const operationMap = {
       header: null,
       body: null,
       response: z.ListTaxGroupsResponse,
+    },
+  },
+  listTenantApplications: {
+    operationId: 'listTenantApplications',
+    method: 'GET',
+    path: '/platform/tenant-applications',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: false,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
+    requestBody: null,
+    schemas: {
+      params: null,
+      query: z.ListTenantApplicationsQueryParams,
+      header: null,
+      body: null,
+      response: z.ListTenantApplicationsResponse,
+    },
+  },
+  listTenants: {
+    operationId: 'listTenants',
+    method: 'GET',
+    path: '/platform/tenants',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: false,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
+    requestBody: null,
+    schemas: {
+      params: null,
+      query: z.ListTenantsQueryParams,
+      header: null,
+      body: null,
+      response: z.ListTenantsResponse,
+    },
+  },
+  listTransactionNotifications: {
+    operationId: 'listTransactionNotifications',
+    method: 'GET',
+    path: '/notifications',
+    tag: 'audit',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: false,
+    requiresSession: true,
+    scope: 'user',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"fromDate","required":false,"type":"string"},{"name":"toDate","required":false,"type":"string"}],"header":[]},
+    requestBody: null,
+    schemas: {
+      params: null,
+      query: z.ListTransactionNotificationsQueryParams,
+      header: null,
+      body: null,
+      response: z.ListTransactionNotificationsResponse,
     },
   },
   listUninvoicedReceiptLines: {
@@ -4112,6 +4530,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"vendorId","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4135,6 +4554,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4158,6 +4578,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["users.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4181,6 +4602,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -4204,6 +4626,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"q","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4227,6 +4650,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"page","required":false,"type":"integer"},{"name":"pageSize","required":false,"type":"integer"},{"name":"status","required":false,"type":"string"},{"name":"branchId","required":false,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4250,6 +4674,7 @@ export const operationMap = {
     scope: 'public',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: true,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4273,6 +4698,7 @@ export const operationMap = {
     scope: 'user',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: true,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -4296,6 +4722,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[{"name":"code","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4319,6 +4746,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.reconcile"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4342,6 +4770,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.shift"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4365,6 +4794,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["payroll.pay"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4388,6 +4818,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.receive"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4411,6 +4842,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["journal.post"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4434,6 +4866,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.invoice"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4457,6 +4890,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.return"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4480,6 +4914,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.adjust.post"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4503,6 +4938,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.count.post"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4526,6 +4962,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"statementDate","required":true,"type":"string"},{"name":"statementBalance","required":true,"type":"string"}],"header":[]},
     requestBody: null,
     schemas: {
@@ -4549,6 +4986,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4572,6 +5010,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.sell"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4595,6 +5034,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.read"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4603,6 +5043,30 @@ export const operationMap = {
       header: null,
       body: z.QuoteTaxBody,
       response: z.QuoteTaxResponse,
+    },
+  },
+  reactivateTenant: {
+    operationId: 'reactivateTenant',
+    method: 'POST',
+    path: '/platform/tenants/{id}/reactivate',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: z.ReactivateTenantParams,
+      query: null,
+      header: null,
+      body: z.ReactivateTenantBody,
+      response: z.ReactivateTenantResponse,
     },
   },
   receiveStockTransfer: {
@@ -4618,6 +5082,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.transfer"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4641,6 +5106,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["pos.cash","journal.post"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4664,6 +5130,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.count"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4687,6 +5154,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.count"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4695,6 +5163,54 @@ export const operationMap = {
       header: null,
       body: z.RefreshStockCountBody,
       response: z.RefreshStockCountResponse,
+    },
+  },
+  registerMobilePush: {
+    operationId: 'registerMobilePush',
+    method: 'PUT',
+    path: '/notifications/push-subscription',
+    tag: 'audit',
+    successStatus: 204,
+    successMediaTypes: [],
+    responseMediaTypes: {"204":[],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'user',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: null,
+      query: null,
+      header: null,
+      body: z.RegisterMobilePushBody,
+      response: null,
+    },
+  },
+  rejectTenantApplication: {
+    operationId: 'rejectTenantApplication',
+    method: 'POST',
+    path: '/platform/tenant-applications/{id}/reject',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: z.RejectTenantApplicationParams,
+      query: null,
+      header: null,
+      body: z.RejectTenantApplicationBody,
+      response: z.RejectTenantApplicationResponse,
     },
   },
   removeBarcode: {
@@ -4710,6 +5226,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -4733,6 +5250,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: null,
     schemas: {
@@ -4756,6 +5274,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.period.reopen"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4779,6 +5298,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4802,6 +5322,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["users.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4825,6 +5346,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["commissions.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4848,6 +5370,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["journal.reverse"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4871,6 +5394,7 @@ export const operationMap = {
     scope: 'user',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4894,6 +5418,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.mapping.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"key","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4917,6 +5442,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.price.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4940,6 +5466,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.price.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4948,6 +5475,30 @@ export const operationMap = {
       header: null,
       body: z.SetVariantPriceBody,
       response: z.SetVariantPriceResponse,
+    },
+  },
+  startImpersonation: {
+    operationId: 'startImpersonation',
+    method: 'POST',
+    path: '/platform/tenants/{id}/impersonation',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: z.StartImpersonationParams,
+      query: null,
+      header: null,
+      body: z.StartImpersonationBody,
+      response: z.StartImpersonationResponse,
     },
   },
   submitContractProbe: {
@@ -4963,6 +5514,7 @@ export const operationMap = {
     scope: 'public',
     permissions: [],
     availability: 'non-production',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"probeId","required":true,"type":"string"}],"query":[{"name":"scale","required":false,"type":"integer"}],"header":[{"name":"X-Probe-Rounding","required":false,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4986,6 +5538,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.count"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -4994,6 +5547,30 @@ export const operationMap = {
       header: null,
       body: z.SubmitStockCountBody,
       response: z.SubmitStockCountResponse,
+    },
+  },
+  suspendTenant: {
+    operationId: 'suspendTenant',
+    method: 'POST',
+    path: '/platform/tenants/{id}/suspend',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: z.SuspendTenantParams,
+      query: null,
+      header: null,
+      body: z.SuspendTenantBody,
+      response: z.SuspendTenantResponse,
     },
   },
   switchSessionContext: {
@@ -5009,6 +5586,7 @@ export const operationMap = {
     scope: 'user',
     permissions: [],
     availability: 'all',
+    allowDuringImpersonation: true,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5032,6 +5610,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.reconcile"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5040,6 +5619,30 @@ export const operationMap = {
       header: null,
       body: z.UnmatchBankStatementLineBody,
       response: z.UnmatchBankStatementLineResponse,
+    },
+  },
+  unregisterMobilePush: {
+    operationId: 'unregisterMobilePush',
+    method: 'DELETE',
+    path: '/notifications/push-subscription',
+    tag: 'audit',
+    successStatus: 204,
+    successMediaTypes: [],
+    responseMediaTypes: {"204":[],"401":["application/problem+json"],"403":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'user',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[],"query":[],"header":[]},
+    requestBody: null,
+    schemas: {
+      params: null,
+      query: null,
+      header: null,
+      body: null,
+      response: null,
     },
   },
   updateAccount: {
@@ -5055,6 +5658,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["accounting.account.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5078,6 +5682,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5101,6 +5706,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5124,6 +5730,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.price.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5147,6 +5754,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5170,6 +5778,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5193,6 +5802,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["hr.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5216,6 +5826,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["treasury.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5239,6 +5850,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.receive"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5262,6 +5874,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["journal.create"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5285,6 +5898,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5308,6 +5922,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.price.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5331,6 +5946,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5354,6 +5970,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5377,6 +5994,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5400,6 +6018,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.invoice"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5423,6 +6042,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.order.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5446,6 +6066,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["purchasing.return"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5469,6 +6090,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5492,6 +6114,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["roles.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5515,6 +6138,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.adjust"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5538,6 +6162,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["inventory.transfer"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5546,6 +6171,30 @@ export const operationMap = {
       header: null,
       body: z.UpdateStockTransferBody,
       response: z.UpdateStockTransferResponse,
+    },
+  },
+  updateSubscriptionPlan: {
+    operationId: 'updateSubscriptionPlan',
+    method: 'PATCH',
+    path: '/platform/plans/{id}',
+    tag: 'platform-admin',
+    successStatus: 200,
+    successMediaTypes: ["application/json"],
+    responseMediaTypes: {"200":["application/json"],"400":["application/problem+json"],"401":["application/problem+json"],"403":["application/problem+json"],"404":["application/problem+json"],"409":["application/problem+json"],"415":["application/problem+json"],"422":["application/problem+json"],"500":["application/problem+json"]},
+    requiresCsrf: true,
+    requiresSession: true,
+    scope: 'platform',
+    permissions: [],
+    availability: 'all',
+    allowDuringImpersonation: false,
+    parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
+    requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
+    schemas: {
+      params: z.UpdateSubscriptionPlanParams,
+      query: null,
+      header: null,
+      body: z.UpdateSubscriptionPlanBody,
+      response: z.UpdateSubscriptionPlanResponse,
     },
   },
   updateTaxComponent: {
@@ -5561,6 +6210,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5584,6 +6234,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["tax.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5607,6 +6258,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5630,6 +6282,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["users.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5653,6 +6306,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["parties.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5676,6 +6330,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5699,6 +6354,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["organization.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[],"query":[],"header":[]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {
@@ -5722,6 +6378,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["catalog.manage"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[{"name":"altText","required":false,"type":"string"},{"name":"primary","required":false,"type":"boolean"},{"name":"variantId","required":false,"type":"string"}],"header":[]},
     requestBody: {"required":true,"mediaTypes":["image/jpeg","image/png","image/webp"],"binary":true},
     schemas: {
@@ -5745,6 +6402,7 @@ export const operationMap = {
     scope: 'organization',
     permissions: ["sales.return","sales.void"],
     availability: 'all',
+    allowDuringImpersonation: false,
     parameters: {"path":[{"name":"id","required":true,"type":"string"}],"query":[],"header":[{"name":"Idempotency-Key","required":true,"type":"string"}]},
     requestBody: {"required":true,"mediaTypes":["application/json"],"binary":false},
     schemas: {

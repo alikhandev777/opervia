@@ -24,6 +24,19 @@ export interface PurchaseReturnLine {
   variantId: Uuid;
   sku: string;
   description: string;
+  unitCode: string;
+  /**
+     * Non-negative unit price.
+     * @pattern ^(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
+     */
+  unitPrice: string;
+  /** Original GRN discount per unit. */
+  discount: string;
+  /**
+     * @nullable
+     * @pattern ^-?(0|[1-9][0-9]{0,13})(\.[0-9]{1,6})?$
+     */
+  taxAmount: string | null;
   quantity: Quantity;
   /** @nullable */
   unbilledQuantity: string | null;

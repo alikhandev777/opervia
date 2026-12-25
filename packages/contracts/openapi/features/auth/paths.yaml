@@ -28,6 +28,7 @@ login:
   post:
     operationId: login
     tags: [auth]
+    x-erp-impersonation: allow
     summary: Sign in with email and password
     description: |
       Verifies credentials (Argon2id), rotates any existing session and sets an HttpOnly session
@@ -65,6 +66,7 @@ logout:
   post:
     operationId: logout
     tags: [auth]
+    x-erp-impersonation: allow
     summary: Sign out and revoke the current session
     x-erp-scope: user
     security:
@@ -104,6 +106,7 @@ sessionContext:
   put:
     operationId: switchSessionContext
     tags: [auth]
+    x-erp-impersonation: allow
     summary: Switch the active organization and branch
     description: |
       Verifies membership (and that the branch belongs to the organization) and stores the new

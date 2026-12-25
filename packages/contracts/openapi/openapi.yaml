@@ -53,6 +53,8 @@ tags:
     description: Financial accounts, receipts and payments with allocations, fund transfers, merchant settlement and bank reconciliation.
   - name: pos
     description: Register shifts, cash events and held carts.
+  - name: platform-admin
+    description: SaaS operator console - workspace applications, tenants, subscription plans and read-only impersonation. Restricted to platform administrators.
 paths:
   /system/status:
     $ref: './features/system/paths.yaml#/systemStatus'
@@ -414,6 +416,36 @@ paths:
     $ref: './features/parties/paths.yaml#/partyImport'
   /imports/opening-stock:
     $ref: './features/inventory/paths.yaml#/openingStockImport'
+  /tenant-applications:
+    $ref: './features/platform-admin/paths.yaml#/tenantApplicationsPublic'
+  /platform/tenant-applications:
+    $ref: './features/platform-admin/paths.yaml#/tenantApplications'
+  /platform/tenant-applications/{id}/approve:
+    $ref: './features/platform-admin/paths.yaml#/approveTenantApplication'
+  /platform/tenant-applications/{id}/reject:
+    $ref: './features/platform-admin/paths.yaml#/rejectTenantApplication'
+  /platform/tenants:
+    $ref: './features/platform-admin/paths.yaml#/tenants'
+  /platform/tenants/{id}:
+    $ref: './features/platform-admin/paths.yaml#/tenant'
+  /platform/tenants/{id}/suspend:
+    $ref: './features/platform-admin/paths.yaml#/suspendTenant'
+  /platform/tenants/{id}/reactivate:
+    $ref: './features/platform-admin/paths.yaml#/reactivateTenant'
+  /platform/tenants/{id}/plan:
+    $ref: './features/platform-admin/paths.yaml#/tenantPlan'
+  /platform/tenants/{id}/impersonation:
+    $ref: './features/platform-admin/paths.yaml#/tenantImpersonation'
+  /platform/impersonation:
+    $ref: './features/platform-admin/paths.yaml#/impersonation'
+  /platform/plans:
+    $ref: './features/platform-admin/paths.yaml#/plans'
+  /platform/plans/{id}:
+    $ref: './features/platform-admin/paths.yaml#/plan'
+  /notifications:
+    $ref: './features/notifications/paths.yaml#/notifications'
+  /notifications/push-subscription:
+    $ref: './features/notifications/paths.yaml#/pushSubscription'
 components:
   securitySchemes:
     sessionCookie:

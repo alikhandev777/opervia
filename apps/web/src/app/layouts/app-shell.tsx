@@ -1,14 +1,27 @@
 import { PageContainer, PageHeader } from '@erp/ui';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextSwitcher, UserMenu } from '../../features/auth/index.ts';
+import { ImpersonationBanner } from '../../features/platform-admin/index.ts';
 import { BrandLogo } from '../../shared/brand-logo.tsx';
 import { installGridKeyboard } from '../../shared/grid-keyboard.ts';
 import { usePrefetchProductLookupIndex } from '../../shared/product-lookup-dialog.tsx';
 import { useSession } from '../../shared/session.tsx';
 import { useShellBranding } from '../../shared/workspace-branding.ts';
 import { SidebarNavigation } from './sidebar-navigation.tsx';
+
+// Matches Tailwind's `md` breakpoint, where the sidebar sits beside the page instead of above it.
+const DESKTOP_QUERY = '(min-width: 768px)';
+const hasMatchMedia = () => typeof matchMedia === 'function';
+function subscribeDesktop(onChange: () => void) {
+  if (!hasMatchMedia()) return () => {};
+  const query = matchMedia(DESKTOP_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+const isDesktopNow = () => !hasMatchMedia() || matchMedia(DESKTOP_QUERY).matches;
+const assumeDesktop = () => true;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -20,10 +33,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const isPos = path === '/pos-terminal';
+  // The operator console works without an active organization.
+  const isPlatform = path === '/platform' || path.startsWith('/platform/');
   // Data-entry screens that need the full height: no organization/branch bar.
   const fullHeight = path === '/grn' || path === '/purchase-orders';
-  const [sidebarPreference, setSidebarPreference] = useState<boolean | null>(null);
-  const sidebarOpen = sidebarPreference ?? !isPos;
+  const isDesktop = useSyncExternalStore(subscribeDesktop, isDesktopNow, assumeDesktop);
+  // On desktop an explicit open/close choice persists across pages. On phones the sidebar stacks
+  // above the page, so it starts closed and a choice applies only to the page where it was made:
+  // following a sidebar link closes it and the new page opens on its content.
+  const [sidebarChoice, setSidebarChoice] = useState<{ open: boolean; path: string } | null>(null);
+  const choice = sidebarChoice && (isDesktop || sidebarChoice.path === path) ? sidebarChoice.open : null;
+  const sidebarOpen = choice ?? (!isPos && isDesktop);
+  const setSidebarPreference = (open: boolean) => setSidebarChoice({ open, path });
 
   return (
     <div className="flex min-h-dvh flex-col md:h-dvh md:flex-row md:overflow-hidden">
@@ -62,6 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       )}
       <div className="flex min-w-0 flex-1 flex-col md:min-h-0">
+        <ImpersonationBanner />
         {fullHeight && !sidebarOpen && (
           <button
             type="button"
@@ -105,11 +127,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 'scrollbar-hidden min-w-0 flex-1 md:relative md:min-h-0 md:overflow-y-auto'
           }
         >
-          {session && !session.activeOrganization ? (
+          {session && !session.activeOrganization && !isPlatform ? (
             <PageContainer>
               <PageHeader
                 title="No organization selected"
-                description="You are not an active member of any organization yet, or your access was removed. Choose an organization in the workspace header or contact an administrator."
+                description={
+                  session.platformAdmin
+                    ? 'Open Platform > Tenants to manage organizations, or choose an organization you belong to in the workspace header.'
+                    : 'You are not an active member of any organization yet, or your access was removed. Choose an organization in the workspace header or contact an administrator.'
+                }
               />
             </PageContainer>
           ) : (

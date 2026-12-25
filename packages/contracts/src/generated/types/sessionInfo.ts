@@ -14,6 +14,7 @@
  * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { BranchSummary } from './branchSummary.ts';
+import type { ImpersonationInfo } from './impersonationInfo.ts';
 import type { Membership } from './membership.ts';
 import type { OrganizationSummary } from './organizationSummary.ts';
 import type { SessionUser } from './sessionUser.ts';
@@ -21,6 +22,10 @@ import type { Timestamp } from './timestamp.ts';
 
 export interface SessionInfo {
   user: SessionUser;
+  /** The user may use platform-admin operations. Always false while impersonating. */
+  platformAdmin: boolean;
+  /** Set while a platform administrator views this workspace as the user (read-only). */
+  impersonation: ImpersonationInfo | null;
   activeOrganization: OrganizationSummary | null;
   activeBranch: BranchSummary | null;
   memberships: Membership[];

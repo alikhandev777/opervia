@@ -22,6 +22,10 @@ Docker is optional. Windows, macOS and Linux are supported.
 
 ## Quick start
 
+For the native Android/iPhone companion, see [React Native and Expo setup](docs/MOBILE_APP.md).
+Run `pnpm mobile:api` and `pnpm mobile:start` in separate terminals for local Expo Go development.
+The mobile app shares the existing ERP server, accounts, inventory, reports, prices and promotions.
+
 ```bash
 pnpm install
 cp .env.example .env            # development-only values; never commit .env
@@ -42,6 +46,11 @@ the organization ID and initializes the first owner, locations, chart, account m
 Subsequent runs preserve the owner's password and existing records.
 
 New purchase orders and goods receipts preview their next number. First save assigns the number.
+
+For a purchase return, select the posted GRN that supplied the goods. The return entry shows that
+GRN's rate, per-unit discount and tax while you enter quantities. Posting removes stock; invoiced
+quantities create a vendor credit against accounts payable, while uninvoiced quantities reduce GRNI.
+The on-screen GRN total is an estimate when supplier invoice prices or taxes differ.
 
 In **Journals**, create a draft with equal debits and credits and choose **Post**. Use **Opening
 balance** to record initial cash or bank balances against the accountant-approved offset account.
@@ -70,6 +79,7 @@ in the default Windows location or on `PATH`, set `LOCAL_PG_BIN`.
 | `pnpm contracts:check`              | Regenerate and fail if committed generated files drift                          |
 | `pnpm db:generate`                  | Generate a new SQL migration from the Drizzle schema (review before committing) |
 | `pnpm db:migrate` / `pnpm db:seed`  | Apply migrations / development seed                                             |
+| `pnpm platform:grant-admin`         | Grant SaaS platform-administrator access (see "Platform administration")       |
 | `pnpm --filter @erp/ui storybook`   | Storybook for shared components (port 6006)                                     |
 
 Integration and E2E tests create throwaway databases through `TEST_DATABASE_ADMIN_URL` (a role
@@ -119,6 +129,24 @@ Catalog > Discounts lets price managers create, edit and delete fixed or percent
 Classic uses the familiar system sans-serif layout. Maritime uses Barlow Semi Condensed, flat panels and compact table rows. Woodland pairs Source Sans 3 with serif headings, gently raised panels and roomier tables. The style picker previews the same typography and spacing used in the workspace.
 
 Open **Organization → Settings → Open branding** to preview the workspace styles or upload a tenant logo. Organization managers can save a shared appearance or restore the Opervia logo. The signed-in sidebar and browser tab display the saved logo. Each browser can switch between light and dark mode in Settings.
+
+## Platform administration
+
+Platform administrators operate the SaaS: they review workspace applications, manage tenants and subscription plans, and can view a tenant's workspace read-only. Access is granted only from the command line:
+
+```bash
+ERP_PLATFORM_ADMIN_EMAIL=ops@example.com pnpm platform:grant-admin
+# a new operator account without any organization membership:
+ERP_PLATFORM_ADMIN_EMAIL=ops@example.com ERP_PLATFORM_ADMIN_NAME="Ops" ERP_PLATFORM_ADMIN_PASSWORD='at-least-12-chars' pnpm platform:grant-admin
+```
+
+Signed-in administrators see a **Platform** section in the sidebar:
+
+- **Applications**: sign-ups from `/signup` (linked from the sign-in page). Approving one provisions the organization, its owner and defaults on the chosen plan. Rejecting one records the reason.
+- **Tenants**: every organization with its plan and active user/branch counts. You can change the plan, suspend with a reason (members lose access, data is kept), reactivate, or **view as a member**. Viewing as a member is read-only for up to one hour, shows a banner and is recorded in the tenant's audit trail.
+- **Plans**: module access and user/branch limits. Organizations created by the CLI get the default plan (initially `STANDARD`: all modules, no limits). Organization, users, roles, accounting and audit are always available.
+
+Apply migration `0028_platform_admin` before starting the updated API. It subscribes existing organizations to `STANDARD`, so their access is unchanged.
 
 ## Release rehearsal
 

@@ -2,6 +2,79 @@
 
 **Current phase:** Phase 8 (Hardening & release), in progress. Phase 7 recorded its verification on 2026-11-30.
 
+### SaaS platform administration (2026-12-25)
+
+Owner amendment ([decision](DECISIONS.md#saas-platform-administration-2026-12-25--owner-amendment)): new `platform-admin` feature with 14 contract operations (267 total) and migration `0028_platform_admin`. Public sign-up at `/signup` feeds an approval queue. Platform administrators (granted by `pnpm platform:grant-admin`) approve or reject applications, list and manage tenants, change plans, suspend or reactivate tenants, and view a workspace read-only as a member. Plans gate optional modules and limit active users and branches. Existing organizations are moved to the default `STANDARD` plan (all modules, no limits). The migration was applied only to disposable test databases, not to the local development database.
+
+Verified: `pnpm contracts:check` OK (711 files); every workspace lint, root lint and architecture check (506 files) passed; every workspace typecheck passed; all unit suites passed (web 27, including the new navigation case). The API PostgreSQL integration suite passed in full: 17 files, 114 tests, including 9 new platform tests for access control, sign-up/approve/reject, plan limits and module gating, the default plan, suspension, read-only impersonation and impersonation expiry when access is revoked. The new Chrome E2E `e2e/platform-admin.spec.ts` passed with a clean runner exit (sign-up, plan creation, approval, view as owner, end, owner sign-in, suspension). Turbo could not start here, so gates ran per workspace. The full E2E suite ran with installed Chrome: 19 passed and 3 failed. The 3 failures repeat when those specs run alone. They are dashboard (chart Date control missing on a fresh database), products (`Cost price` label also matches the tax-basis radio) and pos-sales (manual CSRF token mismatch). They touch code this change did not modify, but no baseline run without this change was possible, so this is unverified.
+
+Known pre-existing failure: `packages/db` `accounting-integrity` "keeps the audit trail append-only" expects ERP03 from `TRUNCATE audit_events` but gets 0A000, because migration 0027's `mobile_push_deliveries` foreign key now refuses the truncate first. TRUNCATE is still refused. This is unrelated to 0028; the other 19 database tests passed.
+
+### Mobile appearance and navigation (2026-12-17)
+
+Added persisted Light/Dark/System appearance settings with visual previews and workspace brand colors, reactive styles across all screens and modals, themed status bars and logo variants, color-coded buttons, labeled Lucide footer icons and a password visibility control. Mobile typecheck and lint, architecture boundaries (482 files), both existing utility tests and 36 palette text-contrast checks passed. Android and iOS Hermes exports passed. Expo serves the automatic-appearance manifest. Physical-device appearance persistence and password/keyboard interaction still need acceptance testing.
+
+### Mobile UI, biometrics and notifications (2026-12-17)
+
+Mobile screens now share consistent controls, spacing and colors, with explanatory developer/teaching text removed and readable status labels. Login uses the web Opervia logo; the signed-in header reads tenant branding. Settings supports OS-protected biometric sign-in, background locking, password fallback and push-alert preferences. Notifications has Today, This week, This month and custom date filters, pagination and two-second foreground refresh.
+
+Three generated API operations expose permission-filtered committed transaction history and authenticated push registration/removal. Migration `0027_soft_nico_minoru` adds subscriptions, per-event deduplication and Expo receipt tracking; it was applied to the local ERP database configured in the root environment (localhost:5432), bringing it to 28 migrations. Test databases use the separate local cluster on port 54329. Push requires explicit server configuration and owned EAS/APNs/FCM credentials. No production deployment or store submission was performed.
+
+Verified: API/mobile/web type checks; API/mobile/API-client/database lint; architecture boundaries (478 files); canonical contract drift (681 files); 6 PostgreSQL notification integration tests; 42 API unit tests; 11 API-client tests including lock/unlock races; 2 mobile utility tests. Android and iOS Hermes bundles exported successfully. The Chrome mobile integration scenario passed with a clean runner exit (one test, 11.5 seconds), including a separate desktop browser change appearing in the native notification feed. This supersedes the earlier E2E shutdown limitation below.
+
+The updated local API returned readiness HTTP 200; Expo Android/iOS manifests and development bundles returned HTTP 200. The bundled mobile logo is byte-identical to the web logo.
+
+Physical-device Face ID/fingerprint prompts, background push receipt on Android/iPhone, app notification tap behavior and store signing remain unverified. Expo Go can run ordinary screens and foreground notifications; Face ID and remote push require a development build. This is not production release signoff.
+
+### Native mobile companion (2026-12-17) — device acceptance pending
+
+Added `apps/mobile`, a React Native / Expo SDK 58 Android and iOS app using the existing
+generated contracts/client and ERP server. Includes session login/restoration, organization and
+branch switching, permission-aware navigation, dashboard, stock/lot lookup, sales and returns,
+cashbook, day book, profit and loss, operational reports, daily/weekly/monthly/custom ranges,
+CSV sharing, effective-dated retail prices and promotion creation/editing/deletion.
+
+The native transport preserves session-cookie/CSRF rules, stores only the session in SecureStore,
+refuses redirects and cross-origin requests, and does not persist business queries or queue offline
+writes. The initial companion required no API contract, database migration or posting-policy change; the notification extension above adds three operations and migration 0027. Read refresh is
+polling and foreground revalidation. EAS profiles and local LAN/Expo commands are documented in
+[MOBILE_APP.md](MOBILE_APP.md). Store builds require owner-controlled identifiers and HTTPS.
+
+Verification: mobile/API-client/web type checks, mobile and API-client lint, API build,
+architecture boundaries, 10 API-client tests and 2 mobile utility tests passed. The generated
+contract drift check passed for 677 files after retrying outside the sandbox. Android and iOS
+Hermes release bundles exported successfully. Expo's offline dependency compatibility check passed.
+Mobile source formatting and `git diff --check` passed.
+
+The real PostgreSQL/Chrome integration scenario passed its assertions in 9.9 seconds. It verified
+native transport login/restoration, reports, retail pricing, promotion create/edit/delete, visibility
+of those changes in a separate browser session and logout revocation. Playwright hung during server
+shutdown and was interrupted, so a clean E2E runner exit is unverified. The test used disposable
+`erp_e2e` data and did not change the development business database.
+
+Expo Go startup was checked with Android and iOS manifests and development bundles served over the
+LAN. The local API readiness endpoint returned HTTP 200. The default start command explicitly uses
+Expo Go; a separate command starts a development client. Expo emitted a fallback DevTools warning
+and manifest-asset-resolution warnings in the restricted environment, while bundle serving worked.
+Physical-device Expo Go, SecureStore/share-sheet UI, signed APK/AAB/IPA and store acceptance remain
+unverified. This is not production release signoff.
+
+### Purchase return GRN pricing display (2026-12-10)
+
+The return entry now shows the selected posted GRN's saved rate, per-unit discount, tax and
+remaining returnable quantity, with a live estimated total. The saved return detail carries the
+source rate and discount. The save button now submits the form. Posting continues to remove stock
+at weighted-average cost, debit AP for billed quantities at the original invoice snapshot, and
+relieve GRNI for uninvoiced quantities. The purchase return list identifies the billed amount as
+vendor credit. No migration or posting-policy change was made.
+
+Verification: generated the OpenAPI artifacts and passed `pnpm contracts:check` (677 files); API
+and web type checks and lint, API and web builds, and the architecture check passed. The targeted PostgreSQL purchasing integration
+test passed with a GRN discount and reconciled stock, AP and GRNI. The targeted Chrome return
+scenario passed its assertion; the Playwright runner hung while shutting down its web servers and
+was interrupted, so a clean E2E process exit remains unverified. Owner/accountant review of the
+existing return accounting policy is still required before production.
+
 ### Discount schedule search (2026-12-06)
 
 The schedule filters by any part of a discount name, ignoring case. The API applies the filter before pagination and returns the matching count. Clearing the search restores the full schedule. Both Chrome discount tests and all 15 targeted PostgreSQL checkout and contract tests passed. API and web type checks and the generated contract drift check passed.
@@ -335,3 +408,15 @@ Added optional warehouse-based quote/checkout, held cart and cash refund flows w
 The style gallery displays a sample inventory view using the saved style's heading and body fonts, panel shapes and table spacing.
 
 Organization settings now link to a Branding page. The signed-in shell uses the tenant's saved logo and one of three styles in light or dark mode. Migration 0025 adds the versioned organization branding table. The API validates logo content, restricts edits to organization managers and records changes in the audit trail. PostgreSQL identity and tenancy tests cover isolated defaults, access checks, invalid uploads and concurrent saves. Chrome exercised logo upload, discard, persistence, dark mode, mobile layout, restore and sign-out.
+
+### Mobile startup repair (2026-12-18)
+
+Identified existing Expo on 8081 and API bound to 127.0.0.1:4000. Restarted the verified local servers, changed local API_HOST to 0.0.0.0, and verified LAN readiness HTTP 200. Added bounded appearance/session startup waits, retry errors, branded teal startup and native splash config. Mobile typecheck/lint and timeout success/hang checks passed. Physical-phone reconnection remains to be confirmed.
+
+### Expo Go notification crash (2026-12-18)
+
+Replaced legacy appOwnership detection with Expo isRunningInExpoGo and an optional Android ExpoTopicSubscriptionModule check before importing notifications. All push startup paths are guarded; foreground transaction history remains enabled. Applied the runtime detection to the Face ID guard too. Typecheck/lint, five mocked runtime capability cases and Android development bundle serving passed. Phone login needs confirmation after a full reload.
+
+### Dashboard cleanup and PDF export (2026-12-18)
+
+Added compact dashboard header, interactive metric cards and PDF sharing alongside CSV for financial and operational reports. Push setup errors moved to Settings. Typecheck, lint, architecture, CSV parsing/HTML escaping/decimal preservation checks and both platform development bundles passed. Native PDF rendering/share-sheet acceptance on physical phones remains pending.

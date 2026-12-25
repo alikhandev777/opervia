@@ -87,6 +87,10 @@
     {
       "name": "pos",
       "description": "Register shifts, cash events and held carts."
+    },
+    {
+      "name": "platform-admin",
+      "description": "SaaS operator console - workspace applications, tenants, subscription plans and read-only impersonation. Restricted to platform administrators."
     }
   ],
   "paths": {
@@ -242,6 +246,7 @@
         "tags": [
           "auth"
         ],
+        "x-erp-impersonation": "allow",
         "summary": "Sign in with email and password",
         "description": "Verifies credentials (Argon2id), rotates any existing session and sets an HttpOnly session\ncookie. Failed attempts are throttled per email and per client address. Errors never reveal\nwhether an email exists.\n",
         "security": [
@@ -297,6 +302,7 @@
         "tags": [
           "auth"
         ],
+        "x-erp-impersonation": "allow",
         "summary": "Sign out and revoke the current session",
         "x-erp-scope": "user",
         "security": [
@@ -726,6 +732,7 @@
         "tags": [
           "auth"
         ],
+        "x-erp-impersonation": "allow",
         "summary": "Switch the active organization and branch",
         "description": "Verifies membership (and that the branch belongs to the organization) and stores the new\nscope on the server-side session. Clients must discard all cached private data afterwards.\n",
         "x-erp-scope": "user",
@@ -15754,6 +15761,988 @@
           }
         }
       }
+    },
+    "/tenant-applications": {
+      "post": {
+        "operationId": "createTenantApplication",
+        "tags": [
+          "platform-admin"
+        ],
+        "summary": "Apply for a new workspace (public sign-up)",
+        "description": "Records a pending application that a platform administrator approves or rejects. Nothing is\nprovisioned and the owner cannot sign in until approval. The password is stored only as an\nArgon2id hash and is discarded when the application is decided. Applications are throttled\nper client address (429). A code already used by an organization or a pending application\nreturns 409 ORGANIZATION_CODE_TAKEN; an email with a pending application returns 409\nAPPLICATION_PENDING.\n",
+        "security": [
+          {
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantApplicationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Application received.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApplicationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenant-applications": {
+      "get": {
+        "operationId": "listTenantApplications",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Workspace applications, newest first",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TenantApplicationStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of applications.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApplicationList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenant-applications/{id}/approve": {
+      "post": {
+        "operationId": "approveTenantApplication",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Approve a pending application and provision its organization",
+        "description": "Provisions the organization (default branch, warehouse, register, roles, chart of accounts and\nfiscal year) with the applicant as owner and subscribes it to the chosen ACTIVE plan, in one\ntransaction. 422 APPLICATION_NOT_PENDING, PLAN_INACTIVE; 409 ORGANIZATION_CODE_TAKEN,\nSTALE_VERSION.\n",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveTenantApplicationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenant-applications/{id}/reject": {
+      "post": {
+        "operationId": "rejectTenantApplication",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Reject a pending application",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectTenantApplicationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rejected application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantApplication"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenants": {
+      "get": {
+        "operationId": "listTenants",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "All organizations with their plan, status and usage",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TenantStatus"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Matches code or name, ignoring case.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of tenants ordered by code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenants/{id}": {
+      "get": {
+        "operationId": "getTenant",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "One tenant with its members",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenants/{id}/suspend": {
+      "post": {
+        "operationId": "suspendTenant",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Suspend a tenant",
+        "description": "Members lose access to the organization on their next request. Data is kept unchanged. 422 TENANT_ALREADY_SUSPENDED.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendTenantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The suspended tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenants/{id}/reactivate": {
+      "post": {
+        "operationId": "reactivateTenant",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Reactivate a suspended tenant",
+        "description": "422 TENANT_NOT_SUSPENDED.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactivateTenantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The active tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenants/{id}/plan": {
+      "put": {
+        "operationId": "changeTenantPlan",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Move a tenant to another plan",
+        "description": "The plan must be ACTIVE (422 PLAN_INACTIVE). A plan whose user or branch limit is below the\ntenant's current active count is refused (422 PLAN_LIMIT_EXCEEDED). Module access changes on\nthe members' next request.\n",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTenantPlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tenant on its new plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenants/{id}/impersonation": {
+      "post": {
+        "operationId": "startImpersonation",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "View an active tenant's workspace as one of its members (read-only)",
+        "description": "Replaces the administrator's session with a read-only session of the chosen member, limited\nto one hour (or the administrator's remaining session, if shorter). Every state-changing\noperation is refused with 403 IMPERSONATION_READ_ONLY except ending the impersonation, sign\nout and workspace switching. Start and end are recorded in the platform and tenant audit\ntrails with the reason. 422 TENANT_SUSPENDED, MEMBER_NOT_FOUND, NO_OWNER.\n",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartImpersonationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The impersonated session. The response replaces the session cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/impersonation": {
+      "delete": {
+        "operationId": "endImpersonation",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "user",
+        "x-erp-impersonation": "allow",
+        "summary": "End impersonation and return to the administrator's session",
+        "description": "Revokes the impersonated session and issues a new administrator session that expires no later\nthan the original one. 422 NOT_IMPERSONATING. If the administrator lost platform access or\ntheir original session expired meanwhile, the impersonation still ends: the response is 401\nUNAUTHENTICATED and clears the session cookie.\n",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The administrator's session. The response replaces the session cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/plans": {
+      "get": {
+        "operationId": "listSubscriptionPlans",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Subscription plans ordered by code",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/EntityStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of plans.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionPlanList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSubscriptionPlan",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Create a subscription plan",
+        "description": "409 DUPLICATE_CODE.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSubscriptionPlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/plans/{id}": {
+      "patch": {
+        "operationId": "updateSubscriptionPlan",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Change a plan's name, limits, modules or status",
+        "description": "Changes apply to every subscribed tenant on their members' next request. Lowering a limit\nbelow a subscribed tenant's current count is refused (422 PLAN_LIMIT_EXCEEDED). An INACTIVE\nplan keeps its tenants but cannot be chosen for approvals or plan changes.\n",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSubscriptionPlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "operationId": "listTransactionNotifications",
+        "tags": [
+          "audit"
+        ],
+        "x-erp-scope": "user",
+        "summary": "Committed transaction notifications visible in the active workspace",
+        "description": "Dates use the organization timezone. Results are restricted by active branch and module read permissions. No audit payload or personal information is returned.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/BusinessDate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifications in reverse chronological order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionNotificationList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/notifications/push-subscription": {
+      "put": {
+        "operationId": "registerMobilePush",
+        "tags": [
+          "audit"
+        ],
+        "x-erp-scope": "user",
+        "summary": "Register this phone for transaction alerts in the active session workspace",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Registered."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unregisterMobilePush",
+        "tags": [
+          "audit"
+        ],
+        "x-erp-scope": "user",
+        "summary": "Stop push alerts for this session",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Disabled."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -16133,6 +17122,26 @@
           }
         }
       },
+      "ImpersonationInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "impersonator",
+          "reason",
+          "expiresAt"
+        ],
+        "properties": {
+          "impersonator": {
+            "$ref": "#/components/schemas/SessionUser"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
       "OrganizationSummary": {
         "type": "object",
         "additionalProperties": false,
@@ -16217,11 +17226,28 @@
           "activeBranch",
           "memberships",
           "permissions",
-          "sessionExpiresAt"
+          "sessionExpiresAt",
+          "platformAdmin",
+          "impersonation"
         ],
         "properties": {
           "user": {
             "$ref": "#/components/schemas/SessionUser"
+          },
+          "platformAdmin": {
+            "type": "boolean",
+            "description": "The user may use platform-admin operations. Always false while impersonating."
+          },
+          "impersonation": {
+            "description": "Set while a platform administrator views this workspace as the user (read-only).",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImpersonationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "activeOrganization": {
             "oneOf": [
@@ -24849,6 +25875,10 @@
           "variantId",
           "sku",
           "description",
+          "unitCode",
+          "unitPrice",
+          "discount",
+          "taxAmount",
           "quantity",
           "unbilledQuantity",
           "billedQuantity",
@@ -24877,6 +25907,25 @@
           },
           "description": {
             "type": "string"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$",
+            "description": "Non-negative unit price."
+          },
+          "discount": {
+            "type": "string",
+            "description": "Original GRN discount per unit."
+          },
+          "taxAmount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
           },
           "quantity": {
             "$ref": "#/components/schemas/Quantity"
@@ -31390,6 +32439,759 @@
                 }
               }
             }
+          }
+        }
+      },
+      "CreateTenantApplicationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organizationCode",
+          "organizationName",
+          "baseCurrency",
+          "timezone",
+          "ownerEmail",
+          "ownerDisplayName",
+          "ownerPassword"
+        ],
+        "properties": {
+          "organizationCode": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{1,31}$",
+            "description": "Unique workspace code (2-32 upper-case letters, digits, '-' or '_')."
+          },
+          "organizationName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "baseCurrency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "IANA timezone, e.g. Asia/Karachi."
+          },
+          "ownerEmail": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "ownerDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "ownerPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 256
+          }
+        }
+      },
+      "TenantApplicationStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "APPROVED",
+          "REJECTED"
+        ]
+      },
+      "TenantApplicationReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TenantApplicationStatus"
+          }
+        }
+      },
+      "TenantApplication": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "organizationCode",
+          "organizationName",
+          "baseCurrency",
+          "timezone",
+          "ownerEmail",
+          "ownerDisplayName",
+          "ownerAccountExists",
+          "status",
+          "decisionReason",
+          "decidedAt",
+          "organizationId",
+          "createdAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "organizationCode": {
+            "type": "string"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "baseCurrency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "ownerEmail": {
+            "type": "string"
+          },
+          "ownerDisplayName": {
+            "type": "string"
+          },
+          "ownerAccountExists": {
+            "type": "boolean",
+            "description": "True when a user with this email already exists; approval adds that existing account as owner and ignores the submitted password."
+          },
+          "status": {
+            "$ref": "#/components/schemas/TenantApplicationStatus"
+          },
+          "decisionReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organizationId": {
+            "description": "The provisioned organization once approved.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "TenantApplicationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantApplication"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ApproveTenantApplicationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "version"
+        ],
+        "properties": {
+          "planId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "TenantStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "SUSPENDED"
+        ]
+      },
+      "PlanSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Tenant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "baseCurrency",
+          "timezone",
+          "status",
+          "plan",
+          "activeUsers",
+          "activeBranches",
+          "suspendedAt",
+          "suspensionReason",
+          "createdAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseCurrency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TenantStatus"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanSummary"
+          },
+          "activeUsers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "activeBranches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "suspendedAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suspensionReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "RejectTenantApplicationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason",
+          "version"
+        ],
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "TenantList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tenant"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "TenantMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "userId",
+          "email",
+          "displayName",
+          "membershipStatus",
+          "roles"
+        ],
+        "properties": {
+          "userId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "membershipStatus": {
+            "$ref": "#/components/schemas/EntityStatus"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TenantDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tenant",
+          "members"
+        ],
+        "properties": {
+          "tenant": {
+            "$ref": "#/components/schemas/Tenant"
+          },
+          "members": {
+            "type": "array",
+            "description": "Up to 200 members, owners first.",
+            "items": {
+              "$ref": "#/components/schemas/TenantMember"
+            }
+          }
+        }
+      },
+      "SuspendTenantRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason",
+          "version"
+        ],
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "ReactivateTenantRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "ChangeTenantPlanRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "version"
+        ],
+        "properties": {
+          "planId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "StartImpersonationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "userId",
+          "reason"
+        ],
+        "properties": {
+          "userId": {
+            "description": "Active member to view the workspace as; null = the organization owner.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          }
+        }
+      },
+      "PlanLimit": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 100000,
+        "description": "Maximum count allowed by the plan; null = unlimited."
+      },
+      "PlanModule": {
+        "type": "string",
+        "description": "Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n",
+        "enum": [
+          "catalog",
+          "tax",
+          "parties",
+          "inventory",
+          "purchasing",
+          "sales",
+          "pos",
+          "treasury",
+          "hr",
+          "payroll",
+          "commissions",
+          "reports"
+        ]
+      },
+      "SubscriptionPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "isDefault",
+          "maxUsers",
+          "maxBranches",
+          "modules",
+          "tenantCount",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/EntityStatus"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Plan given to organizations provisioned outside an approval (for example by the CLI). Exactly one plan is the default and it must be ACTIVE."
+          },
+          "maxUsers": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "maxBranches": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/PlanModule"
+            }
+          },
+          "tenantCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Organizations currently subscribed to this plan."
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "SubscriptionPlanList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionPlan"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateSubscriptionPlanRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "maxUsers",
+          "maxBranches",
+          "modules"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/Code"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "maxUsers": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "maxBranches": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/PlanModule"
+            }
+          }
+        }
+      },
+      "UpdateSubscriptionPlanRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "maxUsers": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "maxBranches": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/PlanModule"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/EntityStatus"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Make this the default plan (the previous default stops being the default). The default plan cannot be made INACTIVE (422 DEFAULT_PLAN_REQUIRED)."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "TransactionNotification": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "occurredAt",
+          "title",
+          "category"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "occurredAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        }
+      },
+      "TransactionNotificationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionNotification"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PushSubscriptionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(ExponentPushToken|ExpoPushToken)\\[[A-Za-z0-9_-]+\\]$"
           }
         }
       }

@@ -169,8 +169,9 @@ for (const [path, pathItemRaw] of Object.entries(paths)) {
     const permissions = (op['x-erp-permissions'] as string[] | undefined) ?? [];
     const declaredScope = op['x-erp-scope'] as string | undefined;
     const scope = declaredScope ?? (requiresSession ? 'organization' : 'public');
-    if (!['public', 'user', 'organization'].includes(scope)) {
-      errors.push(`${id}: x-erp-scope must be public, user or organization`);
+    // platform = SaaS operator operations: a session whose user is a platform administrator.
+    if (!['public', 'user', 'organization', 'platform'].includes(scope)) {
+      errors.push(`${id}: x-erp-scope must be public, user, organization or platform`);
     }
     if (requiresSession && scope === 'public') {
       errors.push(`${id}: session-protected operations cannot be public`);
@@ -184,6 +185,12 @@ for (const [path, pathItemRaw] of Object.entries(paths)) {
     if (scope === 'organization' && permissions.length === 0) {
       errors.push(`${id}: organization-scoped operations must declare x-erp-permissions`);
     }
+    // Read-only impersonation: only explicitly allowed state-changing operations may run.
+    const impersonation = op['x-erp-impersonation'] as string | undefined;
+    if (impersonation !== undefined && impersonation !== 'allow') {
+      errors.push(`${id}: x-erp-impersonation must be 'allow' when present`);
+    }
+    const allowDuringImpersonation = impersonation === 'allow';
     for (const code of permissions) {
       if (!/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/.test(code))
         errors.push(`${id}: invalid permission code ${code}`);
@@ -232,6 +239,7 @@ for (const [path, pathItemRaw] of Object.entries(paths)) {
     scope: '${scope}',
     permissions: ${JSON.stringify(permissions)},
     availability: '${availability}',
+    allowDuringImpersonation: ${allowDuringImpersonation},
     parameters: ${JSON.stringify(params)},
     requestBody: ${JSON.stringify(body)},
     schemas: {

@@ -116,6 +116,16 @@ export class OrganizationRepository {
     return row ?? null;
   }
 
+  /** Platform-administration switch: INACTIVE removes member access (suspension). */
+  async setOrganizationStatus(tx: TransactionContext, orgId: string, status: Status) {
+    const [row] = await tx
+      .update(organizations)
+      .set({ status, updatedAt: new Date(), version: sql`${organizations.version} + 1` })
+      .where(eq(organizations.id, orgId))
+      .returning();
+    return row ?? null;
+  }
+
   async updateSettings(
     tx: TransactionContext,
     orgId: string,

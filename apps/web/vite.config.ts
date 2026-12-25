@@ -22,12 +22,12 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    port: Number(process.env.WEB_PORT ?? 5173),
+    port: Number(process.env.WEB_PORT ?? 5000),
     strictPort: true,
     proxy: { '/api': { target: apiTarget, changeOrigin: false } },
   },
   preview: {
-    port: Number(process.env.WEB_PORT ?? 4173),
+    port: Number(process.env.WEB_PORT ?? 5000),
     strictPort: true,
     proxy: { '/api': { target: apiTarget, changeOrigin: false } },
   },

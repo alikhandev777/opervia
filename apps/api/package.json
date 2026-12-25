@@ -16,7 +16,8 @@
     "test:integration": "vitest run --project integration",
     "seed:dev": "node --env-file-if-exists=../../.env dist/cli/seed-dev.js",
     "repair:pos-walk-in": "node --env-file-if-exists=../../.env dist/cli/repair-pos-walk-in.js",
-    "seed:cosmetics": "node --env-file-if-exists=../../.env dist/cli/seed-cosmetics.js"
+    "seed:cosmetics": "node --env-file-if-exists=../../.env dist/cli/seed-cosmetics.js",
+    "platform:grant-admin": "node --env-file-if-exists=../../.env dist/cli/grant-platform-admin.js"
   },
   "devDependencies": {
     "@erp/config-eslint": "workspace:*",

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { User } from '@erp/contracts';
 import type { TransactionContext } from '@erp/db';
 import { isPgError, PG } from '../../../core/db/pg-errors.ts';
@@ -8,6 +8,10 @@ import type { Page, PageRequest } from '../../../core/http/pagination.ts';
 import { AuditService } from '../../../core/platform/audit.service.ts';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
 import { hashPassword } from '../../../core/security/password.ts';
+import {
+  TENANT_ENTITLEMENTS,
+  type TenantEntitlements,
+} from '../../../core/tenancy/tenant-entitlements.ts';
 import { RolesRepository, RolesService } from '../../roles/public.ts';
 import { type MemberRecord, UsersRepository } from '../infrastructure/users.repository.ts';
 
@@ -34,6 +38,7 @@ export class UsersService {
     private readonly rolesRepository: RolesRepository,
     private readonly roles: RolesService,
     private readonly audit: AuditService,
+    @Inject(TENANT_ENTITLEMENTS) private readonly entitlements: TenantEntitlements,
   ) {}
 
   async list(auth: OrgAuthContext, q: string | undefined, page: PageRequest): Promise<Page<User>> {
@@ -91,6 +96,7 @@ export class UsersService {
   ): Promise<User> {
     const passwordHash = await hashPassword(input.initialPassword);
     return this.uow.run(async (tx) => {
+      await this.entitlements.assertCapacity(tx, auth.organizationId, 'users');
       let user;
       try {
         user = await this.repository.insertUser(tx, {
@@ -141,6 +147,9 @@ export class UsersService {
       await this.rolesRepository.lockAdministration(tx, auth.organizationId);
       const before = await this.repository.getMember(tx, auth.organizationId, userId);
       if (!before) throw AppError.notFound('User');
+      if (status === 'ACTIVE' && before.membershipStatus !== 'ACTIVE') {
+        await this.entitlements.assertCapacity(tx, auth.organizationId, 'users');
+      }
       await this.repository.setMembershipStatus(tx, auth.organizationId, userId, status);
       await this.roles.assertAdministratorRemains(tx, auth.organizationId);
       await this.audit.record(tx, {
@@ -194,7 +203,10 @@ export class UsersService {
   async provisionOwner(
     tx: TransactionContext,
     orgId: string,
-    owner: { email: string; displayName: string; password: string },
+    owner: { email: string; displayName: string } & (
+      | { password: string }
+      | { passwordHash: string }
+    ),
     ownerRoleId: string,
   ): Promise<string> {
     let user = await this.repository.findByEmail(tx, owner.email);
@@ -202,7 +214,8 @@ export class UsersService {
       user = await this.repository.insertUser(tx, {
         email: owner.email,
         displayName: owner.displayName,
-        passwordHash: await hashPassword(owner.password),
+        passwordHash:
+          'passwordHash' in owner ? owner.passwordHash : await hashPassword(owner.password),
       });
     }
     await this.repository.insertMembership(tx, orgId, user.id);

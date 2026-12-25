@@ -50,6 +50,7 @@ const byName = new Map(workspaces.map((w) => [w.name, w]));
 
 /** Allowed @erp/* dependencies per workspace (production code). Tests may additionally use the listed testOnly entries. */
 const ALLOWED: Record<string, { deps: string[]; testOnly?: string[] }> = {
+  '@erp/mobile': { deps: ['@erp/api-client', '@erp/contracts', '@erp/domain'] },
   '@erp/web': {
     deps: ['@erp/ui', '@erp/api-client', '@erp/contracts', '@erp/domain'],
     testOnly: ['@erp/api-client/test/mocks'],

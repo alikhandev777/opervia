@@ -190,6 +190,20 @@
       "when": 1796760000000,
       "tag": "0026_desktop_draft_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797526427317,
+      "tag": "0027_soft_nico_minoru",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798217431816,
+      "tag": "0028_platform_admin",
+      "breakpoints": true
     }
   ]
 }

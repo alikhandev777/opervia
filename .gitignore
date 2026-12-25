@@ -21,3 +21,6 @@ apps/web/src/routeTree.gen.ts.bak
 packages/*/lib/
 dist-test/
 packages/contracts/.generated-tmp/
+apps/mobile/.expo/
+apps/mobile/android/
+apps/mobile/ios/

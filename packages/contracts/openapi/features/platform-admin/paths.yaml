@@ -1,0 +1,346 @@
+tenantApplicationsPublic:
+  post:
+    operationId: createTenantApplication
+    tags: [platform-admin]
+    summary: Apply for a new workspace (public sign-up)
+    description: |
+      Records a pending application that a platform administrator approves or rejects. Nothing is
+      provisioned and the owner cannot sign in until approval. The password is stored only as an
+      Argon2id hash and is discarded when the application is decided. Applications are throttled
+      per client address (429). A code already used by an organization or a pending application
+      returns 409 ORGANIZATION_CODE_TAKEN; an email with a pending application returns 409
+      APPLICATION_PENDING.
+    security:
+      - csrfToken: []
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/CreateTenantApplicationRequest' } } }
+    responses:
+      '201':
+        description: Application received.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TenantApplicationReceipt' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '429': { $ref: '../../shared/responses.yaml#/TooManyRequests' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+tenantApplications:
+  get:
+    operationId: listTenantApplications
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Workspace applications, newest first
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - { name: status, in: query, schema: { $ref: './schemas.yaml#/TenantApplicationStatus' } }
+    responses:
+      '200':
+        description: A page of applications.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TenantApplicationList' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+approveTenantApplication:
+  post:
+    operationId: approveTenantApplication
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Approve a pending application and provision its organization
+    description: |
+      Provisions the organization (default branch, warehouse, register, roles, chart of accounts and
+      fiscal year) with the applicant as owner and subscribes it to the chosen ACTIVE plan, in one
+      transaction. 422 APPLICATION_NOT_PENDING, PLAN_INACTIVE; 409 ORGANIZATION_CODE_TAKEN,
+      STALE_VERSION.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/ApproveTenantApplicationRequest' } } }
+    responses:
+      '200':
+        description: The new tenant.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/Tenant' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+rejectTenantApplication:
+  post:
+    operationId: rejectTenantApplication
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Reject a pending application
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/RejectTenantApplicationRequest' } } }
+    responses:
+      '200':
+        description: The rejected application.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TenantApplication' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+tenants:
+  get:
+    operationId: listTenants
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: All organizations with their plan, status and usage
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - { name: status, in: query, schema: { $ref: './schemas.yaml#/TenantStatus' } }
+      - { name: q, in: query, description: 'Matches code or name, ignoring case.', schema: { type: string, minLength: 1, maxLength: 100 } }
+    responses:
+      '200':
+        description: A page of tenants ordered by code.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TenantList' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+tenant:
+  get:
+    operationId: getTenant
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: One tenant with its members
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: The tenant.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TenantDetail' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+suspendTenant:
+  post:
+    operationId: suspendTenant
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Suspend a tenant
+    description: Members lose access to the organization on their next request. Data is kept unchanged. 422 TENANT_ALREADY_SUSPENDED.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/SuspendTenantRequest' } } }
+    responses:
+      '200':
+        description: The suspended tenant.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/Tenant' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+reactivateTenant:
+  post:
+    operationId: reactivateTenant
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Reactivate a suspended tenant
+    description: 422 TENANT_NOT_SUSPENDED.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/ReactivateTenantRequest' } } }
+    responses:
+      '200':
+        description: The active tenant.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/Tenant' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+tenantPlan:
+  put:
+    operationId: changeTenantPlan
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Move a tenant to another plan
+    description: |
+      The plan must be ACTIVE (422 PLAN_INACTIVE). A plan whose user or branch limit is below the
+      tenant's current active count is refused (422 PLAN_LIMIT_EXCEEDED). Module access changes on
+      the members' next request.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/ChangeTenantPlanRequest' } } }
+    responses:
+      '200':
+        description: The tenant on its new plan.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/Tenant' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+tenantImpersonation:
+  post:
+    operationId: startImpersonation
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: View an active tenant's workspace as one of its members (read-only)
+    description: |
+      Replaces the administrator's session with a read-only session of the chosen member, limited
+      to one hour (or the administrator's remaining session, if shorter). Every state-changing
+      operation is refused with 403 IMPERSONATION_READ_ONLY except ending the impersonation, sign
+      out and workspace switching. Start and end are recorded in the platform and tenant audit
+      trails with the reason. 422 TENANT_SUSPENDED, MEMBER_NOT_FOUND, NO_OWNER.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/StartImpersonationRequest' } } }
+    responses:
+      '200':
+        description: The impersonated session. The response replaces the session cookie.
+        content: { application/json: { schema: { $ref: '../auth/schemas.yaml#/SessionInfo' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+impersonation:
+  delete:
+    operationId: endImpersonation
+    tags: [platform-admin]
+    x-erp-scope: user
+    x-erp-impersonation: allow
+    summary: End impersonation and return to the administrator's session
+    description: |
+      Revokes the impersonated session and issues a new administrator session that expires no later
+      than the original one. 422 NOT_IMPERSONATING. If the administrator lost platform access or
+      their original session expired meanwhile, the impersonation still ends: the response is 401
+      UNAUTHENTICATED and clears the session cookie.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    responses:
+      '200':
+        description: The administrator's session. The response replaces the session cookie.
+        content: { application/json: { schema: { $ref: '../auth/schemas.yaml#/SessionInfo' } } }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+plans:
+  get:
+    operationId: listSubscriptionPlans
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Subscription plans ordered by code
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - { name: status, in: query, schema: { $ref: '../../shared/schemas.yaml#/EntityStatus' } }
+    responses:
+      '200':
+        description: A page of plans.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/SubscriptionPlanList' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+  post:
+    operationId: createSubscriptionPlan
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Create a subscription plan
+    description: 409 DUPLICATE_CODE.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/CreateSubscriptionPlanRequest' } } }
+    responses:
+      '201':
+        description: The new plan.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/SubscriptionPlan' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+plan:
+  patch:
+    operationId: updateSubscriptionPlan
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Change a plan's name, limits, modules or status
+    description: |
+      Changes apply to every subscribed tenant on their members' next request. Lowering a limit
+      below a subscribed tenant's current count is refused (422 PLAN_LIMIT_EXCEEDED). An INACTIVE
+      plan keeps its tenants but cannot be chosen for approvals or plan changes.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateSubscriptionPlanRequest' } } }
+    responses:
+      '200':
+        description: The updated plan.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/SubscriptionPlan' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }

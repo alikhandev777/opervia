@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppCommissionsRouteImport } from './routes/_app/commissions'
@@ -47,6 +48,9 @@ import { Route as AppPartiesCustomersRouteImport } from './routes/_app/parties/c
 import { Route as AppPartiesVendorsRouteImport } from './routes/_app/parties/vendors'
 import { Route as AppPayrollAdvancesRouteImport } from './routes/_app/payroll/advances'
 import { Route as AppPayrollRunsRouteImport } from './routes/_app/payroll/runs'
+import { Route as AppPlatformApplicationsRouteImport } from './routes/_app/platform/applications'
+import { Route as AppPlatformPlansRouteImport } from './routes/_app/platform/plans'
+import { Route as AppPlatformTenantsRouteImport } from './routes/_app/platform/tenants'
 import { Route as AppReportsFinancialRouteImport } from './routes/_app/reports/financial'
 import { Route as AppReportsOperationalRouteImport } from './routes/_app/reports/operational'
 import { Route as AppReportsTrialBalanceRouteImport } from './routes/_app/reports/trial-balance'
@@ -69,6 +73,11 @@ const AppRoute = AppRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -252,6 +261,21 @@ const AppPayrollRunsRoute = AppPayrollRunsRouteImport.update({
   path: '/payroll/runs',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPlatformApplicationsRoute = AppPlatformApplicationsRouteImport.update({
+  id: '/platform/applications',
+  path: '/platform/applications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlatformPlansRoute = AppPlatformPlansRouteImport.update({
+  id: '/platform/plans',
+  path: '/platform/plans',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlatformTenantsRoute = AppPlatformTenantsRouteImport.update({
+  id: '/platform/tenants',
+  path: '/platform/tenants',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportsFinancialRoute = AppReportsFinancialRouteImport.update({
   id: '/reports/financial',
   path: '/reports/financial',
@@ -329,6 +353,7 @@ const AppCatalogProductsNewRoute = AppCatalogProductsNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
+  '/signup': typeof SignupRoute
   '/audit': typeof AppAuditRoute
   '/commissions': typeof AppCommissionsRoute
   '/dashboard': typeof AppDashboardRoute
@@ -363,6 +388,9 @@ export interface FileRoutesByFullPath {
   '/parties/vendors': typeof AppPartiesVendorsRoute
   '/payroll/advances': typeof AppPayrollAdvancesRoute
   '/payroll/runs': typeof AppPayrollRunsRoute
+  '/platform/applications': typeof AppPlatformApplicationsRoute
+  '/platform/plans': typeof AppPlatformPlansRoute
+  '/platform/tenants': typeof AppPlatformTenantsRoute
   '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/operational': typeof AppReportsOperationalRoute
   '/reports/trial-balance': typeof AppReportsTrialBalanceRoute
@@ -381,6 +409,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/signup': typeof SignupRoute
   '/audit': typeof AppAuditRoute
   '/commissions': typeof AppCommissionsRoute
   '/dashboard': typeof AppDashboardRoute
@@ -416,6 +445,9 @@ export interface FileRoutesByTo {
   '/parties/vendors': typeof AppPartiesVendorsRoute
   '/payroll/advances': typeof AppPayrollAdvancesRoute
   '/payroll/runs': typeof AppPayrollRunsRoute
+  '/platform/applications': typeof AppPlatformApplicationsRoute
+  '/platform/plans': typeof AppPlatformPlansRoute
+  '/platform/tenants': typeof AppPlatformTenantsRoute
   '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/operational': typeof AppReportsOperationalRoute
   '/reports/trial-balance': typeof AppReportsTrialBalanceRoute
@@ -436,6 +468,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/signup': typeof SignupRoute
   '/_app/audit': typeof AppAuditRoute
   '/_app/commissions': typeof AppCommissionsRoute
   '/_app/dashboard': typeof AppDashboardRoute
@@ -471,6 +504,9 @@ export interface FileRoutesById {
   '/_app/parties/vendors': typeof AppPartiesVendorsRoute
   '/_app/payroll/advances': typeof AppPayrollAdvancesRoute
   '/_app/payroll/runs': typeof AppPayrollRunsRoute
+  '/_app/platform/applications': typeof AppPlatformApplicationsRoute
+  '/_app/platform/plans': typeof AppPlatformPlansRoute
+  '/_app/platform/tenants': typeof AppPlatformTenantsRoute
   '/_app/reports/financial': typeof AppReportsFinancialRoute
   '/_app/reports/operational': typeof AppReportsOperationalRoute
   '/_app/reports/trial-balance': typeof AppReportsTrialBalanceRoute
@@ -492,6 +528,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/signup'
     | '/audit'
     | '/commissions'
     | '/dashboard'
@@ -526,6 +563,9 @@ export interface FileRouteTypes {
     | '/parties/vendors'
     | '/payroll/advances'
     | '/payroll/runs'
+    | '/platform/applications'
+    | '/platform/plans'
+    | '/platform/tenants'
     | '/reports/financial'
     | '/reports/operational'
     | '/reports/trial-balance'
@@ -544,6 +584,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
+    | '/signup'
     | '/audit'
     | '/commissions'
     | '/dashboard'
@@ -579,6 +620,9 @@ export interface FileRouteTypes {
     | '/parties/vendors'
     | '/payroll/advances'
     | '/payroll/runs'
+    | '/platform/applications'
+    | '/platform/plans'
+    | '/platform/tenants'
     | '/reports/financial'
     | '/reports/operational'
     | '/reports/trial-balance'
@@ -598,6 +642,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/login'
+    | '/signup'
     | '/_app/audit'
     | '/_app/commissions'
     | '/_app/dashboard'
@@ -633,6 +678,9 @@ export interface FileRouteTypes {
     | '/_app/parties/vendors'
     | '/_app/payroll/advances'
     | '/_app/payroll/runs'
+    | '/_app/platform/applications'
+    | '/_app/platform/plans'
+    | '/_app/platform/tenants'
     | '/_app/reports/financial'
     | '/_app/reports/operational'
     | '/_app/reports/trial-balance'
@@ -653,6 +701,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
+  SignupRoute: typeof SignupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -669,6 +718,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -923,6 +979,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPayrollRunsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/platform/applications': {
+      id: '/_app/platform/applications'
+      path: '/platform/applications'
+      fullPath: '/platform/applications'
+      preLoaderRoute: typeof AppPlatformApplicationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/platform/plans': {
+      id: '/_app/platform/plans'
+      path: '/platform/plans'
+      fullPath: '/platform/plans'
+      preLoaderRoute: typeof AppPlatformPlansRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/platform/tenants': {
+      id: '/_app/platform/tenants'
+      path: '/platform/tenants'
+      fullPath: '/platform/tenants'
+      preLoaderRoute: typeof AppPlatformTenantsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/reports/financial': {
       id: '/_app/reports/financial'
       path: '/reports/financial'
@@ -1060,6 +1137,9 @@ interface AppRouteChildren {
   AppPartiesVendorsRoute: typeof AppPartiesVendorsRoute
   AppPayrollAdvancesRoute: typeof AppPayrollAdvancesRoute
   AppPayrollRunsRoute: typeof AppPayrollRunsRoute
+  AppPlatformApplicationsRoute: typeof AppPlatformApplicationsRoute
+  AppPlatformPlansRoute: typeof AppPlatformPlansRoute
+  AppPlatformTenantsRoute: typeof AppPlatformTenantsRoute
   AppReportsFinancialRoute: typeof AppReportsFinancialRoute
   AppReportsOperationalRoute: typeof AppReportsOperationalRoute
   AppReportsTrialBalanceRoute: typeof AppReportsTrialBalanceRoute
@@ -1113,6 +1193,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppPartiesVendorsRoute: AppPartiesVendorsRoute,
   AppPayrollAdvancesRoute: AppPayrollAdvancesRoute,
   AppPayrollRunsRoute: AppPayrollRunsRoute,
+  AppPlatformApplicationsRoute: AppPlatformApplicationsRoute,
+  AppPlatformPlansRoute: AppPlatformPlansRoute,
+  AppPlatformTenantsRoute: AppPlatformTenantsRoute,
   AppReportsFinancialRoute: AppReportsFinancialRoute,
   AppReportsOperationalRoute: AppReportsOperationalRoute,
   AppReportsTrialBalanceRoute: AppReportsTrialBalanceRoute,
@@ -1135,6 +1218,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
+  SignupRoute: SignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

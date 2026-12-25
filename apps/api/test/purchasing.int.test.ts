@@ -89,6 +89,7 @@ describe('Purchasing and inventory reconciliation', () => {
             receivedQuantity: '6',
             bonusQuantity: '2',
             unitPrice: '10',
+            discount: '1',
             lotNumber: 'LOT-A',
             expiryDate: '2027-01-01',
           },
@@ -114,7 +115,7 @@ describe('Purchasing and inventory reconciliation', () => {
       vendorId,
       businessDate,
       supplierInvoiceNumber: 'INV 001',
-      lines: [{ goodsReceiptLineId: source, quantity: '4', unitPrice: '12' }],
+      lines: [{ goodsReceiptLineId: source, quantity: '4', unitPrice: '12', discount: '1' }],
     };
     const invoice = success(await session.post<PurchaseInvoice>('/purchase-invoices', input));
     expect(
@@ -138,7 +139,7 @@ describe('Purchasing and inventory reconciliation', () => {
     );
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     const posted = results.find((r) => r.status === 200)!.body;
-    expect(new ExactDecimal(posted.grossTotal!).toFixed(2)).toBe('48.00');
+    expect(new ExactDecimal(posted.grossTotal!).toFixed(2)).toBe('44.00');
     const ret = success(
       await session.post<PurchaseReturn>('/purchase-returns', {
         goodsReceiptId: receipt.id,
@@ -154,16 +155,18 @@ describe('Purchasing and inventory reconciliation', () => {
         idem(),
       ),
     );
-    expect(new ExactDecimal(credit.creditTotal!).toFixed(2)).toBe('12.00');
+    expect(new ExactDecimal(credit.lines[0]!.unitPrice).toFixed(2)).toBe('10.00');
+    expect(new ExactDecimal(credit.lines[0]!.discount).toFixed(2)).toBe('1.00');
+    expect(new ExactDecimal(credit.creditTotal!).toFixed(2)).toBe('11.00');
     const item = success(await session.get<InventoryItemList>('/inventory/items')).items.find(
       (l) => l.variantId === variantId,
     )!;
     expect(new ExactDecimal(item.quantity).toFixed()).toBe('5');
-    expect(new ExactDecimal(item.value!).toFixed(2)).toBe('37.50');
+    expect(new ExactDecimal(item.value!).toFixed(2)).toBe('33.75');
     expect(item.lots[0]?.lotNumber).toBe('LOT-A');
     const ap = success(await session.get<OpenItemList>('/open-items?kind=AP')).items;
     expect(ap.reduce((sum, i) => sum.plus(i.originalAmount), new ExactDecimal(0)).toFixed(2)).toBe(
-      '36.00',
+      '33.00',
     );
     const tb = success(
       await session.get<TrialBalance>(
@@ -171,8 +174,8 @@ describe('Purchasing and inventory reconciliation', () => {
       ),
     );
     expect(tb.isBalanced).toBe(true);
-    expect(tb.rows.find((r) => r.accountCode === '1200')?.closingDebit).toBe('37.50');
-    expect(tb.rows.find((r) => r.accountCode === '2000')?.closingCredit).toBe('36.00');
+    expect(tb.rows.find((r) => r.accountCode === '1200')?.closingDebit).toBe('33.75');
+    expect(tb.rows.find((r) => r.accountCode === '2000')?.closingCredit).toBe('33.00');
     const grni = tb.rows.find((r) => r.accountCode === '2050')!;
     expect(grni.closingDebit).toBe('0.00');
     expect(grni.closingCredit).toBe('0.00');

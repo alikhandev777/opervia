@@ -62,8 +62,28 @@ export class SecurityGuard implements CanActivate {
     const auth = request.auth;
 
     if (op.requiresCsrf) this.csrf.verify(request, auth?.sessionId ?? null);
+    // Impersonation is read-only: only operations the contract marks as allowed may change state.
+    if (auth?.impersonatorUserId && op.requiresCsrf && !op.allowDuringImpersonation) {
+      throw new AppError(
+        403,
+        'IMPERSONATION_READ_ONLY',
+        'Forbidden',
+        'Changes are not allowed while viewing a workspace as another user. End the impersonation first.',
+      );
+    }
     if (!op.requiresSession) return true;
     if (!auth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+    if (op.scope === 'platform') {
+      if (auth.platformAdmin !== true) {
+        throw new AppError(
+          403,
+          'PLATFORM_ADMIN_REQUIRED',
+          'Forbidden',
+          'This operation is restricted to platform administrators.',
+        );
+      }
+      return true;
+    }
     if (op.scope !== 'organization') return true;
 
     if (!auth.organizationId) {

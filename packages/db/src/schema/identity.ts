@@ -71,9 +71,20 @@ export const sessions = pgTable(
     revokedReason: text('revoked_reason'),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+    /** Set on read-only impersonation sessions: the platform administrator viewing as userId. */
+    impersonatorUserId: uuid('impersonator_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    impersonationReason: text('impersonation_reason'),
+    /** Latest absolute expiry of the administrator session issued when impersonation ends. */
+    restoreAbsoluteExpiresAt: ts('restore_absolute_expires_at'),
   },
   (t) => [
     unique('sessions_token_hash_uq').on(t.tokenHash),
+    check(
+      'sessions_impersonation_chk',
+      sql`(${t.impersonatorUserId} is null) = (${t.impersonationReason} is null) and (${t.impersonatorUserId} is null) = (${t.restoreAbsoluteExpiresAt} is null) and (${t.impersonatorUserId} is null or ${t.impersonatorUserId} <> ${t.userId})`,
+    ),
     index('sessions_user_idx').on(t.userId),
     foreignKey({
       name: 'sessions_active_branch_fk',

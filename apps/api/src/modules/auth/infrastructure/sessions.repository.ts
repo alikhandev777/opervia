@@ -16,10 +16,18 @@ export class SessionsRepository {
       absoluteExpiresAt: Date;
       ipAddress: string;
       userAgent: string | null;
+      impersonatorUserId?: string;
+      impersonationReason?: string;
+      restoreAbsoluteExpiresAt?: Date;
     },
   ) {
     const [row] = await tx.insert(sessions).values(input).returning();
     return row!;
+  }
+
+  async findById(db: Db, id: string) {
+    const [row] = await db.select().from(sessions).where(eq(sessions.id, id));
+    return row ?? null;
   }
 
   async findActiveByHash(db: Db, tokenHash: string) {
