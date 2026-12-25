@@ -1,7 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
 import type { AuthContext, SessionAuthenticator } from '../../../core/security/auth-context.ts';
+import {
+  TENANT_ENTITLEMENTS,
+  type TenantEntitlements,
+} from '../../../core/tenancy/tenant-entitlements.ts';
 import { OrganizationRepository } from '../../organization/public.ts';
 import { RolesRepository } from '../../roles/public.ts';
 import { SessionsRepository } from '../infrastructure/sessions.repository.ts';
@@ -25,6 +29,7 @@ export class SessionService implements SessionAuthenticator {
     private readonly sessions: SessionsRepository,
     private readonly roles: RolesRepository,
     private readonly organizations: OrganizationRepository,
+    @Inject(TENANT_ENTITLEMENTS) private readonly entitlements: TenantEntitlements,
   ) {}
 
   async authenticate(token: string): Promise<AuthContext | null> {
@@ -39,6 +44,11 @@ export class SessionService implements SessionAuthenticator {
       session.idleExpiresAt.getTime() <= now ||
       session.absoluteExpiresAt.getTime() <= now
     ) {
+      return null;
+    }
+    // An impersonation session ends as soon as its administrator loses platform access.
+    const impersonatorUserId = session.impersonatorUserId ?? null;
+    if (impersonatorUserId && !(await this.entitlements.isPlatformAdmin(db, impersonatorUserId))) {
       return null;
     }
     const scope = await this.verifiedScope(
@@ -57,6 +67,9 @@ export class SessionService implements SessionAuthenticator {
       branchId: scope.branchId,
       permissions: new Set(scope.permissions),
       sessionExpiresAt: session.absoluteExpiresAt,
+      platformAdmin:
+        !impersonatorUserId && (await this.entitlements.isPlatformAdmin(db, session.userId)),
+      impersonatorUserId,
     };
   }
 
@@ -71,7 +84,10 @@ export class SessionService implements SessionAuthenticator {
       const branches = await this.organizations.activeBranches(db, [orgId], userId);
       activeBranch = branches.some((b) => b.id === branchId) ? branchId : null;
     }
-    const permissions = await this.roles.effectivePermissions(db, orgId, userId, activeBranch);
+    const granted = await this.roles.effectivePermissions(db, orgId, userId, activeBranch);
+    // Modules outside the tenant's subscription plan are removed from the effective permissions.
+    const disabled = await this.entitlements.disabledPermissions(db, orgId);
+    const permissions = disabled.size ? granted.filter((code) => !disabled.has(code)) : granted;
     return { organizationId: orgId, branchId: activeBranch, permissions };
   }
 }

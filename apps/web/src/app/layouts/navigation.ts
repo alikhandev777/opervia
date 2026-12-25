@@ -13,11 +13,13 @@ import {
   ChartLine,
   ClipboardCheck,
   ClipboardList,
+  CreditCard,
   Coins,
   FileClock,
   FlaskConical,
   GitBranch,
   Handshake,
+  Inbox,
   History,
   KeyRound,
   Landmark,
@@ -30,6 +32,7 @@ import {
   Palette,
   Receipt,
   Scale,
+  Server,
   Settings,
   ShieldCheck,
   ShoppingCart,
@@ -52,6 +55,8 @@ export interface NavItem {
   icon: LucideIcon;
   permission?: string | string[];
   devOnly?: boolean;
+  /** Visible only to platform administrators (SaaS operator console). */
+  platformOnly?: boolean;
   exact?: boolean;
 }
 
@@ -70,6 +75,20 @@ export const DASHBOARD_LINK = {
 } satisfies NavItem;
 
 const NAV: NavGroup[] = [
+  {
+    section: 'Platform',
+    icon: Server,
+    items: [
+      { to: '/platform/tenants', label: 'Tenants', icon: Building2, platformOnly: true },
+      {
+        to: '/platform/applications',
+        label: 'Applications',
+        icon: Inbox,
+        platformOnly: true,
+      },
+      { to: '/platform/plans', label: 'Plans', icon: CreditCard, platformOnly: true },
+    ],
+  },
   {
     section: 'Catalog',
     icon: Package,
@@ -295,12 +314,17 @@ const NAV: NavGroup[] = [
   },
 ];
 
-export function getVisibleNavigation(permissions: ReadonlySet<string>, development: boolean) {
+export function getVisibleNavigation(
+  permissions: ReadonlySet<string>,
+  development: boolean,
+  platformAdmin = false,
+) {
   return NAV.map((group) => ({
     ...group,
     items: group.items.filter(
       (item) =>
         (!item.devOnly || development) &&
+        (!item.platformOnly || platformAdmin) &&
         (!item.permission ||
           (typeof item.permission === 'string'
             ? permissions.has(item.permission)

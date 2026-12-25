@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Branch, Organization, Register, Warehouse } from '@erp/contracts';
 import type {
   BranchRow,
@@ -13,6 +13,10 @@ import { AppError } from '../../../core/errors/app-error.ts';
 import type { Page, PageRequest } from '../../../core/http/pagination.ts';
 import { AuditService } from '../../../core/platform/audit.service.ts';
 import type { OrgAuthContext } from '../../../core/security/auth-context.ts';
+import {
+  TENANT_ENTITLEMENTS,
+  type TenantEntitlements,
+} from '../../../core/tenancy/tenant-entitlements.ts';
 import { JournalsRepository } from '../../accounting/public.ts';
 import {
   type LocationFilters,
@@ -82,6 +86,7 @@ export class OrganizationService {
     private readonly repository: OrganizationRepository,
     private readonly journals: JournalsRepository,
     private readonly audit: AuditService,
+    @Inject(TENANT_ENTITLEMENTS) private readonly entitlements: TenantEntitlements,
   ) {}
 
   private async auditChange(
@@ -194,6 +199,7 @@ export class OrganizationService {
 
   createBranch(auth: OrgAuthContext, input: { code: string; name: string }): Promise<Branch> {
     return this.uow.run(async (tx) => {
+      await this.entitlements.assertCapacity(tx, auth.organizationId, 'branches');
       let row;
       try {
         row = await this.repository.insertBranch(tx, auth.organizationId, input);
@@ -222,6 +228,9 @@ export class OrganizationService {
     return this.uow.run(async (tx) => {
       const before = await this.repository.getBranch(tx, auth.organizationId, id);
       if (!before) throw AppError.notFound('Branch');
+      if (input.status === 'ACTIVE' && before.status !== 'ACTIVE') {
+        await this.entitlements.assertCapacity(tx, auth.organizationId, 'branches');
+      }
       const { version, ...patch } = input;
       const row = await this.repository.updateBranch(tx, auth.organizationId, id, version, patch);
       if (!row) throw AppError.staleVersion();

@@ -21,6 +21,7 @@ import { PlatformModule } from './core/platform/platform.module.ts';
 import { SecurityModule } from './core/security/security.module.ts';
 import { AccountingModule } from './modules/accounting/public.ts';
 import { AuditModule } from './modules/audit/public.ts';
+import { NotificationsModule } from './modules/notifications/public.ts';
 import { AuthModule } from './modules/auth/public.ts';
 import { CatalogModule } from './modules/catalog/public.ts';
 import { InventoryModule } from './modules/inventory/public.ts';
@@ -37,6 +38,7 @@ import { DesktopSyncModule } from './modules/desktop-sync/public.ts';
 import { HrModule } from './modules/hr/public.ts';
 import { CommissionsModule } from './modules/commissions/public.ts';
 import { PayrollModule } from './modules/payroll/public.ts';
+import { PlatformAdminModule, TenantEntitlementsModule } from './modules/platform-admin/public.ts';
 import { UsersModule } from './modules/users/public.ts';
 
 export const API_PREFIX = 'api/v1';
@@ -55,6 +57,7 @@ export class AppModule {
         ContractModule,
         SecurityModule,
         HealthModule,
+        TenantEntitlementsModule,
         AuthModule,
         RolesModule,
         UsersModule,
@@ -73,6 +76,8 @@ export class AppModule {
         AccountingModule,
         ReportsModule,
         AuditModule,
+        NotificationsModule,
+        PlatformAdminModule,
         SystemModule.register({ contractProbeEnabled: config.contractProbeEnabled }),
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],

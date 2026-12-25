@@ -3,6 +3,7 @@
  * operation, plus the shared transport. Application code never calls fetch directly.
  */
 export * from './generated/index.ts';
+export { createNativeTransport, type NativeSessionStore } from './native-transport.ts';
 export {
   ApiError,
   apiFetch,

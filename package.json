@@ -8,6 +8,9 @@
     "pnpm": "10.34.9"
   },
   "scripts": {
+    "mobile:start": "pnpm --filter @erp/contracts build && pnpm --filter @erp/domain build && pnpm --filter @erp/api-client build && pnpm --filter @erp/mobile start",
+    "mobile:build": "pnpm --filter @erp/contracts build && pnpm --filter @erp/domain build && pnpm --filter @erp/api-client build && pnpm --filter @erp/mobile build",
+    "mobile:api": "pnpm --filter @erp/api^... build && pnpm --filter @erp/api build && node scripts/mobile-local-api.ts",
     "dev": "pnpm run contracts:generate && pnpm --filter \"@erp/api^...\" --filter \"@erp/web^...\" run build && pnpm --filter \"@erp/*\" --parallel run dev",
     "build": "turbo run build",
     "lint": "turbo run lint && pnpm run lint:root && node scripts/check-architecture.ts",
@@ -27,6 +30,7 @@
     "db:seed": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run seed:dev",
     "db:repair:pos-walk-in": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run repair:pos-walk-in",
     "db:seed:cosmetics": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run seed:cosmetics",
+    "platform:grant-admin": "turbo run build --filter=@erp/api && pnpm --filter @erp/api run platform:grant-admin",
     "db:local": "node scripts/local-postgres.ts",
     "db:backup": "node --env-file-if-exists=.env scripts/db-backup.ts",
     "ops:check": "node --env-file-if-exists=.env scripts/ops-check.ts",

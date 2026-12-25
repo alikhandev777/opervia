@@ -8,6 +8,7 @@ export * from './inventory/inventory.ts';
 export * from './organization/organization.ts';
 export * from './parties/parties.ts';
 export * from './payroll/payroll.ts';
+export * from './platform-admin/platform-admin.ts';
 export * from './pos/pos.ts';
 export * from './purchasing/purchasing.ts';
 export * from './reports/reports.ts';

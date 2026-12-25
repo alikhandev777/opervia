@@ -537,6 +537,7 @@ export function ShiftsPage() {
               rows={list.data?.items ?? []}
               loading={list.isPending}
               getRowId={(r) => r.id}
+              onRowClick={(r) => setSelected(r.id)}
               pagination={{
                 page,
                 pageSize: 25,
@@ -548,9 +549,12 @@ export function ShiftsPage() {
                   id: 'register',
                   header: 'Register',
                   cell: (r) => (
-                    <Button variant="ghost" onClick={() => setSelected(r.id)}>
+                    <span
+                      className={r.id === selected ? 'font-semibold text-primary' : 'font-medium'}
+                      aria-current={r.id === selected ? 'true' : undefined}
+                    >
                       {r.registerCode}
-                    </Button>
+                    </span>
                   ),
                 },
                 { id: 'status', header: 'Status', cell: (r) => r.status },

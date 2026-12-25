@@ -16,7 +16,9 @@
 import type {
   AuditActor,
   AuditEventList,
-  JsonObject
+  JsonObject,
+  PushSubscriptionRequest,
+  TransactionNotificationList
 } from '@erp/contracts';
 
 import {
@@ -29,6 +31,7 @@ import {
 } from 'msw';
 import type {
   HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
@@ -38,6 +41,8 @@ export const getListAuditEventsResponseAuditActorMock = (overrideResponse: Parti
 export const getListAuditEventsResponseJsonObjectMock = (overrideResponse: Partial<JsonObject> = {}): JsonObject => ({...{}, ...overrideResponse});
 
 export const getListAuditEventsResponseMock = (overrideResponse: Partial<Extract<AuditEventList, object>> = {}): AuditEventList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', action: faker.string.alpha({length: {min: 10, max: 20}}), entityType: faker.string.alpha({length: {min: 10, max: 20}}), entityId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), actor: faker.helpers.arrayElement([{...getListAuditEventsResponseAuditActorMock()},null,]), branchId: faker.helpers.arrayElement([faker.string.uuid(), null]), reason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), correlationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), before: faker.helpers.arrayElement([{...getListAuditEventsResponseJsonObjectMock()},null,]), after: faker.helpers.arrayElement([{...getListAuditEventsResponseJsonObjectMock()},null,]), metadata: faker.helpers.arrayElement([{...getListAuditEventsResponseJsonObjectMock()},null,])})), page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
+
+export const getListTransactionNotificationsResponseMock = (overrideResponse: Partial<Extract<TransactionNotificationList, object>> = {}): TransactionNotificationList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', title: faker.string.alpha({length: {min: 10, max: 20}}), category: faker.string.alpha({length: {min: 10, max: 20}})})), page: faker.number.int({min: 1}), pageSize: faker.number.int({min: 1}), total: faker.number.int({min: 0}), ...overrideResponse})
 
 
 export const getListAuditEventsMockHandler = (overrideResponse?: AuditEventList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuditEventList> | AuditEventList), options?: RequestHandlerOptions) => {
@@ -51,6 +56,41 @@ export const getListAuditEventsMockHandler = (overrideResponse?: AuditEventList 
       })
   }, options)
 }
+
+export const getListTransactionNotificationsMockHandler = (overrideResponse?: TransactionNotificationList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TransactionNotificationList> | TransactionNotificationList), options?: RequestHandlerOptions) => {
+  return http.get('/api/v1/notifications', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListTransactionNotificationsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRegisterMobilePushMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, PushSubscriptionRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, PushSubscriptionRequest>('/api/v1/notifications/push-subscription', async (info: Parameters<HttpResponseResolver<PathParams, PushSubscriptionRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getUnregisterMobilePushMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete('/api/v1/notifications/push-subscription', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
 export const getAuditMock = () => [
-  getListAuditEventsMockHandler()
+  getListAuditEventsMockHandler(),
+  getListTransactionNotificationsMockHandler(),
+  getRegisterMobilePushMockHandler(),
+  getUnregisterMobilePushMockHandler()
 ]

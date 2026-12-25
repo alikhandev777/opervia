@@ -19,20 +19,27 @@ import type {
   ForbiddenResponse,
   InternalErrorResponse,
   ListAuditEventsParams,
+  ListTransactionNotificationsParams,
+  PushSubscriptionRequest,
+  TransactionNotificationList,
   UnauthorizedResponse
 } from '@erp/contracts';
 
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -43,6 +50,26 @@ import type { ErrorType } from '../../mutator.ts';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, value]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -167,3 +194,265 @@ export function useListAuditEvents<TData = Awaited<ReturnType<typeof listAuditEv
 
 
 
+export const getListTransactionNotificationsUrl = (params?: ListTransactionNotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/notifications?${stringifiedParams}` : `/notifications`
+}
+
+/**
+ * Dates use the organization timezone. Results are restricted by active branch and module read permissions. No audit payload or personal information is returned.
+ * @summary Committed transaction notifications visible in the active workspace
+ */
+export const listTransactionNotifications = async (params?: ListTransactionNotificationsParams, options?: Parameters<typeof apiFetch>[1]): Promise<TransactionNotificationList> => {
+
+  return apiFetch<TransactionNotificationList>(getListTransactionNotificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTransactionNotificationsQueryKey = (params?: ListTransactionNotificationsParams,) => {
+    return [
+    `/notifications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTransactionNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof listTransactionNotifications>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(params?: ListTransactionNotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactionNotifications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTransactionNotificationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTransactionNotifications>>> = ({ signal }) => listTransactionNotifications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTransactionNotifications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTransactionNotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof listTransactionNotifications>>>
+export type ListTransactionNotificationsQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+/**
+ * Dates use the organization timezone. Results are restricted by active branch and module read permissions. No audit payload or personal information is returned.
+ * @summary Committed transaction notifications visible in the active workspace
+ */
+export function useListTransactionNotifications<TData = Awaited<ReturnType<typeof listTransactionNotifications>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params: undefined |  ListTransactionNotificationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactionNotifications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTransactionNotifications>>,
+          TError,
+          Awaited<ReturnType<typeof listTransactionNotifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Dates use the organization timezone. Results are restricted by active branch and module read permissions. No audit payload or personal information is returned.
+ * @summary Committed transaction notifications visible in the active workspace
+ */
+export function useListTransactionNotifications<TData = Awaited<ReturnType<typeof listTransactionNotifications>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListTransactionNotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactionNotifications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTransactionNotifications>>,
+          TError,
+          Awaited<ReturnType<typeof listTransactionNotifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Dates use the organization timezone. Results are restricted by active branch and module read permissions. No audit payload or personal information is returned.
+ * @summary Committed transaction notifications visible in the active workspace
+ */
+export function useListTransactionNotifications<TData = Awaited<ReturnType<typeof listTransactionNotifications>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListTransactionNotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactionNotifications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Dates use the organization timezone. Results are restricted by active branch and module read permissions. No audit payload or personal information is returned.
+ * @summary Committed transaction notifications visible in the active workspace
+ */
+export function useListTransactionNotifications<TData = Awaited<ReturnType<typeof listTransactionNotifications>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>>(
+ params?: ListTransactionNotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTransactionNotifications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTransactionNotificationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getRegisterMobilePushUrl = () => {
+
+
+
+
+  return `/notifications/push-subscription`
+}
+
+/**
+ * @summary Register this phone for transaction alerts in the active session workspace
+ */
+export const registerMobilePush = async (pushSubscriptionRequest: PushSubscriptionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRegisterMobilePushUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pushSubscriptionRequest)
+  }
+);}
+
+
+
+
+
+export const getRegisterMobilePushMutationKey = () => ['registerMobilePush'] as const;
+
+export const getRegisterMobilePushMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerMobilePush>>, TError,RegisterMobilePushMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerMobilePush>>, TError,RegisterMobilePushMutationVariables, TContext> => {
+
+const mutationKey = getRegisterMobilePushMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerMobilePush>>, RegisterMobilePushMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerMobilePush(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterMobilePushMutationResult = NonNullable<Awaited<ReturnType<typeof registerMobilePush>>>
+    export type RegisterMobilePushMutationBody = PushSubscriptionRequest
+    export type RegisterMobilePushMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+    export type RegisterMobilePushMutationVariables = {data: PushSubscriptionRequest}
+
+    /** @summary Register this phone for transaction alerts in the active session workspace */
+export const useRegisterMobilePush = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerMobilePush>>, TError,RegisterMobilePushMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerMobilePush>>,
+        TError,
+        RegisterMobilePushMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterMobilePushMutationOptions(options), queryClient);
+    }
+    export const getUnregisterMobilePushUrl = () => {
+
+
+
+
+  return `/notifications/push-subscription`
+}
+
+/**
+ * @summary Stop push alerts for this session
+ */
+export const unregisterMobilePush = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUnregisterMobilePushUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnregisterMobilePushMutationKey = () => ['unregisterMobilePush'] as const;
+
+export const getUnregisterMobilePushMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterMobilePush>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unregisterMobilePush>>, TError,void, TContext> => {
+
+const mutationKey = getUnregisterMobilePushMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unregisterMobilePush>>, void> = () => {
+
+
+          return  unregisterMobilePush(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnregisterMobilePushMutationResult = NonNullable<Awaited<ReturnType<typeof unregisterMobilePush>>>
+
+    export type UnregisterMobilePushMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>
+
+
+    /** @summary Stop push alerts for this session */
+export const useUnregisterMobilePush = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterMobilePush>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unregisterMobilePush>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getUnregisterMobilePushMutationOptions(options), queryClient);
+    }

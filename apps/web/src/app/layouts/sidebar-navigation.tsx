@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
-import { usePermissions } from '../../shared/session.tsx';
+import { usePermissions, useSession } from '../../shared/session.tsx';
 import { DASHBOARD_LINK, getActiveNavigationSection, getVisibleNavigation, type NavItem } from './navigation.ts';
 
 function SidebarLink({ item }: { item: NavItem }) {
@@ -29,7 +29,8 @@ function SidebarLink({ item }: { item: NavItem }) {
 
 export function SidebarNavigation({ path }: { path: string }) {
   const permissions = usePermissions();
-  const groups = getVisibleNavigation(permissions, import.meta.env.DEV);
+  const platformAdmin = useSession()?.platformAdmin === true;
+  const groups = getVisibleNavigation(permissions, import.meta.env.DEV, platformAdmin);
   const activeSection = getActiveNavigationSection(groups, path);
   const navigationId = useId();
   const [selection, setSelection] = useState({ path, activeSection, open: activeSection });

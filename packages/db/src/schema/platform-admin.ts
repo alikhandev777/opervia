@@ -1,0 +1,201 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { v7 as uuidv7 } from 'uuid';
+import { users } from './identity.ts';
+import { organizations } from './organization.ts';
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+const id = () =>
+  uuid('id')
+    .primaryKey()
+    .default(sql`uuidv7()`)
+    .$defaultFn(() => uuidv7());
+
+/** Optional ERP modules a plan can enable (mirrors the contract's PlanModule enum). */
+export const PLAN_MODULES = [
+  'catalog',
+  'tax',
+  'parties',
+  'inventory',
+  'purchasing',
+  'sales',
+  'pos',
+  'treasury',
+  'hr',
+  'payroll',
+  'commissions',
+  'reports',
+] as const;
+export type PlanModule = (typeof PLAN_MODULES)[number];
+const planModuleArray = sql.raw(`array[${PLAN_MODULES.map((m) => `'${m}'`).join(', ')}]::text[]`);
+
+/**
+ * SaaS operators. Granted only through the CLI (`grant-platform-admin`); there is no API to grant
+ * platform access. Platform administrators need no organization membership.
+ */
+export const platformAdmins = pgTable('platform_admins', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  grantedAt: ts('granted_at').notNull().defaultNow(),
+});
+
+/** Subscription plans: module entitlements and user/branch limits (null = unlimited). */
+export const subscriptionPlans = pgTable(
+  'subscription_plans',
+  {
+    id: id(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    status: text('status').notNull().default('ACTIVE'),
+    /** Plan given to organizations created outside an approval (CLI, migrations). Exactly one. */
+    isDefault: boolean('is_default').notNull().default(false),
+    maxUsers: integer('max_users'),
+    maxBranches: integer('max_branches'),
+    modules: text('modules').array().notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    unique('subscription_plans_code_uq').on(t.code),
+    uniqueIndex('subscription_plans_default_uq')
+      .on(t.isDefault)
+      .where(sql`${t.isDefault}`),
+    check(
+      'subscription_plans_default_active_chk',
+      sql`not ${t.isDefault} or ${t.status} = 'ACTIVE'`,
+    ),
+    check('subscription_plans_code_chk', sql`${t.code} ~ '^[A-Z0-9][A-Z0-9_-]{0,31}$'`),
+    check('subscription_plans_name_chk', sql`length(btrim(${t.name})) between 1 and 120`),
+    check(
+      'subscription_plans_description_chk',
+      sql`${t.description} is null or length(${t.description}) <= 500`,
+    ),
+    check('subscription_plans_status_chk', sql`${t.status} in ('ACTIVE', 'INACTIVE')`),
+    check(
+      'subscription_plans_max_users_chk',
+      sql`${t.maxUsers} is null or ${t.maxUsers} between 1 and 100000`,
+    ),
+    check(
+      'subscription_plans_max_branches_chk',
+      sql`${t.maxBranches} is null or ${t.maxBranches} between 1 and 100000`,
+    ),
+    check('subscription_plans_modules_chk', sql`${t.modules} <@ ${planModuleArray}`),
+    check('subscription_plans_version_chk', sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * Platform-side state of every organization: its plan and suspension. While suspended the
+ * organization's own status is INACTIVE (written in the same transaction), which removes member
+ * access through the existing membership checks.
+ */
+export const tenantAccounts = pgTable(
+  'tenant_accounts',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => subscriptionPlans.id, { onDelete: 'restrict' }),
+    suspendedAt: ts('suspended_at'),
+    suspensionReason: text('suspension_reason'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    index('tenant_accounts_plan_idx').on(t.planId),
+    check(
+      'tenant_accounts_suspension_chk',
+      sql`(${t.suspendedAt} is null) = (${t.suspensionReason} is null)`,
+    ),
+    check(
+      'tenant_accounts_reason_chk',
+      sql`${t.suspensionReason} is null or length(btrim(${t.suspensionReason})) between 3 and 500`,
+    ),
+    check('tenant_accounts_version_chk', sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * Public workspace applications. The owner password is kept only as an Argon2id hash and is
+ * cleared when the application is decided.
+ */
+export const tenantApplications = pgTable(
+  'tenant_applications',
+  {
+    id: id(),
+    orgCode: text('org_code').notNull(),
+    orgName: text('org_name').notNull(),
+    baseCurrency: text('base_currency').notNull(),
+    timezone: text('timezone').notNull(),
+    ownerEmail: text('owner_email').notNull(),
+    ownerEmailNormalized: text('owner_email_normalized').notNull(),
+    ownerDisplayName: text('owner_display_name').notNull(),
+    ownerPasswordHash: text('owner_password_hash'),
+    status: text('status').notNull().default('PENDING'),
+    decisionReason: text('decision_reason'),
+    decidedAt: ts('decided_at'),
+    decidedByUserId: uuid('decided_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    orgId: uuid('org_id').references(() => organizations.id, { onDelete: 'restrict' }),
+    ipAddress: text('ip_address').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('tenant_applications_pending_code_uq')
+      .on(t.orgCode)
+      .where(sql`${t.status} = 'PENDING'`),
+    uniqueIndex('tenant_applications_pending_email_uq')
+      .on(t.ownerEmailNormalized)
+      .where(sql`${t.status} = 'PENDING'`),
+    index('tenant_applications_status_idx').on(t.status, t.createdAt),
+    index('tenant_applications_ip_idx').on(t.ipAddress, t.createdAt),
+    check('tenant_applications_code_chk', sql`${t.orgCode} ~ '^[A-Z0-9][A-Z0-9_-]{1,31}$'`),
+    check('tenant_applications_name_chk', sql`length(btrim(${t.orgName})) between 1 and 200`),
+    check('tenant_applications_currency_chk', sql`${t.baseCurrency} ~ '^[A-Z]{3}$'`),
+    check('tenant_applications_timezone_chk', sql`length(${t.timezone}) between 1 and 64`),
+    check(
+      'tenant_applications_email_chk',
+      sql`${t.ownerEmailNormalized} = lower(btrim(${t.ownerEmail}))`,
+    ),
+    check(
+      'tenant_applications_display_name_chk',
+      sql`length(btrim(${t.ownerDisplayName})) between 1 and 120`,
+    ),
+    check(
+      'tenant_applications_status_chk',
+      sql`${t.status} in ('PENDING', 'APPROVED', 'REJECTED')`,
+    ),
+    check(
+      'tenant_applications_password_chk',
+      sql`(${t.status} = 'PENDING') = (${t.ownerPasswordHash} is not null) and (${t.ownerPasswordHash} is null or ${t.ownerPasswordHash} like '$argon2id$%')`,
+    ),
+    check(
+      'tenant_applications_decision_chk',
+      sql`(${t.status} = 'PENDING') = (${t.decidedAt} is null) and (${t.status} = 'APPROVED') = (${t.orgId} is not null) and (${t.status} <> 'REJECTED' or ${t.decisionReason} is not null)`,
+    ),
+    check('tenant_applications_version_chk', sql`${t.version} >= 1`),
+  ],
+);
+
+export type SubscriptionPlanRow = typeof subscriptionPlans.$inferSelect;
+export type TenantAccountRow = typeof tenantAccounts.$inferSelect;
+export type TenantApplicationRow = typeof tenantApplications.$inferSelect;

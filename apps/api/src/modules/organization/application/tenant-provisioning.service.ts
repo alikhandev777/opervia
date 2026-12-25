@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { TransactionContext } from '@erp/db';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
 import { AppError } from '../../../core/errors/app-error.ts';
 import { AuditService } from '../../../core/platform/audit.service.ts';
@@ -21,7 +22,8 @@ export interface ProvisionTenantInput {
   fiscalYearStartMonth?: number;
   /** Fiscal year to create; defaults to the year containing today (from fiscalYearStartMonth). */
   fiscalYear?: { code: string; startDate: string };
-  owner: { email: string; displayName: string; password: string };
+  /** Applications store only the Argon2id hash, so the owner may carry it instead of a password. */
+  owner: { email: string; displayName: string } & ({ password: string } | { passwordHash: string });
 }
 
 export interface ProvisionedTenant {
@@ -78,7 +80,21 @@ export class TenantProvisioningService {
         AppError.unprocessable('INVALID_TIMEZONE', `Unknown timezone ${input.timezone}`),
       );
     }
-    return this.uow.run(async (tx) => {
+    return this.uow.run((tx) => this.provisionInTransaction(tx, input));
+  }
+
+  /**
+   * Same as provision(), inside the caller's transaction (platform approval records its decision
+   * atomically with the new organization). Returns created: false when the code already exists.
+   */
+  async provisionInTransaction(
+    tx: TransactionContext,
+    input: ProvisionTenantInput,
+  ): Promise<ProvisionedTenant | { orgId: string; created: false }> {
+    if (!isValidTimezone(input.timezone)) {
+      throw AppError.unprocessable('INVALID_TIMEZONE', `Unknown timezone ${input.timezone}`);
+    }
+    {
       const startMonth = input.fiscalYearStartMonth ?? 1;
       const { org, initialized } = await this.repository.initializeOrganization(tx, {
         code: input.code,
@@ -141,6 +157,6 @@ export class TenantProvisioningService {
         registerId: register.id,
         created: true,
       };
-    });
+    }
   }
 }

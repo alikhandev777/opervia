@@ -18,6 +18,7 @@ import {
   postPurchaseReturn,
 } from '@erp/api-client';
 import type { PurchaseDocumentSummary } from '@erp/contracts';
+import { ExactDecimal } from '@erp/domain';
 import {
   Badge,
   Button,
@@ -73,7 +74,10 @@ function kindOf(doc: PurchaseDetail): Kind {
         ? 'order'
         : 'receipt';
 }
-export function PurchasingPage({ nav, fixedKind }: { nav?: ReactNode; fixedKind?: PurchaseKind } = {}) {
+export function PurchasingPage({
+  nav,
+  fixedKind,
+}: { nav?: ReactNode; fixedKind?: PurchaseKind } = {}) {
   const [kind, setKind] = useState<Kind>(fixedKind ?? 'order'),
     [q, setQ] = useState(''),
     [page, setPage] = useState(1),
@@ -216,7 +220,11 @@ export function PurchasingPage({ nav, fixedKind }: { nav?: ReactNode; fixedKind?
             { id: 'vendor', header: 'Vendor', cell: (r) => r.vendorName },
             { id: 'date', header: 'Date', cell: (r) => r.businessDate },
             { id: 'status', header: 'Status', cell: (r) => <Badge>{r.status}</Badge> },
-            { id: 'total', header: 'Amount', cell: (r) => formatAmount(r.total) },
+            {
+              id: 'total',
+              header: kind === 'return' ? 'Vendor credit' : 'Amount',
+              cell: (r) => formatAmount(r.total),
+            },
           ]}
           pagination={{ page, pageSize: 25, total: list.data?.total ?? 0, onPageChange: setPage }}
           onRowClick={(r) => {
@@ -270,6 +278,9 @@ export function PurchasingPage({ nav, fixedKind }: { nav?: ReactNode; fixedKind?
                     <th>Description</th>
                     <th>Quantity</th>
                     <th>Unit price</th>
+                    {kind === 'return' && <th>GRN discount</th>}
+                    {kind === 'return' && <th>Vendor credit</th>}
+                    {kind === 'return' && <th>GRNI relief</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -285,6 +296,21 @@ export function PurchasingPage({ nav, fixedKind }: { nav?: ReactNode; fixedKind?
                             : l.quantity}
                       </td>
                       <td>{'unitPrice' in l ? formatAmount(l.unitPrice) : '—'}</td>
+                      {kind === 'return' && (
+                        <td>{'discount' in l ? formatAmount(l.discount) : '—'}</td>
+                      )}
+                      {kind === 'return' && (
+                        <td>
+                          {'creditNet' in l && l.creditNet !== null
+                            ? formatAmount(
+                                new ExactDecimal(l.creditNet).plus(l.creditTax ?? '0').toFixed(2),
+                              )
+                            : '—'}
+                        </td>
+                      )}
+                      {kind === 'return' && (
+                        <td>{'grniRelief' in l ? formatAmount(l.grniRelief) : '—'}</td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -355,11 +381,21 @@ export function PurchasingPage({ nav, fixedKind }: { nav?: ReactNode; fixedKind?
 /** Posted goods receipts to return goods from (a purchase return always references its GRN). */
 function ReceiptPicker({ onClose, onPick }: { onClose: () => void; onPick: (id: string) => void }) {
   const [q, setQ] = useState('');
-  const receipts = useListGoodsReceipts({ status: 'POSTED', pageSize: 50, ...(q.trim() ? { q: q.trim() } : {}) });
+  const receipts = useListGoodsReceipts({
+    status: 'POSTED',
+    pageSize: 50,
+    ...(q.trim() ? { q: q.trim() } : {}),
+  });
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent title="Return goods from which GRN?" className="max-w-2xl">
-        <Input autoFocus aria-label="Search GRNs" placeholder="GRN number or vendor" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input
+          autoFocus
+          aria-label="Search GRNs"
+          placeholder="GRN number or vendor"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         {receipts.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {problemMessage(receipts.error)}
@@ -372,11 +408,17 @@ function ReceiptPicker({ onClose, onPick }: { onClose: () => void; onPick: (id: 
           <ul className="max-h-96 divide-y overflow-y-auto rounded-md border">
             {receipts.data.items.map((r) => (
               <li key={r.id}>
-                <button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => onPick(r.id)}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                  onClick={() => onPick(r.id)}
+                >
                   <span className="font-mono text-xs">{r.documentNumber}</span>
                   <span className="font-medium">{r.vendorName}</span>
                   <span className="text-muted-foreground">{r.businessDate}</span>
-                  <span className="ml-auto tabular-nums">{r.total ? formatAmount(r.total) : ''}</span>
+                  <span className="ml-auto tabular-nums">
+                    {r.total ? formatAmount(r.total) : ''}
+                  </span>
                 </button>
               </li>
             ))}

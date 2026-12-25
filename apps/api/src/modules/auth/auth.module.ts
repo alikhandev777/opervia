@@ -15,6 +15,7 @@ import { OrganizationModule } from '../organization/public.ts';
 import { RolesModule } from '../roles/public.ts';
 import { UsersModule } from '../users/public.ts';
 import { AuthService } from './application/auth.service.ts';
+import { ImpersonationService } from './application/impersonation.service.ts';
 import { SessionService } from './application/session.service.ts';
 import { SessionsRepository } from './infrastructure/sessions.repository.ts';
 
@@ -85,8 +86,9 @@ export class AuthController {
     SessionsRepository,
     SessionService,
     AuthService,
+    ImpersonationService,
     { provide: SESSION_AUTHENTICATOR, useExisting: SessionService },
   ],
-  exports: [SESSION_AUTHENTICATOR],
+  exports: [SESSION_AUTHENTICATOR, SessionService, ImpersonationService],
 })
 export class AuthModule {}

@@ -1,0 +1,442 @@
+import { Injectable } from '@nestjs/common';
+import {
+  branches,
+  organizationMemberships,
+  organizations,
+  permissions,
+  platformAdmins,
+  roles,
+  subscriptionPlans,
+  tenantAccounts,
+  tenantApplications,
+  userRoleAssignments,
+  users,
+  PLAN_MODULES,
+  type Database,
+  type TransactionContext,
+} from '@erp/db';
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { likePattern, offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
+
+type Db = Database | TransactionContext;
+
+/**
+ * Platform-admin SQL. Owns plans, tenant accounts, applications and platform admins. Reads
+ * organizations, memberships, branches and roles read-only for tenant listings and usage counts
+ * (documented cross-module read, docs/DECISIONS.md); organization status is written through the
+ * organization module.
+ */
+@Injectable()
+export class PlatformAdminRepository {
+  // --- Platform admins / entitlements ------------------------------------------------------
+  async isPlatformAdmin(db: Db, userId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ userId: platformAdmins.userId })
+      .from(platformAdmins)
+      .where(eq(platformAdmins.userId, userId));
+    return Boolean(row);
+  }
+
+  async grantPlatformAdmin(tx: TransactionContext, userId: string): Promise<boolean> {
+    const rows = await tx
+      .insert(platformAdmins)
+      .values({ userId })
+      .onConflictDoNothing()
+      .returning();
+    return rows.length > 0;
+  }
+
+  /** Permission codes of optional modules that the tenant's plan does not include. */
+  async disabledPermissionCodes(db: Db, orgId: string): Promise<string[]> {
+    const gated = sql.raw(`array[${PLAN_MODULES.map((m) => `'${m}'`).join(', ')}]::text[]`);
+    const rows = await db
+      .select({ code: permissions.code })
+      .from(permissions)
+      .innerJoin(tenantAccounts, eq(tenantAccounts.orgId, orgId))
+      .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, tenantAccounts.planId))
+      .where(
+        and(
+          sql`${permissions.module} = any(${gated})`,
+          sql`not (${permissions.module} = any(${subscriptionPlans.modules}))`,
+        ),
+      );
+    return rows.map((r) => r.code);
+  }
+
+  /** Locks the tenant account (serializes capacity checks per tenant) and returns its limits. */
+  async lockAccountWithPlan(tx: TransactionContext, orgId: string) {
+    const [row] = await tx
+      .select({ account: tenantAccounts, plan: subscriptionPlans })
+      .from(tenantAccounts)
+      .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, tenantAccounts.planId))
+      .where(eq(tenantAccounts.orgId, orgId))
+      .for('update', { of: tenantAccounts });
+    return row ?? null;
+  }
+
+  async activeUserCount(db: Db, orgId: string): Promise<number> {
+    const [row] = await db
+      .select({ n: count() })
+      .from(organizationMemberships)
+      .where(
+        and(eq(organizationMemberships.orgId, orgId), eq(organizationMemberships.status, 'ACTIVE')),
+      );
+    return Number(row?.n ?? 0);
+  }
+
+  async activeBranchCount(db: Db, orgId: string): Promise<number> {
+    const [row] = await db
+      .select({ n: count() })
+      .from(branches)
+      .where(and(eq(branches.orgId, orgId), eq(branches.status, 'ACTIVE')));
+    return Number(row?.n ?? 0);
+  }
+
+  // --- Plans -------------------------------------------------------------------------------
+  private planColumns() {
+    return {
+      plan: subscriptionPlans,
+      tenantCount: sql<number>`(select count(*)::int from ${tenantAccounts} ta where ta.plan_id = ${subscriptionPlans.id})`,
+    };
+  }
+
+  async listPlans(db: Db, status: 'ACTIVE' | 'INACTIVE' | undefined, page: PageRequest) {
+    const where = status ? eq(subscriptionPlans.status, status) : undefined;
+    const rows = await db
+      .select(this.planColumns())
+      .from(subscriptionPlans)
+      .where(where)
+      .orderBy(asc(subscriptionPlans.code))
+      .limit(page.pageSize)
+      .offset(offsetOf(page));
+    const [total] = await db.select({ n: count() }).from(subscriptionPlans).where(where);
+    return { rows, total: Number(total?.n ?? 0) };
+  }
+
+  async getPlan(db: Db, id: string, lock = false) {
+    const query = db
+      .select(this.planColumns())
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.id, id));
+    const [row] = lock ? await query.for('update', { of: subscriptionPlans }) : await query;
+    return row ?? null;
+  }
+
+  async insertPlan(
+    tx: TransactionContext,
+    input: {
+      code: string;
+      name: string;
+      description: string | null;
+      maxUsers: number | null;
+      maxBranches: number | null;
+      modules: string[];
+    },
+  ) {
+    const [row] = await tx.insert(subscriptionPlans).values(input).returning();
+    return row!;
+  }
+
+  async updatePlan(
+    tx: TransactionContext,
+    id: string,
+    version: number,
+    changes: Partial<{
+      name: string;
+      description: string | null;
+      maxUsers: number | null;
+      maxBranches: number | null;
+      modules: string[];
+      status: 'ACTIVE' | 'INACTIVE';
+      isDefault: boolean;
+    }>,
+  ) {
+    const [row] = await tx
+      .update(subscriptionPlans)
+      .set({
+        ...changes,
+        updatedAt: new Date(),
+        version: sql`${subscriptionPlans.version} + 1`,
+      })
+      .where(and(eq(subscriptionPlans.id, id), eq(subscriptionPlans.version, version)))
+      .returning();
+    return row ?? null;
+  }
+
+  async clearDefaultPlan(tx: TransactionContext, exceptId: string) {
+    await tx
+      .update(subscriptionPlans)
+      .set({
+        isDefault: false,
+        updatedAt: new Date(),
+        version: sql`${subscriptionPlans.version} + 1`,
+      })
+      .where(and(eq(subscriptionPlans.isDefault, true), ne(subscriptionPlans.id, exceptId)));
+  }
+
+  /** Serializes a limit change with concurrent capacity checks of the plan's tenants. */
+  async lockAccountsOnPlan(tx: TransactionContext, planId: string) {
+    await tx
+      .select({ orgId: tenantAccounts.orgId })
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.planId, planId))
+      .for('update');
+  }
+
+  /** Highest active user and branch counts among tenants on the plan (limit-lowering check). */
+  async planPeakUsage(db: Db, planId: string) {
+    const [row] = await db
+      .select({
+        users: sql<number>`coalesce(max((select count(*) from ${organizationMemberships} m where m.org_id = ${tenantAccounts.orgId} and m.status = 'ACTIVE')), 0)::int`,
+        branches: sql<number>`coalesce(max((select count(*) from ${branches} b where b.org_id = ${tenantAccounts.orgId} and b.status = 'ACTIVE')), 0)::int`,
+      })
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.planId, planId));
+    return { users: Number(row?.users ?? 0), branches: Number(row?.branches ?? 0) };
+  }
+
+  // --- Tenants -----------------------------------------------------------------------------
+  private tenantColumns() {
+    return {
+      org: organizations,
+      account: tenantAccounts,
+      plan: {
+        id: subscriptionPlans.id,
+        code: subscriptionPlans.code,
+        name: subscriptionPlans.name,
+      },
+      activeUsers: sql<number>`(select count(*)::int from ${organizationMemberships} m where m.org_id = ${organizations.id} and m.status = 'ACTIVE')`,
+      activeBranches: sql<number>`(select count(*)::int from ${branches} b where b.org_id = ${organizations.id} and b.status = 'ACTIVE')`,
+    };
+  }
+
+  async listTenants(
+    db: Db,
+    filters: { status?: 'ACTIVE' | 'SUSPENDED'; q?: string },
+    page: PageRequest,
+  ) {
+    const where = and(
+      filters.status === 'ACTIVE' ? isNull(tenantAccounts.suspendedAt) : undefined,
+      filters.status === 'SUSPENDED' ? isNotNull(tenantAccounts.suspendedAt) : undefined,
+      filters.q
+        ? or(
+            ilike(organizations.code, likePattern(filters.q, 'contains')),
+            ilike(organizations.name, likePattern(filters.q, 'contains')),
+          )
+        : undefined,
+    );
+    const rows = await db
+      .select(this.tenantColumns())
+      .from(organizations)
+      .innerJoin(tenantAccounts, eq(tenantAccounts.orgId, organizations.id))
+      .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, tenantAccounts.planId))
+      .where(where)
+      .orderBy(asc(organizations.code))
+      .limit(page.pageSize)
+      .offset(offsetOf(page));
+    const [total] = await db
+      .select({ n: count() })
+      .from(organizations)
+      .innerJoin(tenantAccounts, eq(tenantAccounts.orgId, organizations.id))
+      .where(where);
+    return { rows, total: Number(total?.n ?? 0) };
+  }
+
+  async getTenant(db: Db, orgId: string) {
+    const [row] = await db
+      .select(this.tenantColumns())
+      .from(organizations)
+      .innerJoin(tenantAccounts, eq(tenantAccounts.orgId, organizations.id))
+      .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, tenantAccounts.planId))
+      .where(eq(organizations.id, orgId));
+    return row ?? null;
+  }
+
+  async lockAccount(tx: TransactionContext, orgId: string) {
+    const [row] = await tx
+      .select()
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.orgId, orgId))
+      .for('update');
+    return row ?? null;
+  }
+
+  async updateAccount(
+    tx: TransactionContext,
+    orgId: string,
+    version: number,
+    changes: Partial<{ planId: string; suspendedAt: Date | null; suspensionReason: string | null }>,
+  ) {
+    const [row] = await tx
+      .update(tenantAccounts)
+      .set({ ...changes, updatedAt: new Date(), version: sql`${tenantAccounts.version} + 1` })
+      .where(and(eq(tenantAccounts.orgId, orgId), eq(tenantAccounts.version, version)))
+      .returning();
+    return row ?? null;
+  }
+
+  /** Members with their organization-wide role names; owners first, then by name. */
+  async tenantMembers(db: Db, orgId: string) {
+    return db
+      .select({
+        userId: users.id,
+        email: users.email,
+        displayName: users.displayName,
+        membershipStatus: organizationMemberships.status,
+        roles: sql<
+          string[]
+        >`coalesce(array_agg(distinct ${roles.name}) filter (where ${roles.name} is not null), '{}')`,
+        isOwner: sql<boolean>`coalesce(bool_or(${roles.code} = 'owner'), false)`,
+      })
+      .from(organizationMemberships)
+      .innerJoin(users, eq(users.id, organizationMemberships.userId))
+      .leftJoin(
+        userRoleAssignments,
+        and(
+          eq(userRoleAssignments.orgId, organizationMemberships.orgId),
+          eq(userRoleAssignments.userId, organizationMemberships.userId),
+        ),
+      )
+      .leftJoin(
+        roles,
+        and(eq(roles.orgId, userRoleAssignments.orgId), eq(roles.id, userRoleAssignments.roleId)),
+      )
+      .where(eq(organizationMemberships.orgId, orgId))
+      .groupBy(users.id, users.email, users.displayName, organizationMemberships.status)
+      .orderBy(desc(sql`coalesce(bool_or(${roles.code} = 'owner'), false)`), asc(users.displayName))
+      .limit(200);
+  }
+
+  /** An ACTIVE member with an ACTIVE account, or the first such owner when userId is null. */
+  async impersonationTarget(db: Db, orgId: string, userId: string | null) {
+    const [row] = await db
+      .select({ userId: users.id })
+      .from(organizationMemberships)
+      .innerJoin(users, eq(users.id, organizationMemberships.userId))
+      .leftJoin(
+        userRoleAssignments,
+        and(
+          eq(userRoleAssignments.orgId, organizationMemberships.orgId),
+          eq(userRoleAssignments.userId, organizationMemberships.userId),
+        ),
+      )
+      .leftJoin(
+        roles,
+        and(eq(roles.orgId, userRoleAssignments.orgId), eq(roles.id, userRoleAssignments.roleId)),
+      )
+      .where(
+        and(
+          eq(organizationMemberships.orgId, orgId),
+          eq(organizationMemberships.status, 'ACTIVE'),
+          eq(users.status, 'ACTIVE'),
+          userId ? eq(users.id, userId) : eq(roles.code, 'owner'),
+        ),
+      )
+      .orderBy(asc(organizationMemberships.createdAt))
+      .limit(1);
+    return row?.userId ?? null;
+  }
+
+  // --- Applications ------------------------------------------------------------------------
+  private applicationColumns() {
+    return {
+      application: tenantApplications,
+      ownerAccountExists: sql<boolean>`exists (select 1 from ${users} u where u.email_normalized = ${tenantApplications.ownerEmailNormalized})`,
+    };
+  }
+
+  async insertApplication(
+    tx: TransactionContext,
+    input: {
+      orgCode: string;
+      orgName: string;
+      baseCurrency: string;
+      timezone: string;
+      ownerEmail: string;
+      ownerEmailNormalized: string;
+      ownerDisplayName: string;
+      ownerPasswordHash: string;
+      ipAddress: string;
+    },
+  ) {
+    const [row] = await tx.insert(tenantApplications).values(input).returning();
+    return row!;
+  }
+
+  async recentApplicationsFromIp(db: Db, ipAddress: string, since: Date): Promise<number> {
+    const [row] = await db
+      .select({ n: count() })
+      .from(tenantApplications)
+      .where(
+        and(
+          eq(tenantApplications.ipAddress, ipAddress),
+          sql`${tenantApplications.createdAt} > ${since}`,
+        ),
+      );
+    return Number(row?.n ?? 0);
+  }
+
+  async organizationCodeExists(db: Db, code: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.code, code));
+    return Boolean(row);
+  }
+
+  async listApplications(
+    db: Db,
+    status: 'PENDING' | 'APPROVED' | 'REJECTED' | undefined,
+    page: PageRequest,
+  ) {
+    const where = status ? eq(tenantApplications.status, status) : undefined;
+    const rows = await db
+      .select(this.applicationColumns())
+      .from(tenantApplications)
+      .where(where)
+      .orderBy(desc(tenantApplications.createdAt))
+      .limit(page.pageSize)
+      .offset(offsetOf(page));
+    const [total] = await db.select({ n: count() }).from(tenantApplications).where(where);
+    return { rows, total: Number(total?.n ?? 0) };
+  }
+
+  async lockApplication(tx: TransactionContext, id: string) {
+    const [row] = await tx
+      .select(this.applicationColumns())
+      .from(tenantApplications)
+      .where(eq(tenantApplications.id, id))
+      .for('update', { of: tenantApplications });
+    return row ?? null;
+  }
+
+  async decideApplication(
+    tx: TransactionContext,
+    id: string,
+    version: number,
+    decision: {
+      status: 'APPROVED' | 'REJECTED';
+      decidedByUserId: string;
+      decisionReason: string | null;
+      orgId: string | null;
+    },
+  ) {
+    const [row] = await tx
+      .update(tenantApplications)
+      .set({
+        ...decision,
+        decidedAt: new Date(),
+        ownerPasswordHash: null,
+        version: sql`${tenantApplications.version} + 1`,
+      })
+      .where(
+        and(
+          eq(tenantApplications.id, id),
+          eq(tenantApplications.version, version),
+          eq(tenantApplications.status, 'PENDING'),
+        ),
+      )
+      .returning();
+    return row ?? null;
+  }
+}

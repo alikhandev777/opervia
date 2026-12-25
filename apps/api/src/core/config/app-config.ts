@@ -25,6 +25,8 @@ const envSchema = z.object({
   API_DOCS_ENABLED: booleanFromEnv.optional(),
   MEDIA_STORAGE_DIR: z.string().min(1).optional(),
   DESKTOP_SIGNING_KEY_FILE: z.string().min(1).optional(),
+  MOBILE_PUSH_ENABLED: booleanFromEnv.default(false),
+  EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
   BODY_LIMIT_BYTES: z.coerce
     .number()
     .int()
@@ -52,6 +54,8 @@ export interface AppConfig {
   /** Local object-storage directory (development adapter). */
   mediaStorageDir: string;
   desktopSigningKeyFile?: string;
+  mobilePushEnabled: boolean;
+  expoAccessToken?: string;
 }
 
 export class ConfigError extends Error {}
@@ -83,7 +87,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     responseValidation: e.CONTRACT_RESPONSE_VALIDATION ?? (production ? 'log' : 'strict'),
     apiDocsEnabled: e.API_DOCS_ENABLED ?? !production,
     bodyLimitBytes: e.BODY_LIMIT_BYTES,
-    ...(e.DESKTOP_SIGNING_KEY_FILE ? { desktopSigningKeyFile: resolve(e.DESKTOP_SIGNING_KEY_FILE) } : {}),
+    mobilePushEnabled: e.MOBILE_PUSH_ENABLED,
+    ...(e.EXPO_ACCESS_TOKEN ? { expoAccessToken: e.EXPO_ACCESS_TOKEN } : {}),
+    ...(e.DESKTOP_SIGNING_KEY_FILE
+      ? { desktopSigningKeyFile: resolve(e.DESKTOP_SIGNING_KEY_FILE) }
+      : {}),
     mediaStorageDir:
       e.MEDIA_STORAGE_DIR ?? resolve(import.meta.dirname, '../../../../../.local/media'),
   };

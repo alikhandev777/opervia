@@ -489,6 +489,10 @@ PurchaseReturnLine:
       variantId,
       sku,
       description,
+      unitCode,
+      unitPrice,
+      discount,
+      taxAmount,
       quantity,
       unbilledQuantity,
       billedQuantity,
@@ -505,6 +509,10 @@ PurchaseReturnLine:
     variantId: *uuid
     sku: { type: string }
     description: { type: string }
+    unitCode: { type: string }
+    unitPrice: *price
+    discount: { type: string, description: 'Original GRN discount per unit.' }
+    taxAmount: *nullableMoney
     quantity: *qty
     unbilledQuantity: { type: [string, 'null'] }
     billedQuantity: { type: [string, 'null'] }

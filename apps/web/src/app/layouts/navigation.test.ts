@@ -53,4 +53,17 @@ describe('sidebar navigation', () => {
       .toEqual(['/pos-shifts']);
     expect(getActiveNavigationSection(groups, '/pos-terminal')).toBeNull();
   });
+
+  it('shows the platform console only to platform administrators', () => {
+    const sections = (admin: boolean) =>
+      getVisibleNavigation(new Set(['catalog.read']), false, admin).map((group) => group.section);
+    expect(sections(false)).not.toContain('Platform');
+    const groups = getVisibleNavigation(new Set(), false, true);
+    expect(groups[0]?.items.map((item) => item.to)).toEqual([
+      '/platform/tenants',
+      '/platform/applications',
+      '/platform/plans',
+    ]);
+    expect(getActiveNavigationSection(groups, '/platform/plans')).toBe('Platform');
+  });
 });

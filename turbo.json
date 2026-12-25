@@ -27,6 +27,17 @@
       "dependsOn": ["generate", "^build"],
       "outputs": ["lib/**"]
     },
+    "@erp/mobile#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.local"],
+      "env": [
+        "EXPO_PUBLIC_API_URL",
+        "MOBILE_ANDROID_PACKAGE",
+        "MOBILE_IOS_BUNDLE_ID",
+        "EAS_BUILD_PROFILE"
+      ],
+      "outputs": ["dist/**"]
+    },
     "@erp/api-client#build": {
       "dependsOn": ["@erp/contracts#generate", "^build"],
       "outputs": ["dist/**", "dist-test/**"]

@@ -1,0 +1,377 @@
+PlanModule:
+  type: string
+  description: |
+    Optional ERP module a subscription plan can enable. Organization, users, roles, audit and
+    accounting are always available and are not listed.
+  enum: [catalog, tax, parties, inventory, purchasing, sales, pos, treasury, hr, payroll, commissions, reports]
+PlanLimit:
+  type: [integer, 'null']
+  minimum: 1
+  maximum: 100000
+  description: Maximum count allowed by the plan; null = unlimited.
+PlanSummary:
+  type: object
+  additionalProperties: false
+  required: [id, code, name]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    name:
+      type: string
+SubscriptionPlan:
+  type: object
+  additionalProperties: false
+  required:
+    [id, code, name, description, status, isDefault, maxUsers, maxBranches, modules, tenantCount, createdAt, updatedAt, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    name:
+      type: string
+    description:
+      type: [string, 'null']
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    isDefault:
+      type: boolean
+      description: Plan given to organizations provisioned outside an approval (for example by the CLI). Exactly one plan is the default and it must be ACTIVE.
+    maxUsers:
+      $ref: '#/PlanLimit'
+    maxBranches:
+      $ref: '#/PlanLimit'
+    modules:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/PlanModule'
+    tenantCount:
+      type: integer
+      minimum: 0
+      description: Organizations currently subscribed to this plan.
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    updatedAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+SubscriptionPlanList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SubscriptionPlan'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+      maximum: 200
+    total:
+      type: integer
+      minimum: 0
+CreateSubscriptionPlanRequest:
+  type: object
+  additionalProperties: false
+  required: [code, name, maxUsers, maxBranches, modules]
+  properties:
+    code:
+      $ref: '../../shared/schemas.yaml#/Code'
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: [string, 'null']
+      maxLength: 500
+    maxUsers:
+      $ref: '#/PlanLimit'
+    maxBranches:
+      $ref: '#/PlanLimit'
+    modules:
+      type: array
+      uniqueItems: true
+      maxItems: 12
+      items:
+        $ref: '#/PlanModule'
+UpdateSubscriptionPlanRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: [string, 'null']
+      maxLength: 500
+    maxUsers:
+      $ref: '#/PlanLimit'
+    maxBranches:
+      $ref: '#/PlanLimit'
+    modules:
+      type: array
+      uniqueItems: true
+      maxItems: 12
+      items:
+        $ref: '#/PlanModule'
+    status:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    isDefault:
+      type: boolean
+      enum: [true]
+      description: Make this the default plan (the previous default stops being the default). The default plan cannot be made INACTIVE (422 DEFAULT_PLAN_REQUIRED).
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+TenantStatus:
+  type: string
+  enum: [ACTIVE, SUSPENDED]
+Tenant:
+  type: object
+  additionalProperties: false
+  required:
+    [id, code, name, baseCurrency, timezone, status, plan, activeUsers, activeBranches, suspendedAt, suspensionReason, createdAt, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    name:
+      type: string
+    baseCurrency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    timezone:
+      type: string
+    status:
+      $ref: '#/TenantStatus'
+    plan:
+      $ref: '#/PlanSummary'
+    activeUsers:
+      type: integer
+      minimum: 0
+    activeBranches:
+      type: integer
+      minimum: 0
+    suspendedAt:
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/Timestamp'
+        - type: 'null'
+    suspensionReason:
+      type: [string, 'null']
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+TenantMember:
+  type: object
+  additionalProperties: false
+  required: [userId, email, displayName, membershipStatus, roles]
+  properties:
+    userId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    email:
+      type: string
+    displayName:
+      type: string
+    membershipStatus:
+      $ref: '../../shared/schemas.yaml#/EntityStatus'
+    roles:
+      type: array
+      items:
+        type: string
+TenantDetail:
+  type: object
+  additionalProperties: false
+  required: [tenant, members]
+  properties:
+    tenant:
+      $ref: '#/Tenant'
+    members:
+      type: array
+      description: Up to 200 members, owners first.
+      items:
+        $ref: '#/TenantMember'
+TenantList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Tenant'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+      maximum: 200
+    total:
+      type: integer
+      minimum: 0
+ChangeTenantPlanRequest:
+  type: object
+  additionalProperties: false
+  required: [planId, version]
+  properties:
+    planId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+SuspendTenantRequest:
+  type: object
+  additionalProperties: false
+  required: [reason, version]
+  properties:
+    reason:
+      $ref: '../../shared/schemas.yaml#/Reason'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+ReactivateTenantRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+StartImpersonationRequest:
+  type: object
+  additionalProperties: false
+  required: [userId, reason]
+  properties:
+    userId:
+      description: Active member to view the workspace as; null = the organization owner.
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/Uuid'
+        - type: 'null'
+    reason:
+      $ref: '../../shared/schemas.yaml#/Reason'
+TenantApplicationStatus:
+  type: string
+  enum: [PENDING, APPROVED, REJECTED]
+TenantApplication:
+  type: object
+  additionalProperties: false
+  required:
+    [id, organizationCode, organizationName, baseCurrency, timezone, ownerEmail, ownerDisplayName, ownerAccountExists, status, decisionReason, decidedAt, organizationId, createdAt, version]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    organizationCode:
+      type: string
+    organizationName:
+      type: string
+    baseCurrency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    timezone:
+      type: string
+    ownerEmail:
+      type: string
+    ownerDisplayName:
+      type: string
+    ownerAccountExists:
+      type: boolean
+      description: True when a user with this email already exists; approval adds that existing account as owner and ignores the submitted password.
+    status:
+      $ref: '#/TenantApplicationStatus'
+    decisionReason:
+      type: [string, 'null']
+    decidedAt:
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/Timestamp'
+        - type: 'null'
+    organizationId:
+      description: The provisioned organization once approved.
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/Uuid'
+        - type: 'null'
+    createdAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+TenantApplicationList:
+  type: object
+  additionalProperties: false
+  required: [items, page, pageSize, total]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/TenantApplication'
+    page:
+      type: integer
+      minimum: 1
+    pageSize:
+      type: integer
+      minimum: 1
+      maximum: 200
+    total:
+      type: integer
+      minimum: 0
+CreateTenantApplicationRequest:
+  type: object
+  additionalProperties: false
+  required: [organizationCode, organizationName, baseCurrency, timezone, ownerEmail, ownerDisplayName, ownerPassword]
+  properties:
+    organizationCode:
+      type: string
+      pattern: '^[A-Z0-9][A-Z0-9_-]{1,31}$'
+      description: Unique workspace code (2-32 upper-case letters, digits, '-' or '_').
+    organizationName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    baseCurrency:
+      $ref: '../../shared/schemas.yaml#/CurrencyCode'
+    timezone:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: IANA timezone, e.g. Asia/Karachi.
+    ownerEmail:
+      $ref: '../../shared/schemas.yaml#/Email'
+    ownerDisplayName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    ownerPassword:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 256
+TenantApplicationReceipt:
+  type: object
+  additionalProperties: false
+  required: [id, status]
+  properties:
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    status:
+      $ref: '#/TenantApplicationStatus'
+ApproveTenantApplicationRequest:
+  type: object
+  additionalProperties: false
+  required: [planId, version]
+  properties:
+    planId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+RejectTenantApplicationRequest:
+  type: object
+  additionalProperties: false
+  required: [reason, version]
+  properties:
+    reason:
+      $ref: '../../shared/schemas.yaml#/Reason'
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'

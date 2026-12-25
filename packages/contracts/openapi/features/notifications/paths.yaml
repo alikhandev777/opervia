@@ -1,0 +1,49 @@
+notifications:
+  get:
+    operationId: listTransactionNotifications
+    tags: [audit]
+    x-erp-scope: user
+    summary: Committed transaction notifications visible in the active workspace
+    description: Dates use the organization timezone. Results are restricted by active branch and module read permissions. No audit payload or personal information is returned.
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - { name: fromDate, in: query, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+      - { name: toDate, in: query, schema: { $ref: '../../shared/schemas.yaml#/BusinessDate' } }
+    responses:
+      '200':
+        description: Notifications in reverse chronological order.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TransactionNotificationList' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+pushSubscription:
+  put:
+    operationId: registerMobilePush
+    tags: [audit]
+    x-erp-scope: user
+    summary: Register this phone for transaction alerts in the active session workspace
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/PushSubscriptionRequest' } } }
+    responses:
+      '204': { description: Registered. }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+  delete:
+    operationId: unregisterMobilePush
+    tags: [audit]
+    x-erp-scope: user
+    summary: Stop push alerts for this session
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    responses:
+      '204': { description: Disabled. }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+

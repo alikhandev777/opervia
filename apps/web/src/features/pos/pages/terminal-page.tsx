@@ -44,7 +44,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { formatAmount, newIdempotencyKey } from '../../../shared/format.ts';
+import { formatAmount, formatQuantity, newIdempotencyKey } from '../../../shared/format.ts';
 import { problemMessage } from '../../../shared/forms.ts';
 import { invalidatePaths, useCan, useSession } from '../../../shared/session.tsx';
 import { PosProductLookup, type LookupMode } from '../components/product-lookup.tsx';
@@ -1494,7 +1494,7 @@ function CheckoutTerminal({
                         </p>
                         <p className="pos-cart-meta truncate text-xs text-muted-foreground">
                           {metadata
-                            ? receipt ? metadata.sku : `${metadata.sku} · ${metadata.available === null ? 'Service' : `${priced ? 'Stock' : 'Last stock'} ${metadata.available}`}`
+                            ? receipt ? metadata.sku : `${metadata.sku} · ${metadata.available === null ? 'Service' : `${priced ? 'Stock' : 'Last stock'} ${formatQuantity(metadata.available)}`}`
                             : '\u00a0'}
                         </p>
                       </td>

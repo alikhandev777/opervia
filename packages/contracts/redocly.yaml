@@ -48,4 +48,5 @@ rules:
         - reports
         - media
         - audit
+        - platform-admin
     message: Operation tag must be a registered feature name (docs/ERP_MASTER_SPEC_V3.md §2.1).

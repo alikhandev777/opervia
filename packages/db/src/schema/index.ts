@@ -1,6 +1,7 @@
 export * from './organization.ts';
 export * from './identity.ts';
 export * from './platform.ts';
+export * from './platform-admin.ts';
 export * from './accounting.ts';
 export * from './tax.ts';
 export * from './catalog.ts';
@@ -13,3 +14,4 @@ export * from './hr.ts';
 export * from './payroll.ts';
 export * from './commissions.ts';
 export * from './desktop.ts';
+export * from './notifications.ts';

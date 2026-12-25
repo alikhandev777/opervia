@@ -1,0 +1,552 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  SessionInfo,
+  SubscriptionPlan,
+  SubscriptionPlanList,
+  Tenant,
+  TenantApplication,
+  TenantApplicationList,
+  TenantDetail,
+  TenantList,
+} from '@erp/contracts';
+import { auditEvents, platformAdmins, sessions, tenantApplications, users } from '@erp/db';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashPassword } from '../src/core/security/password.ts';
+import {
+  ApiSession,
+  OWNER_PASSWORD,
+  ownerSession,
+  provisionTenant,
+  type Tenant as TestTenant,
+} from './helpers/session.ts';
+import { matchesComponent, startTestApp, type TestApp } from './helpers/test-app.ts';
+
+type Problem = { code: string; detail?: string };
+
+let t: TestApp;
+let tenant: TestTenant;
+let other: TestTenant;
+let admin: ApiSession;
+const adminEmail = `platform-${randomUUID().slice(0, 8)}@test.local`;
+
+async function login(email: string, password = OWNER_PASSWORD) {
+  const session = new ApiSession(t.app);
+  const res = await session.login(email, password);
+  expect(res.status).toBe(200);
+  return { session, info: res.body as unknown as SessionInfo };
+}
+
+async function tenantRecord(orgId: string): Promise<Tenant> {
+  const res = await admin.get<TenantDetail>(`/platform/tenants/${orgId}`);
+  expect(res.status).toBe(200);
+  return res.body.tenant;
+}
+
+async function standardPlan(): Promise<SubscriptionPlan> {
+  const res = await admin.get<SubscriptionPlanList>('/platform/plans');
+  const plan = res.body.items.find((p) => p.isDefault);
+  expect(plan?.code).toBe('STANDARD');
+  return plan!;
+}
+
+beforeAll(async () => {
+  t = await startTestApp();
+  tenant = await provisionTenant(t.app, 'PLATA');
+  other = await provisionTenant(t.app, 'PLATB');
+  const db = t.database!.db;
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: adminEmail,
+      emailNormalized: adminEmail,
+      displayName: 'Platform Operator',
+      passwordHash: await hashPassword(OWNER_PASSWORD),
+    })
+    .returning();
+  await db.insert(platformAdmins).values({ userId: user!.id });
+  admin = (await login(adminEmail)).session;
+});
+afterAll(async () => {
+  await t?.close();
+});
+
+describe('access control', () => {
+  it('restricts platform operations to platform administrators', async () => {
+    const anonymous = new ApiSession(t.app);
+    expect((await anonymous.get('/platform/tenants')).status).toBe(401);
+
+    const owner = await ownerSession(t.app, tenant);
+    const me = await owner.get<SessionInfo>('/auth/me');
+    expect(me.body.platformAdmin).toBe(false);
+    expect(me.body.impersonation).toBeNull();
+    const denied = await owner.get<Problem>('/platform/tenants');
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe('PLATFORM_ADMIN_REQUIRED');
+    const write = await owner.post<Problem>('/platform/plans', {
+      code: 'X1',
+      name: 'X',
+      maxUsers: null,
+      maxBranches: null,
+      modules: [],
+    });
+    expect(write.body.code).toBe('PLATFORM_ADMIN_REQUIRED');
+
+    const adminMe = await admin.get<SessionInfo>('/auth/me');
+    expect(adminMe.status).toBe(200);
+    expect(matchesComponent('SessionInfo', adminMe.body).ok).toBe(true);
+    expect(adminMe.body.platformAdmin).toBe(true);
+    expect(adminMe.body.activeOrganization).toBeNull();
+  });
+
+  it('lists every organization on the default plan with usage counts', async () => {
+    const res = await admin.get<TenantList>('/platform/tenants?q=plat');
+    expect(res.status).toBe(200);
+    expect(matchesComponent('TenantList', res.body).ok).toBe(true);
+    const row = res.body.items.find((i) => i.id === tenant.orgId)!;
+    expect(row).toMatchObject({
+      code: 'PLATA',
+      status: 'ACTIVE',
+      plan: { code: 'STANDARD' },
+      activeUsers: 1,
+      activeBranches: 1,
+    });
+    const detail = await admin.get<TenantDetail>(`/platform/tenants/${tenant.orgId}`);
+    expect(matchesComponent('TenantDetail', detail.body).ok).toBe(true);
+    expect(detail.body.members[0]).toMatchObject({ email: tenant.ownerEmail });
+    expect(detail.body.members[0]!.roles.length).toBeGreaterThan(0);
+    expect((await admin.get(`/platform/tenants/${randomUUID()}`)).status).toBe(404);
+  });
+});
+
+describe('workspace applications', () => {
+  const application = (code: string, email: string) => ({
+    organizationCode: code,
+    organizationName: `${code} Traders`,
+    baseCurrency: 'PKR',
+    timezone: 'Asia/Karachi',
+    ownerEmail: email,
+    ownerDisplayName: `${code} Owner`,
+    ownerPassword: OWNER_PASSWORD,
+  });
+
+  it('approves an application into a working organization on the chosen plan', async () => {
+    const plan = await admin.post<SubscriptionPlan>('/platform/plans', {
+      code: 'STARTER',
+      name: 'Starter',
+      description: 'Small shops',
+      maxUsers: 3,
+      maxBranches: 1,
+      modules: ['sales', 'catalog', 'pos'],
+    });
+    expect(plan.status).toBe(201);
+    expect(plan.body.modules).toEqual(['catalog', 'sales', 'pos']);
+
+    const email = `apply-${randomUUID().slice(0, 8)}@test.local`;
+    const visitor = new ApiSession(t.app);
+    const receipt = await visitor.post<{ id: string; status: string }>(
+      '/tenant-applications',
+      application('NEWCO', email),
+    );
+    expect(receipt.status).toBe(201);
+    expect(receipt.body).toEqual({ id: receipt.body.id, status: 'PENDING' });
+
+    // Not provisioned yet: the applicant cannot sign in, and duplicates are refused.
+    expect((await new ApiSession(t.app).login(email, OWNER_PASSWORD)).status).toBe(401);
+    const dupCode = await visitor.post<Problem>(
+      '/tenant-applications',
+      application('NEWCO', `x-${email}`),
+    );
+    expect(dupCode.status).toBe(409);
+    expect(dupCode.body.code).toBe('ORGANIZATION_CODE_TAKEN');
+    const dupEmail = await visitor.post<Problem>(
+      '/tenant-applications',
+      application('NEWCO2', email),
+    );
+    expect(dupEmail.body.code).toBe('APPLICATION_PENDING');
+    const takenOrg = await visitor.post<Problem>(
+      '/tenant-applications',
+      application('PLATA', `y-${email}`),
+    );
+    expect(takenOrg.body.code).toBe('ORGANIZATION_CODE_TAKEN');
+
+    const pending = await admin.get<TenantApplicationList>(
+      '/platform/tenant-applications?status=PENDING',
+    );
+    expect(matchesComponent('TenantApplicationList', pending.body).ok).toBe(true);
+    const item = pending.body.items.find((a) => a.id === receipt.body.id)!;
+    expect(item).toMatchObject({ organizationCode: 'NEWCO', ownerAccountExists: false });
+
+    const stale = await admin.post<Problem>(`/platform/tenant-applications/${item.id}/approve`, {
+      planId: plan.body.id,
+      version: item.version + 1,
+    });
+    expect(stale.status).toBe(409);
+    const approved = await admin.post<Tenant>(`/platform/tenant-applications/${item.id}/approve`, {
+      planId: plan.body.id,
+      version: item.version,
+    });
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({
+      code: 'NEWCO',
+      status: 'ACTIVE',
+      plan: { code: 'STARTER' },
+    });
+
+    const again = await admin.post<Problem>(`/platform/tenant-applications/${item.id}/approve`, {
+      planId: plan.body.id,
+      version: item.version + 1,
+    });
+    expect(again.body.code).toBe('APPLICATION_NOT_PENDING');
+
+    const [stored] = await t
+      .database!.db.select()
+      .from(tenantApplications)
+      .where(eq(tenantApplications.id, item.id));
+    expect(stored).toMatchObject({
+      status: 'APPROVED',
+      ownerPasswordHash: null,
+      orgId: approved.body.id,
+    });
+
+    const { info } = await login(email);
+    expect(info.activeOrganization?.code).toBe('NEWCO');
+    // The STARTER plan removes modules it does not include.
+    expect(info.permissions).toContain('sales.read');
+    expect(info.permissions).not.toContain('inventory.read');
+    expect(info.permissions).toContain('organization.manage');
+  });
+
+  it('rejects an application with a reason and discards the password hash', async () => {
+    const visitor = new ApiSession(t.app);
+    const email = `reject-${randomUUID().slice(0, 8)}@test.local`;
+    const receipt = await visitor.post<{ id: string }>(
+      '/tenant-applications',
+      application('NOPE', email),
+    );
+    const list = await admin.get<TenantApplicationList>(
+      '/platform/tenant-applications?status=PENDING',
+    );
+    const item = list.body.items.find((a) => a.id === receipt.body.id)!;
+    const rejected = await admin.post<TenantApplication>(
+      `/platform/tenant-applications/${item.id}/reject`,
+      { reason: 'Duplicate business', version: item.version },
+    );
+    expect(rejected.status).toBe(200);
+    expect(rejected.body).toMatchObject({
+      status: 'REJECTED',
+      decisionReason: 'Duplicate business',
+    });
+    const [stored] = await t
+      .database!.db.select({ hash: tenantApplications.ownerPasswordHash })
+      .from(tenantApplications)
+      .where(eq(tenantApplications.id, item.id));
+    expect(stored!.hash).toBeNull();
+    // The code is free again for a new application.
+    const retry = await visitor.post('/tenant-applications', application('NOPE', `again-${email}`));
+    expect(retry.status).toBe(201);
+  });
+});
+
+describe('plans and entitlements', () => {
+  it('limits users and branches and removes modules outside the plan', async () => {
+    const lite = await admin.post<SubscriptionPlan>('/platform/plans', {
+      code: 'LITE',
+      name: 'Lite',
+      maxUsers: 1,
+      maxBranches: 1,
+      modules: ['catalog'],
+    });
+    expect(lite.status).toBe(201);
+    const dup = await admin.post<Problem>('/platform/plans', {
+      code: 'LITE',
+      name: 'Lite 2',
+      maxUsers: null,
+      maxBranches: null,
+      modules: [],
+    });
+    expect(dup.body.code).toBe('DUPLICATE_CODE');
+
+    const before = await tenantRecord(other.orgId);
+    const moved = await admin.put<Tenant>(`/platform/tenants/${other.orgId}/plan`, {
+      planId: lite.body.id,
+      version: before.version,
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body.plan.code).toBe('LITE');
+
+    const owner = await ownerSession(t.app, other);
+    const me = await owner.get<SessionInfo>('/auth/me');
+    expect(me.body.permissions).toContain('catalog.read');
+    expect(me.body.permissions).not.toContain('pos.sell');
+    const gated = await owner.get<Problem>('/inventory/items');
+    expect(gated.status).toBe(403);
+    expect(gated.body.code).toBe('PERMISSION_DENIED');
+    expect((await owner.get('/products')).status).toBe(200);
+
+    const user = await owner.post<Problem>('/users', {
+      email: `extra-${randomUUID().slice(0, 8)}@test.local`,
+      displayName: 'Extra',
+      initialPassword: OWNER_PASSWORD,
+      roleAssignments: [],
+    });
+    expect(user.status).toBe(422);
+    expect(user.body.code).toBe('PLAN_LIMIT_REACHED');
+    const branch = await owner.post<Problem>('/branches', { code: 'B2', name: 'Second' });
+    expect(branch.body.code).toBe('PLAN_LIMIT_REACHED');
+
+    // Raising the limit lets the tenant grow; lowering it below usage is refused.
+    const raised = await admin.patch<SubscriptionPlan>(`/platform/plans/${lite.body.id}`, {
+      maxBranches: 2,
+      version: lite.body.version,
+    });
+    expect(raised.status).toBe(200);
+    expect((await owner.post('/branches', { code: 'B2', name: 'Second' })).status).toBe(201);
+    const lowered = await admin.patch<Problem>(`/platform/plans/${lite.body.id}`, {
+      maxBranches: 1,
+      version: raised.body.version,
+    });
+    expect(lowered.body.code).toBe('PLAN_LIMIT_EXCEEDED');
+
+    // A plan below current usage cannot be chosen.
+    const tiny = await admin.post<SubscriptionPlan>('/platform/plans', {
+      code: 'TINY',
+      name: 'Tiny',
+      maxUsers: 1,
+      maxBranches: 1,
+      modules: [],
+    });
+    const current = await tenantRecord(other.orgId);
+    const refused = await admin.put<Problem>(`/platform/tenants/${other.orgId}/plan`, {
+      planId: tiny.body.id,
+      version: current.version,
+    });
+    expect(refused.body.code).toBe('PLAN_LIMIT_EXCEEDED');
+
+    // Inactive plans cannot be chosen; the default plan cannot be deactivated.
+    const inactive = await admin.patch<SubscriptionPlan>(`/platform/plans/${tiny.body.id}`, {
+      status: 'INACTIVE',
+      version: tiny.body.version,
+    });
+    expect(inactive.body.status).toBe('INACTIVE');
+    const toInactive = await admin.put<Problem>(`/platform/tenants/${tenant.orgId}/plan`, {
+      planId: tiny.body.id,
+      version: (await tenantRecord(tenant.orgId)).version,
+    });
+    expect(toInactive.body.code).toBe('PLAN_INACTIVE');
+    const standard = await standardPlan();
+    const keepDefault = await admin.patch<Problem>(`/platform/plans/${standard.id}`, {
+      status: 'INACTIVE',
+      version: standard.version,
+    });
+    expect(keepDefault.body.code).toBe('DEFAULT_PLAN_REQUIRED');
+
+    // Back to the full plan restores the modules on the next request.
+    const restored = await admin.put<Tenant>(`/platform/tenants/${other.orgId}/plan`, {
+      planId: standard.id,
+      version: current.version,
+    });
+    expect(restored.status).toBe(200);
+    expect((await owner.get('/inventory/items')).status).toBe(200);
+  });
+
+  it('moves the default flag to another plan', async () => {
+    const plan = await admin.post<SubscriptionPlan>('/platform/plans', {
+      code: 'DEFAULT2',
+      name: 'Default two',
+      maxUsers: null,
+      maxBranches: null,
+      modules: ['catalog'],
+    });
+    const made = await admin.patch<SubscriptionPlan>(`/platform/plans/${plan.body.id}`, {
+      isDefault: true,
+      version: plan.body.version,
+    });
+    expect(made.body.isDefault).toBe(true);
+    const list = await admin.get<SubscriptionPlanList>('/platform/plans');
+    expect(list.body.items.filter((p) => p.isDefault).map((p) => p.code)).toEqual(['DEFAULT2']);
+    const standard = list.body.items.find((p) => p.code === 'STANDARD')!;
+    await admin.patch(`/platform/plans/${standard.id}`, {
+      isDefault: true,
+      version: standard.version,
+    });
+    expect((await standardPlan()).isDefault).toBe(true);
+  });
+});
+
+describe('suspension', () => {
+  it('removes member access while suspended and restores it on reactivation', async () => {
+    const owner = await ownerSession(t.app, tenant);
+    expect((await owner.get('/organization')).status).toBe(200);
+    const record = await tenantRecord(tenant.orgId);
+    const suspended = await admin.post<Tenant>(`/platform/tenants/${tenant.orgId}/suspend`, {
+      reason: 'Invoice overdue',
+      version: record.version,
+    });
+    expect(suspended.status).toBe(200);
+    expect(suspended.body).toMatchObject({
+      status: 'SUSPENDED',
+      suspensionReason: 'Invoice overdue',
+    });
+
+    const blocked = await owner.get<Problem>('/organization');
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.code).toBe('ORGANIZATION_CONTEXT_REQUIRED');
+    expect((await owner.get<SessionInfo>('/auth/me')).body.activeOrganization).toBeNull();
+
+    const twice = await admin.post<Problem>(`/platform/tenants/${tenant.orgId}/suspend`, {
+      reason: 'Again',
+      version: suspended.body.version,
+    });
+    expect(twice.body.code).toBe('TENANT_ALREADY_SUSPENDED');
+    const impersonate = await admin.post<Problem>(
+      `/platform/tenants/${tenant.orgId}/impersonation`,
+      {
+        userId: null,
+        reason: 'Support ticket',
+      },
+    );
+    expect(impersonate.body.code).toBe('TENANT_SUSPENDED');
+    const filtered = await admin.get<TenantList>('/platform/tenants?status=SUSPENDED');
+    expect(filtered.body.items.map((i) => i.id)).toContain(tenant.orgId);
+
+    const stale = await admin.post<Problem>(`/platform/tenants/${tenant.orgId}/reactivate`, {
+      version: record.version,
+    });
+    expect(stale.status).toBe(409);
+    const active = await admin.post<Tenant>(`/platform/tenants/${tenant.orgId}/reactivate`, {
+      version: suspended.body.version,
+    });
+    expect(active.body.status).toBe('ACTIVE');
+    // The organization is selected again after switching back to it.
+    const switched = await owner.put<SessionInfo>('/auth/session/context', {
+      organizationId: tenant.orgId,
+      branchId: null,
+    });
+    expect(switched.status).toBe(200);
+    expect((await owner.get('/organization')).status).toBe(200);
+
+    const audit = await t
+      .database!.db.select({ action: auditEvents.action, reason: auditEvents.reason })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.orgId, tenant.orgId), eq(auditEvents.entityType, 'organization')));
+    expect(audit.map((a) => a.action)).toEqual(
+      expect.arrayContaining(['platform.tenant_suspended', 'platform.tenant_reactivated']),
+    );
+  });
+});
+
+describe('impersonation', () => {
+  it('opens a read-only workspace session and returns to the administrator', async () => {
+    const { session: operator } = await login(adminEmail);
+    const adminCookie = operator.sessionCookie!;
+    const started = await operator.post<SessionInfo>(
+      `/platform/tenants/${tenant.orgId}/impersonation`,
+      { userId: null, reason: 'Support ticket 42' },
+    );
+    expect(started.status).toBe(200);
+    expect(matchesComponent('SessionInfo', started.body).ok).toBe(true);
+    expect(started.body).toMatchObject({
+      user: { email: tenant.ownerEmail },
+      platformAdmin: false,
+      activeOrganization: { id: tenant.orgId },
+      impersonation: { impersonator: { email: adminEmail }, reason: 'Support ticket 42' },
+    });
+    expect(started.body.memberships.map((m) => m.organization.id)).toEqual([tenant.orgId]);
+    const impersonationCookie = operator.sessionCookie!;
+    await operator.refreshCsrf(); // CSRF tokens are bound to the (new) session
+    expect(impersonationCookie).not.toBe(adminCookie);
+
+    // The administrator's previous session was revoked.
+    const stale = new ApiSession(t.app);
+    stale.setCookie('erp_session', adminCookie);
+    expect((await stale.get('/auth/me')).status).toBe(401);
+
+    // Reads work; writes and platform operations do not.
+    expect((await operator.get('/organization')).status).toBe(200);
+    const write = await operator.post<Problem>('/branches', { code: 'IMP', name: 'Nope' });
+    expect(write.status).toBe(403);
+    expect(write.body.code).toBe('IMPERSONATION_READ_ONLY');
+    const platform = await operator.get<Problem>('/platform/tenants');
+    expect(platform.body.code).toBe('PLATFORM_ADMIN_REQUIRED');
+    const escape = await operator.put<Problem>('/auth/session/context', {
+      organizationId: other.orgId,
+      branchId: null,
+    });
+    expect(escape.status).toBe(403);
+    expect(escape.body.code).toBe('IMPERSONATION_SCOPE');
+    const branchSwitch = await operator.put('/auth/session/context', {
+      organizationId: tenant.orgId,
+      branchId: tenant.branchId,
+    });
+    expect(branchSwitch.status).toBe(200);
+
+    const ended = await operator.request<SessionInfo>('DELETE', '/platform/impersonation');
+    expect(ended.status).toBe(200);
+    await operator.refreshCsrf();
+    expect(ended.body).toMatchObject({
+      platformAdmin: true,
+      impersonation: null,
+      user: { email: adminEmail },
+    });
+    expect((await operator.get('/platform/tenants')).status).toBe(200);
+    const dead = new ApiSession(t.app);
+    dead.setCookie('erp_session', impersonationCookie);
+    expect((await dead.get('/auth/me')).status).toBe(401);
+    const notImpersonating = await operator.request<Problem>('DELETE', '/platform/impersonation');
+    expect(notImpersonating.body.code).toBe('NOT_IMPERSONATING');
+
+    const events = await t
+      .database!.db.select({
+        action: auditEvents.action,
+        reason: auditEvents.reason,
+        actor: auditEvents.actorUserId,
+      })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.orgId, tenant.orgId), eq(auditEvents.entityType, 'session')));
+    const startedEvent = events.find((e) => e.action === 'platform.impersonation_started');
+    expect(startedEvent?.reason).toBe('Support ticket 42');
+    expect(events.some((e) => e.action === 'platform.impersonation_ended')).toBe(true);
+    const [impSession] = await t
+      .database!.db.select()
+      .from(sessions)
+      .where(eq(sessions.id, await sessionIdOf(impersonationCookie)));
+    expect(impSession).toMatchObject({
+      revokedReason: 'impersonation_ended',
+      impersonationReason: 'Support ticket 42',
+    });
+  });
+
+  it('ends the impersonation when the administrator loses platform access', async () => {
+    const db = t.database!.db;
+    const email = `temp-admin-${randomUUID().slice(0, 8)}@test.local`;
+    const [user] = await db
+      .insert(users)
+      .values({
+        email,
+        emailNormalized: email,
+        displayName: 'Temp operator',
+        passwordHash: await hashPassword(OWNER_PASSWORD),
+      })
+      .returning();
+    await db.insert(platformAdmins).values({ userId: user!.id });
+    const { session } = await login(email);
+    const started = await session.post(`/platform/tenants/${other.orgId}/impersonation`, {
+      userId: null,
+      reason: 'Check settings',
+    });
+    expect(started.status).toBe(200);
+    await db.delete(platformAdmins).where(eq(platformAdmins.userId, user!.id));
+    expect((await session.get('/auth/me')).status).toBe(401);
+  });
+});
+
+async function sessionIdOf(cookie: string): Promise<string> {
+  const { createHash } = await import('node:crypto');
+  const hash = createHash('sha256').update(cookie).digest('hex');
+  const [row] = await t
+    .database!.db.select({ id: sessions.id })
+    .from(sessions)
+    .where(eq(sessions.tokenHash, hash));
+  return row!.id;
+}

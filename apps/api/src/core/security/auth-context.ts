@@ -13,6 +13,10 @@ export interface AuthContext {
   sessionExpiresAt: Date;
   /** Request correlation id (audit). */
   requestId?: string;
+  /** May use platform-scoped operations (never true on an impersonation session). */
+  platformAdmin?: boolean;
+  /** Set on read-only impersonation sessions: the platform administrator viewing as userId. */
+  impersonatorUserId?: string | null;
 }
 
 /** AuthContext of an organization-scoped operation (organizationId guaranteed by SecurityGuard). */

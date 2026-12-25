@@ -11,6 +11,10 @@ import {
   sessionCookieName,
 } from '../../../core/security/auth-context.ts';
 import { dummyPasswordHash, verifyPassword } from '../../../core/security/password.ts';
+import {
+  TENANT_ENTITLEMENTS,
+  type TenantEntitlements,
+} from '../../../core/tenancy/tenant-entitlements.ts';
 import { OrganizationRepository } from '../../organization/public.ts';
 import { normalizeEmail, UsersRepository } from '../../users/public.ts';
 import { SessionsRepository } from '../infrastructure/sessions.repository.ts';
@@ -38,11 +42,12 @@ export class AuthService {
     private readonly users: UsersRepository,
     private readonly organizations: OrganizationRepository,
     private readonly audit: AuditService,
+    @Inject(TENANT_ENTITLEMENTS) private readonly entitlements: TenantEntitlements,
   ) {
     this.cookieName = sessionCookieName(config.cookieSecure);
   }
 
-  private setCookie(reply: FastifyReply, token: string) {
+  setCookie(reply: FastifyReply, token: string) {
     void reply.setCookie(this.cookieName, token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -151,6 +156,8 @@ export class AuthService {
       branchId: scope.branchId,
       permissions: new Set(scope.permissions),
       sessionExpiresAt: session.absoluteExpiresAt,
+      platformAdmin: await this.entitlements.isPlatformAdmin(db, user.id),
+      impersonatorUserId: null,
     });
   }
 
@@ -173,6 +180,15 @@ export class AuthService {
     organizationId: string,
     branchId: string | null,
   ): Promise<SessionInfo> {
+    // An impersonation session stays inside the tenant it was opened for (branches may change).
+    if (auth.impersonatorUserId && organizationId !== auth.organizationId) {
+      throw new AppError(
+        403,
+        'IMPERSONATION_SCOPE',
+        'Forbidden',
+        'An impersonation session cannot switch to another organization.',
+      );
+    }
     const scope = await this.sessionService.verifiedScope(auth.userId, organizationId, branchId);
     if (scope.organizationId !== organizationId) {
       throw new AppError(
@@ -218,10 +234,14 @@ export class AuthService {
       orgs.map((o) => o.id),
       auth.userId,
     );
-    const memberships = orgs.map((organization) => ({
-      organization,
-      branches: branches.filter((b) => b.orgId === organization.id).map(({ orgId: _o, ...b }) => b),
-    }));
+    const memberships = orgs
+      .filter((o) => !auth.impersonatorUserId || o.id === auth.organizationId)
+      .map((organization) => ({
+        organization,
+        branches: branches
+          .filter((b) => b.orgId === organization.id)
+          .map(({ orgId: _o, ...b }) => b),
+      }));
     const activeOrganization = orgs.find((o) => o.id === auth.organizationId) ?? null;
     const activeBranch =
       memberships
@@ -234,6 +254,30 @@ export class AuthService {
       memberships,
       permissions: [...auth.permissions].sort(),
       sessionExpiresAt: auth.sessionExpiresAt.toISOString(),
+      platformAdmin: auth.platformAdmin === true && !auth.impersonatorUserId,
+      impersonation: auth.impersonatorUserId
+        ? await this.impersonationInfo(auth.sessionId, auth.impersonatorUserId)
+        : null,
+    };
+  }
+
+  private async impersonationInfo(sessionId: string, impersonatorUserId: string) {
+    const db = this.uow.db;
+    const [session, impersonator] = await Promise.all([
+      this.sessions.findById(db, sessionId),
+      this.users.findById(db, impersonatorUserId),
+    ]);
+    if (!session || !impersonator) {
+      throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+    }
+    return {
+      impersonator: {
+        id: impersonator.id,
+        email: impersonator.email,
+        displayName: impersonator.displayName,
+      },
+      reason: session.impersonationReason ?? '',
+      expiresAt: session.absoluteExpiresAt.toISOString(),
     };
   }
 }

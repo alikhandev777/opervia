@@ -33,6 +33,8 @@ const session: SessionInfo = {
   memberships: [],
   permissions: ['journal.read', 'journal.create', 'journal.post', 'journal.reverse'],
   sessionExpiresAt: '2026-12-01T00:00:00.000Z',
+  platformAdmin: false,
+  impersonation: null,
 };
 const account = (
   id: string,

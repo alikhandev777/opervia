@@ -81,7 +81,7 @@ export function createConfig() {
     },
     // --- Dependency direction (spec §2.2) -------------------------------------------------------
     {
-      files: ['apps/web/**/*.{ts,tsx}'],
+      files: ['apps/web/**/*.{ts,tsx}', 'apps/mobile/**/*.{ts,tsx}'],
       languageOptions: { globals: { ...globals.browser } },
       rules: {
         'no-restricted-imports': restrict([...serverOnly, ...httpClients], serverOnlyPatterns),

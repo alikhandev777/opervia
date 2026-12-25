@@ -80,10 +80,19 @@ SessionUser:
 SessionInfo:
   type: object
   additionalProperties: false
-  required: [user, activeOrganization, activeBranch, memberships, permissions, sessionExpiresAt]
+  required:
+    [user, activeOrganization, activeBranch, memberships, permissions, sessionExpiresAt, platformAdmin, impersonation]
   properties:
     user:
       $ref: '#/SessionUser'
+    platformAdmin:
+      type: boolean
+      description: The user may use platform-admin operations. Always false while impersonating.
+    impersonation:
+      description: Set while a platform administrator views this workspace as the user (read-only).
+      oneOf:
+        - $ref: '#/ImpersonationInfo'
+        - type: 'null'
     activeOrganization:
       oneOf:
         - $ref: '#/OrganizationSummary'
@@ -102,6 +111,17 @@ SessionInfo:
       items:
         type: string
     sessionExpiresAt:
+      $ref: '../../shared/schemas.yaml#/Timestamp'
+ImpersonationInfo:
+  type: object
+  additionalProperties: false
+  required: [impersonator, reason, expiresAt]
+  properties:
+    impersonator:
+      $ref: '#/SessionUser'
+    reason:
+      type: string
+    expiresAt:
       $ref: '../../shared/schemas.yaml#/Timestamp'
 SwitchContextRequest:
   type: object

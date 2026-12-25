@@ -45,9 +45,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Reset the disposable database, then start the built API.
+      // Reset the disposable database, seed it, grant the platform operator, then start the API.
       command:
-        'node ../../packages/db/src/cli/reset-database.ts && node ../api/dist/cli/seed-dev.js && node ../api/dist/main.js',
+        'node ../../packages/db/src/cli/reset-database.ts && node ../api/dist/cli/seed-dev.js && node ../api/dist/cli/grant-platform-admin.js && node ../api/dist/main.js',
       url: `http://127.0.0.1:${API_PORT}/health/ready`,
       reuseExistingServer: false,
       timeout: 120_000,
@@ -57,6 +57,9 @@ export default defineConfig({
         DATABASE_URL: e2eDatabaseUrl.toString(),
         SEED_ADMIN_EMAIL: 'owner@erp.example',
         SEED_ADMIN_PASSWORD: process.env.ERP_E2E_PASSWORD,
+        ERP_PLATFORM_ADMIN_EMAIL: 'platform@erp.example',
+        ERP_PLATFORM_ADMIN_NAME: 'Platform Operator',
+        ERP_PLATFORM_ADMIN_PASSWORD: process.env.ERP_E2E_PASSWORD,
         TEST_DATABASE_ADMIN_URL: adminUrl,
         API_HOST: '127.0.0.1',
         API_PORT: String(API_PORT),
