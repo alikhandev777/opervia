@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import fastifyCookie from '@fastify/cookie';
 import fastifyHelmet from '@fastify/helmet';
@@ -10,7 +10,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { Logger } from 'pino';
-import type { AppConfig } from './core/config/app-config.ts';
+import { loadConfig, type AppConfig } from './core/config/app-config.ts';
 import { ConfigModule } from './core/config/config.module.ts';
 import { ContractModule } from './core/contract/contract.module.ts';
 import { DatabaseModule } from './core/db/database.module.ts';
@@ -198,4 +198,45 @@ export async function createApp(
   );
   await configureApp(app, config);
   return { app, routes };
+}
+
+/**
+ * Vercel's NestJS autodetection selects src/app.ts before src/main.ts. Export a
+ * Node request handler while preserving the normal long-running src/main.ts entry.
+ * Each warm Vercel function instance reuses the initialized Nest/Fastify container.
+ * This is a preview adapter; media on serverless filesystem must not be considered durable.
+ */
+let vercelApp: Promise<NestFastifyApplication> | undefined;
+
+async function getVercelApp(): Promise<NestFastifyApplication> {
+  vercelApp ??= (async () => {
+    const { app } = await createApp(loadConfig());
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+    return app;
+  })();
+  try {
+    return await vercelApp;
+  } catch (error) {
+    vercelApp = undefined;
+    throw error;
+  }
+}
+
+export default async function vercelHandler(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  const app = await getVercelApp();
+  await new Promise<void>((resolve, reject) => {
+    response.once('finish', resolve);
+    response.once('close', resolve);
+    try {
+      if (!app.getHttpAdapter().getInstance().server.emit('request', request, response)) {
+        reject(new Error('Fastify HTTP request handler is not registered'));
+      }
+    } catch (error) {
+      reject(error);
+    }
+  });
 }
