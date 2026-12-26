@@ -26,7 +26,7 @@ export class UsersController {
     @CurrentAuth() auth: OrgAuthContext,
     @ContractInput() input: OperationInput<'createUser'>,
   ): Promise<User> {
-    return this.users.create(auth, input.body);
+    return this.users.create(auth, { ...input.body, roleAssignments: input.body.roleAssignments.map(assignment => ({ ...assignment, branchId: assignment.branchId ?? null })) });
   }
 
   @ContractRoute('getUser')
@@ -50,7 +50,7 @@ export class UsersController {
     @CurrentAuth() auth: OrgAuthContext,
     @ContractInput() input: OperationInput<'replaceUserRoleAssignments'>,
   ): Promise<User> {
-    return this.users.replaceAssignments(auth, input.params.id, input.body.assignments);
+    return this.users.replaceAssignments(auth, input.params.id, input.body.assignments.map(assignment => ({ ...assignment, branchId: assignment.branchId ?? null })));
   }
 }
 
