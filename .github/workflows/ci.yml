@@ -46,6 +46,8 @@ jobs:
           git diff --exit-code
       - name: Format
         run: pnpm format:check
+      - name: Vercel preview routing configuration
+        run: node --test apps/web/vercel-config.test.mjs
       - name: Lint and architecture boundaries
         run: pnpm lint
       - name: Typecheck
