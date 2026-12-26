@@ -113,7 +113,7 @@ export class PlatformAdminController {
     return this.tenants.startImpersonation(
       auth,
       input.params.id,
-      input.body,
+      { ...input.body, userId: input.body.userId ?? null },
       clientInfo(request),
       reply,
     );
@@ -141,7 +141,7 @@ export class PlatformAdminController {
     @CurrentAuth() auth: AuthContext,
     @ContractInput() input: OperationInput<'createSubscriptionPlan'>,
   ): Promise<SubscriptionPlan> {
-    return this.plans.create(auth, input.body);
+    return this.plans.create(auth, { ...input.body, maxUsers: input.body.maxUsers ?? null, maxBranches: input.body.maxBranches ?? null });
   }
 
   @ContractRoute('updateSubscriptionPlan')
