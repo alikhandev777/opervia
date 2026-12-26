@@ -1,6 +1,15 @@
 @import 'tailwindcss';
 @import '@erp/ui/styles.css';
 
+/* Keep the public page scrollable while hiding the viewport scrollbar. */
+html:has(.commercial-page) {
+  scrollbar-width: none;
+}
+
+html:has(.commercial-page)::-webkit-scrollbar {
+  display: none;
+}
+
 .scrollbar-hidden {
   -ms-overflow-style: none;
   scrollbar-width: none;
