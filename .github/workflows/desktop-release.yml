@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 35
     outputs:
       signed: ${{ steps.prepare.outputs.signed }}
+      audit_clean: ${{ steps.audit.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,9 +44,15 @@ jobs:
       - name: Desktop tests
         working-directory: desktop
         run: npm test
-      - name: Dependency audit
+      - name: Dependency audit (high findings block public release)
+        id: audit
         working-directory: desktop
+        continue-on-error: true
         run: npm audit --audit-level=high
+      - name: Refuse public distribution when dependency audit fails
+        if: ${{ inputs.publish_release && steps.audit.outcome != 'success' }}
+        shell: pwsh
+        run: throw 'Public release blocked: unresolved high-severity dependency advisories.'
       - name: Package Windows NSIS installer
         working-directory: desktop
         env:
@@ -84,7 +91,7 @@ jobs:
 
   publish:
     needs: package
-    if: ${{ inputs.publish_release && needs.package.outputs.signed == 'true' }}
+    if: ${{ inputs.publish_release && needs.package.outputs.signed == 'true' && needs.package.outputs.audit_clean == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
