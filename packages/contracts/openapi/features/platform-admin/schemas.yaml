@@ -24,7 +24,7 @@ SubscriptionPlan:
   type: object
   additionalProperties: false
   required:
-    [id, code, name, description, status, isDefault, maxUsers, maxBranches, modules, tenantCount, createdAt, updatedAt, version]
+    [id, code, name, description, status, isDefault, maxUsers, maxBranches, modules, tenantCount, createdAt, updatedAt, version, monthlyPrice, currency, trialDays, paymentInstructions]
   properties:
     id:
       $ref: '../../shared/schemas.yaml#/Uuid'
@@ -48,6 +48,19 @@ SubscriptionPlan:
       uniqueItems: true
       items:
         $ref: '#/PlanModule'
+    monthlyPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    trialDays:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 365
+    paymentInstructions:
+      type: [string, 'null']
+      maxLength: 1000
     tenantCount:
       type: integer
       minimum: 0
@@ -101,6 +114,19 @@ CreateSubscriptionPlanRequest:
       maxItems: 12
       items:
         $ref: '#/PlanModule'
+    monthlyPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    trialDays:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 365
+    paymentInstructions:
+      type: [string, 'null']
+      maxLength: 1000
 UpdateSubscriptionPlanRequest:
   type: object
   additionalProperties: false
@@ -131,6 +157,19 @@ UpdateSubscriptionPlanRequest:
       description: Make this the default plan (the previous default stops being the default). The default plan cannot be made INACTIVE (422 DEFAULT_PLAN_REQUIRED).
     version:
       $ref: '../../shared/schemas.yaml#/Version'
+    monthlyPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    trialDays:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 365
+    paymentInstructions:
+      type: [string, 'null']
+      maxLength: 1000
 TenantStatus:
   type: string
   enum: [ACTIVE, SUSPENDED]
@@ -262,10 +301,22 @@ TenantApplication:
   type: object
   additionalProperties: false
   required:
-    [id, organizationCode, organizationName, baseCurrency, timezone, ownerEmail, ownerDisplayName, ownerAccountExists, status, decisionReason, decidedAt, organizationId, createdAt, version]
+    [id, organizationCode, organizationName, baseCurrency, timezone, ownerEmail, ownerDisplayName, ownerAccountExists, status, decisionReason, decidedAt, organizationId, createdAt, version, requestedPlanId, requestedPlanName, quotedPrice, quotedCurrency, hasPaymentProof]
   properties:
     id:
       $ref: '../../shared/schemas.yaml#/Uuid'
+    requestedPlanId:
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/Uuid'
+        - type: 'null'
+    requestedPlanName:
+      type: [string, 'null']
+    quotedPrice:
+      type: [string, 'null']
+    quotedCurrency:
+      type: [string, 'null']
+    hasPaymentProof:
+      type: boolean
     organizationCode:
       type: string
     organizationName:
@@ -320,8 +371,19 @@ TenantApplicationList:
 CreateTenantApplicationRequest:
   type: object
   additionalProperties: false
-  required: [organizationCode, organizationName, baseCurrency, timezone, ownerEmail, ownerDisplayName, ownerPassword]
+  required: [organizationCode, organizationName, baseCurrency, timezone, ownerEmail, ownerDisplayName, ownerPassword, planId, planVersion]
   properties:
+    planVersion:
+      $ref: '../../shared/schemas.yaml#/Version'
+    planId:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    proofMime:
+      type: string
+      enum: [image/png, image/jpeg, application/pdf]
+    proofBase64:
+      type: string
+      minLength: 8
+      maxLength: 700000
     organizationCode:
       type: string
       pattern: '^[A-Z0-9][A-Z0-9_-]{1,31}$'
@@ -362,6 +424,9 @@ ApproveTenantApplicationRequest:
   additionalProperties: false
   required: [planId, version]
   properties:
+    paymentVerified:
+      type: boolean
+      description: Platform administrator confirms the payment against account records.
     planId:
       $ref: '../../shared/schemas.yaml#/Uuid'
     version:
@@ -375,3 +440,61 @@ RejectTenantApplicationRequest:
       $ref: '../../shared/schemas.yaml#/Reason'
     version:
       $ref: '../../shared/schemas.yaml#/Version'
+
+PublicPlan:
+  type: object
+  additionalProperties: false
+  required: [id, code, name, description, maxUsers, maxBranches, modules, monthlyPrice, currency, trialDays, paymentInstructions, version]
+  properties:
+    version:
+      $ref: '../../shared/schemas.yaml#/Version'
+    id:
+      $ref: '../../shared/schemas.yaml#/Uuid'
+    code:
+      type: string
+    name:
+      type: string
+    description:
+      type: [string, 'null']
+    maxUsers:
+      $ref: '#/PlanLimit'
+    maxBranches:
+      $ref: '#/PlanLimit'
+    modules:
+      type: array
+      items:
+        $ref: '#/PlanModule'
+    monthlyPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    trialDays:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 365
+    paymentInstructions:
+      type: [string, 'null']
+      maxLength: 1000
+
+PublicPlanList:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/PublicPlan'
+PaymentProof:
+  type: object
+  additionalProperties: false
+  required: [mime, base64]
+  properties:
+    mime:
+      type: string
+      enum: [image/png, image/jpeg, application/pdf]
+    base64:
+      type: string
+      maxLength: 700000

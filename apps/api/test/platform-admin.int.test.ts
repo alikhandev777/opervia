@@ -9,7 +9,14 @@ import type {
   TenantDetail,
   TenantList,
 } from '@erp/contracts';
-import { auditEvents, platformAdmins, sessions, tenantApplications, users } from '@erp/db';
+import {
+  auditEvents,
+  platformAdmins,
+  sessions,
+  tenantAccounts,
+  tenantApplications,
+  users,
+} from '@erp/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/core/security/password.ts';
@@ -120,7 +127,12 @@ describe('access control', () => {
 });
 
 describe('workspace applications', () => {
+  let paidPlan: SubscriptionPlan;
   const application = (code: string, email: string) => ({
+    planId: paidPlan.id,
+    planVersion: paidPlan.version,
+    proofMime: 'application/pdf',
+    proofBase64: Buffer.from('%PDF-1.4 test receipt').toString('base64'),
     organizationCode: code,
     organizationName: `${code} Traders`,
     baseCurrency: 'PKR',
@@ -135,10 +147,14 @@ describe('workspace applications', () => {
       code: 'STARTER',
       name: 'Starter',
       description: 'Small shops',
+      monthlyPrice: '2500.00',
+      currency: 'PKR',
+      paymentInstructions: 'Transfer to the test account.',
       maxUsers: 3,
       maxBranches: 1,
       modules: ['sales', 'catalog', 'pos'],
     });
+    paidPlan = plan.body;
     expect(plan.status).toBe(201);
     expect(plan.body.modules).toEqual(['catalog', 'sales', 'pos']);
 
@@ -182,9 +198,24 @@ describe('workspace applications', () => {
       version: item.version + 1,
     });
     expect(stale.status).toBe(409);
+    const unverified = await admin.post<Problem>(
+      `/platform/tenant-applications/${item.id}/approve`,
+      {
+        planId: plan.body.id,
+        version: item.version,
+      },
+    );
+    expect(unverified.body.code).toBe('PAYMENT_PROOF_REQUIRED');
+    const proof = await admin.get<{ mime: string; base64: string }>(
+      `/platform/tenant-applications/${item.id}/proof`,
+    );
+    expect(proof.status).toBe(200);
+    expect(proof.body.base64).toBe(application('NEWCO', email).proofBase64);
+    expect((await visitor.get(`/platform/tenant-applications/${item.id}/proof`)).status).toBe(401);
     const approved = await admin.post<Tenant>(`/platform/tenant-applications/${item.id}/approve`, {
       planId: plan.body.id,
       version: item.version,
+      paymentVerified: true,
     });
     expect(approved.status).toBe(200);
     expect(approved.body).toMatchObject({
@@ -215,6 +246,50 @@ describe('workspace applications', () => {
     expect(info.permissions).toContain('sales.read');
     expect(info.permissions).not.toContain('inventory.read');
     expect(info.permissions).toContain('organization.manage');
+  });
+
+  it('publishes plans and starts a trial with an enforced expiry', async () => {
+    const trial = await admin.post<SubscriptionPlan>('/platform/plans', {
+      code: 'TEST-TRIAL',
+      name: 'Test trial',
+      trialDays: 7,
+      maxUsers: 2,
+      maxBranches: 1,
+      modules: ['sales'],
+    });
+    expect(trial.status).toBe(201);
+    const visitor = new ApiSession(t.app);
+    const publicPlans = await visitor.get<{ items: { id: string; version: number }[] }>(
+      '/public/plans',
+    );
+    expect(publicPlans.status).toBe(200);
+    expect(publicPlans.body.items.some((p) => p.id === trial.body.id)).toBe(true);
+    const email = `trial-${randomUUID().slice(0, 8)}@test.local`;
+    const receipt = await visitor.post<{ id: string; status: string }>('/tenant-applications', {
+      ...application('TRIALCO', email),
+      planId: trial.body.id,
+      planVersion: trial.body.version,
+    });
+    expect(receipt.status).toBe(201);
+    expect(receipt.body.status).toBe('APPROVED');
+    const { session, info } = await login(email);
+    expect(info.activeOrganization?.code).toBe('TRIALCO');
+    const orgId = info.activeOrganization!.id;
+    const [account] = await t
+      .database!.db.select()
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.orgId, orgId));
+    expect(account!.trialEndsAt!.getTime()).toBeGreaterThan(Date.now());
+    await t
+      .database!.db.update(tenantAccounts)
+      .set({ trialEndsAt: new Date(Date.now() - 1000) })
+      .where(eq(tenantAccounts.orgId, orgId));
+    const me = await session.get<SessionInfo>('/auth/me');
+    expect(me.body.activeOrganization).toBeNull();
+    expect(
+      (await session.put('/auth/session/context', { organizationId: orgId, branchId: null }))
+        .status,
+    ).toBe(403);
   });
 
   it('rejects an application with a reason and discards the password hash', async () => {

@@ -405,3 +405,11 @@ The owner requested a SaaS operator console to approve, activate, suspend and ma
 - **Cross-module reads.** The platform-admin repository reads organizations, memberships, branches, roles and users read-only for listings and usage counts. Organization status is written only through `OrganizationRepository.setOrganizationStatus`. Approval uses the new `TenantProvisioningService.provisionInTransaction`. Owners may be provisioned from a stored password hash.
 
 Not included: billing or payment collection, email verification and notifications, self-service plan changes, a platform-level audit viewer, and API management of platform administrators. Production use needs owner review of the public sign-up abuse limits and the impersonation policy.
+
+### Public commercial signup and manual payment review
+
+The public root displays the Opervia landing page and published plans. Platform administrators configure prices, currency, payment instructions and trial duration in Subscription plans. A plan with a positive monthly price and payment instructions is published; a trial is published when its duration is set. Other plans remain private. Migration 0029 creates a configurable 14-day trial using the default plan's modules. Paid prices and payment account details must be supplied by the operator.
+
+Paid applications store the selected plan and quoted price with a PNG, JPEG or PDF receipt (maximum 525,000 bytes). The platform administrator downloads the receipt through a protected endpoint, checks the account records and confirms verification before approving. Provisioning and approval remain atomic. A changed price requires a new application. Existing applications submitted before this change remain reviewable through the previous plan-selection flow.
+
+Trial signup provisions a workspace immediately and access expires at the recorded UTC instant. Moving a tenant to a paid plan clears the trial expiry. A new trial requires an email with no existing account. Email ownership verification, malware scanning, automated payment verification and recurring billing or renewal collection are not included. Paid subscriptions remain active until an administrator changes or suspends them. Review these operational and privacy requirements before production use.

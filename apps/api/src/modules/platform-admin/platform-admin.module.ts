@@ -1,5 +1,7 @@
 import { Controller, Header, Module, Req, Res } from '@nestjs/common';
 import type {
+  PaymentProof,
+  PublicPlanList,
   SessionInfo,
   SubscriptionPlan,
   SubscriptionPlanList,
@@ -32,6 +34,20 @@ export class PlatformAdminController {
     private readonly tenants: TenantsService,
     private readonly plans: PlansService,
   ) {}
+
+  @ContractRoute('listPublicPlans')
+  publicPlans(): Promise<PublicPlanList> {
+    return this.plans.publicList();
+  }
+
+  @ContractRoute('getApplicationProof')
+  @Header('cache-control', 'no-store')
+  async applicationProof(
+    @ContractInput() input: OperationInput<'getApplicationProof'>,
+  ): Promise<PaymentProof> {
+    const proof = await this.applications.proof(input.params.id);
+    return proof;
+  }
 
   @ContractRoute('createTenantApplication')
   createApplication(
@@ -141,7 +157,11 @@ export class PlatformAdminController {
     @CurrentAuth() auth: AuthContext,
     @ContractInput() input: OperationInput<'createSubscriptionPlan'>,
   ): Promise<SubscriptionPlan> {
-    return this.plans.create(auth, { ...input.body, maxUsers: input.body.maxUsers ?? null, maxBranches: input.body.maxBranches ?? null });
+    return this.plans.create(auth, {
+      ...input.body,
+      maxUsers: input.body.maxUsers ?? null,
+      maxBranches: input.body.maxBranches ?? null,
+    });
   }
 
   @ContractRoute('updateSubscriptionPlan')

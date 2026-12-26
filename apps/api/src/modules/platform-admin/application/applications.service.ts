@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  CreateTenantApplicationRequest,
   Tenant,
   TenantApplication,
   TenantApplicationList,
@@ -45,6 +46,11 @@ function presentApplication(
     ownerEmail: row.ownerEmail,
     ownerDisplayName: row.ownerDisplayName,
     ownerAccountExists: Boolean(ownerAccountExists),
+    requestedPlanId: row.requestedPlanId,
+    requestedPlanName: row.requestedPlanName,
+    quotedPrice: row.quotedPrice,
+    quotedCurrency: row.quotedCurrency,
+    hasPaymentProof: Boolean(row.proofMime && row.proofBase64),
     status: row.status as ApplicationStatus,
     decisionReason: row.decisionReason,
     decidedAt: row.decidedAt?.toISOString() ?? null,
@@ -52,6 +58,31 @@ function presentApplication(
     createdAt: row.createdAt.toISOString(),
     version: row.version,
   };
+}
+
+function validateProof(mime?: string, base64?: string) {
+  if (!mime || !base64 || base64.length > 700000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+    throw AppError.unprocessable(
+      'INVALID_PAYMENT_PROOF',
+      'Upload a PNG, JPEG or PDF payment proof.',
+    );
+  }
+  const bytes = Buffer.from(base64, 'base64');
+  const signatures: Record<string, string> = {
+    'image/png': '89504e470d0a1a0a',
+    'image/jpeg': 'ffd8ff',
+    'application/pdf': '255044462d',
+  };
+  if (
+    bytes.toString('base64') !== base64 ||
+    !signatures[mime] ||
+    !bytes.subarray(0, 8).toString('hex').startsWith(signatures[mime])
+  ) {
+    throw AppError.unprocessable(
+      'INVALID_PAYMENT_PROOF',
+      'The payment proof file format is invalid.',
+    );
+  }
 }
 
 const codeTaken = (code: string) =>
@@ -70,15 +101,7 @@ export class ApplicationsService {
   ) {}
 
   async create(
-    input: {
-      organizationCode: string;
-      organizationName: string;
-      baseCurrency: string;
-      timezone: string;
-      ownerEmail: string;
-      ownerDisplayName: string;
-      ownerPassword: string;
-    },
+    input: CreateTenantApplicationRequest,
     client: SessionClientInfo,
   ): Promise<TenantApplicationReceipt> {
     if (!isValidTimezone(input.timezone)) {
@@ -106,6 +129,31 @@ export class ApplicationsService {
     }
     const ownerPasswordHash = await hashPassword(input.ownerPassword);
     return this.uow.run(async (tx) => {
+      const selected = await this.repository.getPlan(tx, input.planId, true);
+      const plan = selected?.plan;
+      if (plan && plan.version !== input.planVersion) {
+        throw AppError.conflict(
+          'PLAN_CHANGED',
+          'The plan changed. Return to the plans page and review it again.',
+        );
+      }
+      if (
+        !plan ||
+        plan.status !== 'ACTIVE' ||
+        (!plan.trialDays && (!plan.monthlyPrice || !plan.paymentInstructions?.trim()))
+      ) {
+        throw AppError.unprocessable('PLAN_UNAVAILABLE', 'This plan is not available for signup.');
+      }
+      if (plan.trialDays) {
+        if (await this.repository.userExists(tx, normalizeEmail(input.ownerEmail))) {
+          throw AppError.conflict(
+            'ACCOUNT_EXISTS',
+            'This email already has an account. Sign in or contact support.',
+          );
+        }
+      } else {
+        validateProof(input.proofMime, input.proofBase64);
+      }
       let row;
       try {
         row = await this.repository.insertApplication(tx, {
@@ -117,6 +165,12 @@ export class ApplicationsService {
           ownerEmailNormalized: normalizeEmail(input.ownerEmail),
           ownerDisplayName: input.ownerDisplayName.trim(),
           ownerPasswordHash,
+          requestedPlanId: plan.id,
+          requestedPlanName: plan.name,
+          quotedPrice: plan.monthlyPrice,
+          quotedCurrency: plan.currency,
+          proofMime: plan.trialDays ? null : (input.proofMime ?? null),
+          proofBase64: plan.trialDays ? null : (input.proofBase64 ?? null),
           ipAddress: client.ipAddress,
         });
       } catch (error) {
@@ -131,6 +185,42 @@ export class ApplicationsService {
         }
         throw error;
       }
+      if (plan.trialDays) {
+        const provisioned = await this.provisioning.provisionInTransaction(tx, {
+          code: row.orgCode,
+          name: row.orgName,
+          baseCurrency: row.baseCurrency,
+          timezone: row.timezone,
+          owner: {
+            email: row.ownerEmail,
+            displayName: row.ownerDisplayName,
+            passwordHash: ownerPasswordHash,
+          },
+        });
+        if (!provisioned.created) throw codeTaken(row.orgCode);
+        const account = await this.repository.lockAccount(tx, provisioned.orgId);
+        if (!account) throw new Error('tenant account missing after provisioning');
+        await this.repository.updateAccount(tx, provisioned.orgId, account.version, {
+          planId: plan.id,
+          trialEndsAt: new Date(Date.now() + plan.trialDays * 86400000),
+        });
+        const decided = await this.repository.decideApplication(tx, row.id, row.version, {
+          status: 'APPROVED',
+          decidedByUserId: null,
+          decisionReason: null,
+          orgId: provisioned.orgId,
+        });
+        if (!decided) throw AppError.staleVersion();
+        await this.audit.record(tx, {
+          orgId: provisioned.orgId,
+          actorUserId: null,
+          action: 'platform.trial_started',
+          entityType: 'tenant_application',
+          entityId: row.id,
+          after: { plan: plan.code, trialDays: plan.trialDays },
+        });
+        return { id: row.id, status: 'APPROVED' as const };
+      }
       await this.audit.record(tx, {
         orgId: null,
         actorUserId: null,
@@ -141,6 +231,17 @@ export class ApplicationsService {
       });
       return { id: row.id, status: 'PENDING' as const };
     });
+  }
+
+  async proof(id: string) {
+    const proof = await this.repository.applicationProof(this.uow.db, id);
+    if (!proof || !['image/png', 'image/jpeg', 'application/pdf'].includes(proof.mime)) {
+      throw AppError.notFound('Payment proof');
+    }
+    return {
+      mime: proof.mime as 'image/png' | 'image/jpeg' | 'application/pdf',
+      base64: proof.base64,
+    };
   }
 
   async list(
@@ -158,7 +259,7 @@ export class ApplicationsService {
   approve(
     auth: AuthContext,
     id: string,
-    input: { planId: string; version: number },
+    input: { planId: string; version: number; paymentVerified?: boolean },
   ): Promise<Tenant> {
     return this.uow.run(async (tx) => {
       const locked = await this.repository.lockApplication(tx, id);
@@ -171,11 +272,34 @@ export class ApplicationsService {
         );
       }
       if (application.version !== input.version) throw AppError.staleVersion();
-      const plan = await this.repository.getPlan(tx, input.planId);
+      if (application.requestedPlanId && application.requestedPlanId !== input.planId) {
+        throw AppError.unprocessable(
+          'PLAN_MISMATCH',
+          'Approve the plan requested by the applicant.',
+        );
+      }
+      if (
+        application.requestedPlanId &&
+        (!application.proofBase64 || input.paymentVerified !== true)
+      ) {
+        throw AppError.unprocessable('PAYMENT_PROOF_REQUIRED', 'Payment proof is required.');
+      }
+      const plan = await this.repository.getPlan(tx, input.planId, true);
       if (!plan) {
         throw AppError.unprocessable('PLAN_NOT_FOUND', 'The plan does not exist.', [
           { field: 'body.planId', code: 'not_found', message: 'Unknown plan.' },
         ]);
+      }
+      if (
+        application.requestedPlanId &&
+        (plan.plan.trialDays ||
+          plan.plan.monthlyPrice !== application.quotedPrice ||
+          plan.plan.currency !== application.quotedCurrency)
+      ) {
+        throw AppError.conflict(
+          'PLAN_CHANGED',
+          'The plan price changed. Review the application and ask the customer to apply again.',
+        );
       }
       if (plan.plan.status !== 'ACTIVE') {
         throw AppError.unprocessable('PLAN_INACTIVE', `The ${plan.plan.name} plan is inactive.`);

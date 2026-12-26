@@ -12,41 +12,52 @@ test('a workspace application is approved, viewed read-only and suspended by the
   const ownerEmail = `owner-${suffix.toLowerCase()}@e2e.example`;
   const ownerPassword = `pw-${randomUUID()}`;
 
-  // 1. A visitor applies from the sign-in page.
+  // 1. Publish a paid plan from the platform console.
+  const page = await browser.newPage();
+  await signIn(page, '/platform/plans', OPERATOR);
+  await page.getByRole('button', { name: 'New plan' }).click();
+  await page.getByLabel('Code').fill(`P-${suffix}`);
+  await page.getByLabel('Name', { exact: true }).fill(`Shop ${suffix}`);
+  await page.getByLabel('Monthly price').fill('2500');
+  await page.getByLabel('Payment instructions').fill('Transfer to the test account.');
+  await page.getByLabel('Maximum active users').fill('5');
+  await page.getByLabel('Payroll').uncheck();
+  await page.getByRole('button', { name: 'Create plan' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(`Shop ${suffix}`) })).toBeVisible();
+
+  // 2. A visitor chooses a plan from the public landing page and uploads a receipt.
   const visitor = await browser.newPage();
-  await visitor.goto('/login');
-  await visitor.getByRole('link', { name: 'Create a workspace' }).click();
-  await expect(visitor.getByText('Create your workspace')).toBeVisible();
+  await visitor.goto('/');
+  await expect(
+    visitor.getByRole('heading', { name: 'Run your business in one connected workspace.' }),
+  ).toBeVisible();
+  await visitor
+    .getByRole('article')
+    .filter({ hasText: `Shop ${suffix}` })
+    .getByRole('link', { name: 'Choose plan' })
+    .click();
   await visitor.getByLabel('Business name').fill(`Traders ${suffix}`);
   await visitor.getByLabel('Workspace code').fill(code);
   await visitor.getByLabel('Your name').fill('E2E Owner');
   await visitor.getByLabel('Email').fill(ownerEmail);
   await visitor.getByLabel('Password', { exact: true }).fill(ownerPassword);
   await visitor.getByLabel('Confirm password').fill('mismatch-password');
+  await visitor.getByLabel('Upload receipt').setInputFiles({
+    name: 'receipt.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 test receipt'),
+  });
   await visitor.getByRole('button', { name: 'Submit application' }).click();
   await expect(visitor.getByText('Passwords do not match')).toBeVisible();
   await visitor.getByLabel('Confirm password').fill(ownerPassword);
   await visitor.getByRole('button', { name: 'Submit application' }).click();
-  await expect(visitor.getByText('waiting for review')).toBeVisible();
+  await expect(visitor.getByText(/payment proof were received/)).toBeVisible();
   await visitor.close();
-
-  // 2. The operator approves it on a new plan.
-  const page = await browser.newPage();
-  await signIn(page, '/platform/plans', OPERATOR);
-  await page.getByRole('button', { name: 'New plan' }).click();
-  await page.getByLabel('Code').fill(`P-${suffix}`);
-  await page.getByLabel('Name', { exact: true }).fill(`Shop ${suffix}`);
-  await page.getByLabel('Maximum active users').fill('5');
-  await page.getByLabel('Payroll').uncheck();
-  await page.getByRole('button', { name: 'Create plan' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(`Shop ${suffix}`) })).toBeVisible();
 
   await page.getByRole('link', { name: 'Applications' }).click();
   const application = page.getByRole('row', { name: new RegExp(code) });
   await application.getByRole('button', { name: 'Approve', exact: true }).click();
-  await page
-    .getByLabel('Plan')
-    .selectOption({ label: `Shop ${suffix} · 5 users · Unlimited branches` });
+  await page.getByLabel('I have verified the payment against the account records.').check();
   await page.getByRole('button', { name: 'Approve and create' }).click();
   await expect(page.getByText(`on the Shop ${suffix} plan`)).toBeVisible();
 

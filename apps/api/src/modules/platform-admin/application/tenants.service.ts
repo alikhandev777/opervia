@@ -165,6 +165,9 @@ export class TenantsService {
       const before = await this.repository.getTenant(tx, orgId);
       const updated = await this.repository.updateAccount(tx, orgId, account.version, {
         planId: plan.plan.id,
+        trialEndsAt: plan.plan.trialDays
+          ? new Date(Date.now() + plan.plan.trialDays * 86400000)
+          : null,
       });
       if (!updated) throw AppError.staleVersion();
       await this.audit.record(tx, {

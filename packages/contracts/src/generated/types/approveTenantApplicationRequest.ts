@@ -17,6 +17,8 @@ import type { Uuid } from './uuid.ts';
 import type { Version } from './version.ts';
 
 export interface ApproveTenantApplicationRequest {
+  /** Platform administrator confirms the payment against account records. */
+  paymentVerified?: boolean;
   planId: Uuid;
   version: Version;
 }

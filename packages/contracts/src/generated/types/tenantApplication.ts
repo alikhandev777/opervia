@@ -21,6 +21,14 @@ import type { Version } from './version.ts';
 
 export interface TenantApplication {
   id: Uuid;
+  requestedPlanId: Uuid | null;
+  /** @nullable */
+  requestedPlanName: string | null;
+  /** @nullable */
+  quotedPrice: string | null;
+  /** @nullable */
+  quotedCurrency: string | null;
+  hasPaymentProof: boolean;
   organizationCode: string;
   organizationName: string;
   baseCurrency: CurrencyCode;

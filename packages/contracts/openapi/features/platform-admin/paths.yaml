@@ -344,3 +344,33 @@ plan:
       '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
       '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
       '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+publicPlans:
+  get:
+    operationId: listPublicPlans
+    tags: [platform-admin]
+    summary: List published subscription plans
+    security: []
+    responses:
+      '200':
+        description: Published plans.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PublicPlanList' } } }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+applicationProof:
+  get:
+    operationId: getApplicationProof
+    tags: [platform-admin]
+    summary: Read a workspace application's payment proof
+    x-erp-scope: platform
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    responses:
+      '200':
+        description: Payment proof.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PaymentProof' } } }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }

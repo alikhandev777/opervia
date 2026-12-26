@@ -249,7 +249,7 @@ function TenantDialog({ tenantId, onClose }: { tenantId: string; onClose: () => 
                           data: { userId: viewAs || null, reason: viewReason.trim() },
                         },
                         {
-                          onSuccess: () => void navigate({ to: '/' }),
+                          onSuccess: () => void navigate({ to: '/workspace' }),
                           onError: fail,
                         },
                       )

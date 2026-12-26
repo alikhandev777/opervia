@@ -1,4 +1,5 @@
 import {
+  getApplicationProof,
   useApproveTenantApplication,
   useListSubscriptionPlans,
   useListTenantApplications,
@@ -41,8 +42,29 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
   const defaultPlan = plans.data?.items.find((p) => p.isDefault)?.id ?? '';
   const [planId, setPlanId] = useState('');
   const [reason, setReason] = useState('');
+  const [verified, setVerified] = useState(false);
+  const [loadingProof, setLoadingProof] = useState(false);
   const { application, kind } = decision;
-  const chosenPlan = planId || defaultPlan;
+  const chosenPlan = application.requestedPlanId || planId || defaultPlan;
+  const downloadProof = async () => {
+    setLoadingProof(true);
+    try {
+      const proof = await getApplicationProof(application.id);
+      const bytes = Uint8Array.from(atob(proof.base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download =
+        'payment-proof.' +
+        (proof.mime === 'image/png' ? 'png' : proof.mime === 'image/jpeg' ? 'jpg' : 'pdf');
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error(problemMessage(error));
+    } finally {
+      setLoadingProof(false);
+    }
+  };
   const done = (message: string) => {
     toast.success(message);
     void invalidatePaths(queryClient, ['/platform']);
@@ -62,7 +84,14 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
             e.preventDefault();
             if (kind === 'approve') {
               approve.mutate(
-                { id: application.id, data: { planId: chosenPlan, version: application.version } },
+                {
+                  id: application.id,
+                  data: {
+                    planId: chosenPlan,
+                    version: application.version,
+                    paymentVerified: verified,
+                  },
+                },
                 {
                   onSuccess: (t) => done(`${t.name} is ready on the ${t.plan.name} plan`),
                   onError: fail,
@@ -87,25 +116,54 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
                   owner; the password entered on the application is not used.
                 </p>
               ) : null}
-              <FormField
-                label="Plan"
-                hint="Creates the organization with its main branch, warehouse, register, roles and chart of accounts."
-              >
-                {(c) => (
-                  <NativeSelect
-                    {...c}
-                    value={chosenPlan}
-                    onChange={(e) => setPlanId(e.target.value)}
-                  >
-                    {(plans.data?.items ?? []).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {limitLabel(p.maxUsers)} users · {limitLabel(p.maxBranches)}{' '}
-                        branches
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </FormField>
+              {application.requestedPlanId ? (
+                <div className="space-y-3 rounded-md border border-border p-3">
+                  <p className="font-medium">{application.requestedPlanName}</p>
+                  <p className="text-sm">
+                    {application.quotedCurrency} {application.quotedPrice} / month
+                  </p>
+                  {application.hasPaymentProof && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={loadingProof}
+                        onClick={() => void downloadProof()}
+                      >
+                        Download payment proof
+                      </Button>
+                      <label className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={verified}
+                          onChange={(e) => setVerified(e.target.checked)}
+                        />
+                        I have verified the payment against the account records.
+                      </label>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <FormField
+                  label="Plan"
+                  hint="Creates the organization with its main branch, warehouse, register, roles and chart of accounts."
+                >
+                  {(c) => (
+                    <NativeSelect
+                      {...c}
+                      value={chosenPlan}
+                      onChange={(e) => setPlanId(e.target.value)}
+                    >
+                      {(plans.data?.items ?? []).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} · {limitLabel(p.maxUsers)} users · {limitLabel(p.maxBranches)}{' '}
+                          branches
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </FormField>
+              )}
             </>
           ) : (
             <FormField label="Reason" hint="Recorded in the platform audit trail.">
@@ -124,7 +182,15 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
               Cancel
             </Button>
             {kind === 'approve' ? (
-              <Button type="submit" disabled={!chosenPlan || approve.isPending}>
+              <Button
+                type="submit"
+                disabled={
+                  !chosenPlan ||
+                  approve.isPending ||
+                  (Boolean(application.requestedPlanId) &&
+                    (!application.hasPaymentProof || !verified))
+                }
+              >
                 {approve.isPending ? 'Provisioning…' : 'Approve and create'}
               </Button>
             ) : (

@@ -416,6 +416,10 @@ paths:
     $ref: './features/parties/paths.yaml#/partyImport'
   /imports/opening-stock:
     $ref: './features/inventory/paths.yaml#/openingStockImport'
+  /public/plans:
+    $ref: './features/platform-admin/paths.yaml#/publicPlans'
+  /platform/tenant-applications/{id}/proof:
+    $ref: './features/platform-admin/paths.yaml#/applicationProof'
   /tenant-applications:
     $ref: './features/platform-admin/paths.yaml#/tenantApplicationsPublic'
   /platform/tenant-applications:

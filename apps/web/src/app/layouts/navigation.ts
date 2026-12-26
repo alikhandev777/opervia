@@ -308,7 +308,7 @@ const NAV: NavGroup[] = [
     section: 'Maintenance',
     icon: Wrench,
     items: [
-      { to: '/', label: 'System status', icon: Activity, exact: true },
+      { to: '/workspace', label: 'System status', icon: Activity, exact: true },
       { to: '/system/contract-probe', label: 'Contract probe', icon: FlaskConical, devOnly: true },
     ],
   },

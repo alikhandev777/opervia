@@ -204,6 +204,13 @@
       "when": 1798217431816,
       "tag": "0028_platform_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798290514565,
+      "tag": "0029_fine_katie_power",
+      "breakpoints": true
     }
   ]
 }

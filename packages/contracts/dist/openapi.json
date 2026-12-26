@@ -15762,6 +15762,75 @@
         }
       }
     },
+    "/public/plans": {
+      "get": {
+        "operationId": "listPublicPlans",
+        "tags": [
+          "platform-admin"
+        ],
+        "summary": "List published subscription plans",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Published plans.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPlanList"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/tenant-applications/{id}/proof": {
+      "get": {
+        "operationId": "getApplicationProof",
+        "tags": [
+          "platform-admin"
+        ],
+        "summary": "Read a workspace application's payment proof",
+        "x-erp-scope": "platform",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment proof.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentProof"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/tenant-applications": {
       "post": {
         "operationId": "createTenantApplication",
@@ -32442,6 +32511,146 @@
           }
         }
       },
+      "PlanLimit": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 100000,
+        "description": "Maximum count allowed by the plan; null = unlimited."
+      },
+      "PlanModule": {
+        "type": "string",
+        "description": "Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n",
+        "enum": [
+          "catalog",
+          "tax",
+          "parties",
+          "inventory",
+          "purchasing",
+          "sales",
+          "pos",
+          "treasury",
+          "hr",
+          "payroll",
+          "commissions",
+          "reports"
+        ]
+      },
+      "PublicPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "maxUsers",
+          "maxBranches",
+          "modules",
+          "monthlyPrice",
+          "currency",
+          "trialDays",
+          "paymentInstructions",
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maxUsers": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "maxBranches": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanModule"
+            }
+          },
+          "monthlyPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "trialDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "paymentInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          }
+        }
+      },
+      "PublicPlanList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicPlan"
+            }
+          }
+        }
+      },
+      "PaymentProof": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mime",
+          "base64"
+        ],
+        "properties": {
+          "mime": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "application/pdf"
+            ]
+          },
+          "base64": {
+            "type": "string",
+            "maxLength": 700000
+          }
+        }
+      },
       "CreateTenantApplicationRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -32452,9 +32661,30 @@
           "timezone",
           "ownerEmail",
           "ownerDisplayName",
-          "ownerPassword"
+          "ownerPassword",
+          "planId",
+          "planVersion"
         ],
         "properties": {
+          "planVersion": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "planId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "proofMime": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "application/pdf"
+            ]
+          },
+          "proofBase64": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 700000
+          },
           "organizationCode": {
             "type": "string",
             "pattern": "^[A-Z0-9][A-Z0-9_-]{1,31}$",
@@ -32531,11 +32761,47 @@
           "decidedAt",
           "organizationId",
           "createdAt",
-          "version"
+          "version",
+          "requestedPlanId",
+          "requestedPlanName",
+          "quotedPrice",
+          "quotedCurrency",
+          "hasPaymentProof"
         ],
         "properties": {
           "id": {
             "$ref": "#/components/schemas/Uuid"
+          },
+          "requestedPlanId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedPlanName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quotedPrice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quotedCurrency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasPaymentProof": {
+            "type": "boolean"
           },
           "organizationCode": {
             "type": "string"
@@ -32636,6 +32902,10 @@
           "version"
         ],
         "properties": {
+          "paymentVerified": {
+            "type": "boolean",
+            "description": "Platform administrator confirms the payment against account records."
+          },
           "planId": {
             "$ref": "#/components/schemas/Uuid"
           },
@@ -32909,33 +33179,6 @@
           }
         }
       },
-      "PlanLimit": {
-        "type": [
-          "integer",
-          "null"
-        ],
-        "minimum": 1,
-        "maximum": 100000,
-        "description": "Maximum count allowed by the plan; null = unlimited."
-      },
-      "PlanModule": {
-        "type": "string",
-        "description": "Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n",
-        "enum": [
-          "catalog",
-          "tax",
-          "parties",
-          "inventory",
-          "purchasing",
-          "sales",
-          "pos",
-          "treasury",
-          "hr",
-          "payroll",
-          "commissions",
-          "reports"
-        ]
-      },
       "SubscriptionPlan": {
         "type": "object",
         "additionalProperties": false,
@@ -32952,7 +33195,11 @@
           "tenantCount",
           "createdAt",
           "updatedAt",
-          "version"
+          "version",
+          "monthlyPrice",
+          "currency",
+          "trialDays",
+          "paymentInstructions"
         ],
         "properties": {
           "id": {
@@ -32989,6 +33236,32 @@
             "items": {
               "$ref": "#/components/schemas/PlanModule"
             }
+          },
+          "monthlyPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "trialDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "paymentInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
           },
           "tenantCount": {
             "type": "integer",
@@ -33076,6 +33349,32 @@
             "items": {
               "$ref": "#/components/schemas/PlanModule"
             }
+          },
+          "monthlyPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "trialDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "paymentInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
           }
         }
       },
@@ -33124,6 +33423,32 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "monthlyPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "trialDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "paymentInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
           }
         }
       },

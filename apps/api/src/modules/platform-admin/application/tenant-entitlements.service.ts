@@ -13,6 +13,10 @@ import { PlatformAdminRepository } from '../infrastructure/platform-admin.reposi
 export class TenantEntitlementsService implements TenantEntitlements {
   constructor(private readonly repository: PlatformAdminRepository) {}
 
+  tenantAccessActive(db: Database | TransactionContext, orgId: string): Promise<boolean> {
+    return this.repository.tenantAccessActive(db, orgId);
+  }
+
   isPlatformAdmin(db: Database | TransactionContext, userId: string): Promise<boolean> {
     return this.repository.isPlatformAdmin(db, userId);
   }

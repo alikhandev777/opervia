@@ -15,7 +15,7 @@ import {
   type Database,
   type TransactionContext,
 } from '@erp/db';
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { likePattern, offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
 type Db = Database | TransactionContext;
@@ -92,6 +92,69 @@ export class PlatformAdminRepository {
     return Number(row?.n ?? 0);
   }
 
+  async publicPlans(db: Db) {
+    return db
+      .select({
+        id: subscriptionPlans.id,
+        code: subscriptionPlans.code,
+        name: subscriptionPlans.name,
+        version: subscriptionPlans.version,
+        description: subscriptionPlans.description,
+        maxUsers: subscriptionPlans.maxUsers,
+        maxBranches: subscriptionPlans.maxBranches,
+        modules: subscriptionPlans.modules,
+        monthlyPrice: subscriptionPlans.monthlyPrice,
+        currency: subscriptionPlans.currency,
+        trialDays: subscriptionPlans.trialDays,
+        paymentInstructions: subscriptionPlans.paymentInstructions,
+      })
+      .from(subscriptionPlans)
+      .where(
+        and(
+          eq(subscriptionPlans.status, 'ACTIVE'),
+          or(
+            isNotNull(subscriptionPlans.trialDays),
+            and(
+              gt(subscriptionPlans.monthlyPrice, '0'),
+              isNotNull(subscriptionPlans.paymentInstructions),
+              sql`length(btrim(${subscriptionPlans.paymentInstructions})) > 0`,
+            ),
+          ),
+        ),
+      )
+      .orderBy(asc(subscriptionPlans.code));
+  }
+
+  async tenantAccessActive(db: Db, orgId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ orgId: tenantAccounts.orgId })
+      .from(tenantAccounts)
+      .where(
+        and(
+          eq(tenantAccounts.orgId, orgId),
+          isNull(tenantAccounts.suspendedAt),
+          or(isNull(tenantAccounts.trialEndsAt), gt(tenantAccounts.trialEndsAt, new Date())),
+        ),
+      );
+    return Boolean(row);
+  }
+
+  async userExists(db: Db, email: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.emailNormalized, email));
+    return Boolean(row);
+  }
+
+  async applicationProof(db: Db, id: string) {
+    const [row] = await db
+      .select({ mime: tenantApplications.proofMime, base64: tenantApplications.proofBase64 })
+      .from(tenantApplications)
+      .where(eq(tenantApplications.id, id));
+    return row?.mime && row.base64 ? { mime: row.mime, base64: row.base64 } : null;
+  }
+
   // --- Plans -------------------------------------------------------------------------------
   private planColumns() {
     return {
@@ -127,6 +190,10 @@ export class PlatformAdminRepository {
     input: {
       code: string;
       name: string;
+      monthlyPrice?: string | null;
+      currency?: string;
+      trialDays?: number | null;
+      paymentInstructions?: string | null;
       description: string | null;
       maxUsers: number | null;
       maxBranches: number | null;
@@ -143,6 +210,10 @@ export class PlatformAdminRepository {
     version: number,
     changes: Partial<{
       name: string;
+      monthlyPrice: string | null;
+      currency: string;
+      trialDays: number | null;
+      paymentInstructions: string | null;
       description: string | null;
       maxUsers: number | null;
       maxBranches: number | null;
@@ -265,7 +336,12 @@ export class PlatformAdminRepository {
     tx: TransactionContext,
     orgId: string,
     version: number,
-    changes: Partial<{ planId: string; suspendedAt: Date | null; suspensionReason: string | null }>,
+    changes: Partial<{
+      planId: string;
+      trialEndsAt: Date | null;
+      suspendedAt: Date | null;
+      suspensionReason: string | null;
+    }>,
   ) {
     const [row] = await tx
       .update(tenantAccounts)
@@ -356,6 +432,12 @@ export class PlatformAdminRepository {
       ownerEmailNormalized: string;
       ownerDisplayName: string;
       ownerPasswordHash: string;
+      requestedPlanId: string;
+      requestedPlanName: string;
+      quotedPrice: string | null;
+      quotedCurrency: string;
+      proofMime: string | null;
+      proofBase64: string | null;
       ipAddress: string;
     },
   ) {
@@ -416,7 +498,7 @@ export class PlatformAdminRepository {
     version: number,
     decision: {
       status: 'APPROVED' | 'REJECTED';
-      decidedByUserId: string;
+      decidedByUserId: string | null;
       decisionReason: string | null;
       orgId: string | null;
     },
