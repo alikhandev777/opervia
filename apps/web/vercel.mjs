@@ -4,7 +4,8 @@
  * Programmatic config is used rather than a static vercel.json so the external
  * API origin comes from the Vercel environment, not a checked-in hostname.
  */
-const rawApiOrigin = process.env.OPERVIA_API_ORIGIN?.trim();
+// Temporary preview-only pinned API rewrite target; do not reuse for production.
+const rawApiOrigin = process.env.OPERVIA_API_ORIGIN?.trim() || 'https://opervia-preview-api-ali-khan12.vercel.app';
 if (!rawApiOrigin) {
   throw new Error('Set OPERVIA_API_ORIGIN to the backend HTTPS origin in Vercel Project Settings.');
 }
@@ -38,9 +39,9 @@ export const config = {
     'cd ../.. && pnpm contracts:generate && pnpm exec turbo run build --filter=@erp/web',
   outputDirectory: 'dist',
   rewrites: [
-    { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
-    { source: '/health/ready', destination: `${apiOrigin}/health/ready` },
-    { source: '/health/live', destination: `${apiOrigin}/health/live` },
+    { source: '/api/:path*', destination: 'https://opervia-preview-api-ali-khan12.vercel.app/api/:path*' },
+    { source: '/health/ready', destination: 'https://opervia-preview-api-ali-khan12.vercel.app/health/ready' },
+    { source: '/health/live', destination: 'https://opervia-preview-api-ali-khan12.vercel.app/health/live' },
     // Serve the React/TanStack SPA for client-side routes. Static assets take precedence.
     { source: '/(.*)', destination: '/index.html' },
   ],
