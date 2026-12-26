@@ -1,0 +1,108 @@
+name: Windows desktop preview installer
+
+# Manual only: this is an Electron desktop PILOT, not a production ERP release.
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish a SIGNED installer as a GitHub prerelease (public if the repository is public)'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'When publishing, use a fresh tag such as desktop-preview-v0.1.0'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    outputs:
+      signed: ${{ steps.prepare.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Desktop tests
+        working-directory: desktop
+        run: npm test
+      - name: Dependency audit
+        working-directory: desktop
+        run: npm audit --audit-level=high
+      - name: Package Windows NSIS installer
+        working-directory: desktop
+        env:
+          # Only needed when publishing. Electron Builder auto-signs when provided.
+          CSC_LINK: ${{ secrets.DESKTOP_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.DESKTOP_CSC_KEY_PASSWORD }}
+        run: npm run package:win
+      - name: Validate signature and prepare distribution files
+        id: prepare
+        shell: pwsh
+        env:
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installers = @(Get-ChildItem desktop/release -Filter '*.exe' -File)
+          if ($installers.Count -ne 1) { throw "Expected exactly one Windows installer, found $($installers.Count)." }
+          $signature = Get-AuthenticodeSignature -FilePath $installers[0].FullName
+          Write-Host "Authenticode signature: $($signature.Status)"
+          if ($env:PUBLISH_RELEASE -eq 'true' -and $signature.Status -ne 'Valid') {
+            throw 'Public release blocked: installer signature is missing or invalid. Configure DESKTOP_CSC_LINK and DESKTOP_CSC_KEY_PASSWORD.'
+          }
+          $target = 'desktop/release/Opervia-Setup.exe'
+          Copy-Item -LiteralPath $installers[0].FullName -Destination $target -Force
+          $hash = (Get-FileHash -Path $target -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash *Opervia-Setup.exe" | Set-Content -Path 'desktop/release/Opervia-Setup.exe.sha256' -Encoding ascii
+          "signed=$(($signature.Status -eq 'Valid').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          if ($signature.Status -ne 'Valid') { Write-Warning 'Unsigned installer: GitHub Actions artifact only, internal testing, not public distribution.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opervia-desktop-preview
+          path: |
+            desktop/release/Opervia-Setup.exe
+            desktop/release/Opervia-Setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: package
+    if: ${{ inputs.publish_release && needs.package.outputs.signed == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: opervia-desktop-preview
+          path: release
+      - name: Publish signed GitHub prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^desktop-preview-v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo 'release_tag must look like desktop-preview-v0.1.0 (optionally with a suffix)' >&2
+            exit 1
+          fi
+          test -s release/Opervia-Setup.exe
+          test -s release/Opervia-Setup.exe.sha256
+          (cd release && sha256sum --check Opervia-Setup.exe.sha256)
+          gh release create "$RELEASE_TAG" release/Opervia-Setup.exe release/Opervia-Setup.exe.sha256 \
+            --target "$GITHUB_SHA" --title "Opervia Desktop Preview $RELEASE_TAG" \
+            --notes 'Signed connected-desktop pilot. Requires the administrator-approved Opervia HTTPS server. Not an offline ERP or a production release.' \
+            --prerelease

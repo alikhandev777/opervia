@@ -22,6 +22,9 @@ Docker is optional. Windows, macOS and Linux are supported.
 
 ## Quick start
 
+For a temporary Vercel web frontend with a separately hosted backend and a Windows Electron
+installer, see [Vercel + desktop preview deployment](docs/VERCEL_DESKTOP_PREVIEW.md).
+
 For the native Android/iPhone companion, see [React Native and Expo setup](docs/MOBILE_APP.md).
 Run `pnpm mobile:api` and `pnpm mobile:start` in separate terminals for local Expo Go development.
 The mobile app shares the existing ERP server, accounts, inventory, reports, prices and promotions.

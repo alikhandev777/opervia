@@ -14,7 +14,19 @@ import { applyServerErrors, clearServerError, fieldError } from '../../../shared
 import { BrandLogo } from '../../../shared/brand-logo.tsx';
 import { useLoginCommand } from '../api/auth-api.ts';
 
+function desktopDownloadUrl(): string | null {
+  const candidate = import.meta.env.VITE_DESKTOP_DOWNLOAD_URL?.trim();
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
+  const windowsInstaller = desktopDownloadUrl();
   const login = useLoginCommand();
   const [banner, setBanner] = useState<string | null>(null);
   const form = useForm({
@@ -44,6 +56,16 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
               <p className="max-w-sm text-sm leading-6 text-muted-foreground">
                 Keep your organization, people, and accounting together in one secure place.
               </p>
+              {windowsInstaller ? (
+                <a
+                  href={windowsInstaller}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center rounded-md border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  Download for Windows (.exe)
+                </a>
+              ) : null}
             </div>
           </CardContent>
         </Card>

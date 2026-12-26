@@ -70,7 +70,10 @@ const server = setupServer(
   getListAccountsMockHandler({ items: accounts, page: 1, pageSize: 200, total: accounts.length }),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  vi.unstubAllEnvs();
+});
 afterAll(() => server.close());
 beforeEach(() => {
   resetCsrfToken();
@@ -85,6 +88,20 @@ function renderWithClient(ui: ReactNode) {
 }
 
 describe('LoginPage', () => {
+  it('offers the Windows installer only for a configured HTTPS URL', () => {
+    const releaseUrl =
+      'https://github.com/example/opervia/releases/download/desktop-preview-v0.1.0/Opervia-Setup.exe';
+    vi.stubEnv('VITE_DESKTOP_DOWNLOAD_URL', releaseUrl);
+    const view = renderWithClient(<LoginPage onSignedIn={vi.fn()} />);
+    const link = screen.getByRole('link', { name: 'Download for Windows (.exe)' });
+    expect(link.getAttribute('href')).toBe(releaseUrl);
+    expect(link.getAttribute('rel')).toContain('noopener');
+    view.unmount();
+
+    vi.stubEnv('VITE_DESKTOP_DOWNLOAD_URL', 'javascript:alert(1)');
+    renderWithClient(<LoginPage onSignedIn={vi.fn()} />);
+    expect(screen.queryByRole('link', { name: 'Download for Windows (.exe)' })).toBeNull();
+  });
   it('shows the server error for bad credentials without signing in', async () => {
     const onSignedIn = vi.fn();
     server.use(
