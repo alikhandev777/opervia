@@ -1,4 +1,4 @@
-import { useCreateTenantApplication } from '@erp/api-client';
+import { useCreateTenantApplication, useListPublicPlans } from '@erp/api-client';
 import {
   Button,
   Card,
@@ -76,7 +76,38 @@ const LABELS: Record<
   confirmPassword: { label: 'Confirm password', type: 'password', autoComplete: 'new-password' },
 };
 
-export function SignupPage() {
+export function SignupPage({ planId }: { planId?: string }) {
+  const plans = useListPublicPlans();
+  const plan = plans.data?.items.find((p) => p.id === planId);
+  const [proof, setProof] = useState<{
+    mime: 'image/png' | 'image/jpeg' | 'application/pdf';
+    base64: string;
+  } | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const readProof = async (file?: File) => {
+    setProof(null);
+    setProofError(null);
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'application/pdf'].includes(file.type) || file.size > 525000) {
+      setProofError('Choose a PNG, JPEG or PDF up to 525 KB.');
+      return;
+    }
+    setReading(true);
+    try {
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      setProof({ mime: file.type as 'image/png' | 'image/jpeg' | 'application/pdf', base64: data });
+    } catch {
+      setProofError('Could not read the file. Please try again.');
+    } finally {
+      setReading(false);
+    }
+  };
   const apply = useCreateTenantApplication();
   const [banner, setBanner] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -94,10 +125,23 @@ export function SignupPage() {
     } as Record<Field, string>,
     onSubmit: async ({ value, formApi }) => {
       setBanner(null);
+      if (!plan || (!plan.trialDays && !proof)) {
+        setBanner('Choose an available plan and attach payment proof for paid plans.');
+        return;
+      }
       const { confirmPassword: _confirm, ...data } = value;
       try {
         await apply.mutateAsync({
-          data: { ...data, ownerEmail: data.ownerEmail.trim(), timezone: data.timezone.trim() },
+          data: {
+            ...data,
+            planId: plan.id,
+            planVersion: plan.version,
+            ...(proof && !plan.trialDays
+              ? { proofMime: proof.mime, proofBase64: proof.base64 }
+              : {}),
+            ownerEmail: data.ownerEmail.trim(),
+            timezone: data.timezone.trim(),
+          },
         });
         setSubmitted(true);
       } catch (error) {
@@ -154,11 +198,21 @@ export function SignupPage() {
           <CardTitle>Create your workspace</CardTitle>
         </CardHeader>
         <CardContent>
-          {submitted ? (
+          {plans.isPending ? (
+            <p role="status">Loading plan…</p>
+          ) : plans.isError || !plan ? (
+            <p role="alert">
+              Choose an available plan to continue.{' '}
+              <a href="/#plans" className="text-primary underline">
+                View plans
+              </a>
+            </p>
+          ) : submitted ? (
             <div className="flex flex-col gap-4" role="status">
               <p className="text-sm leading-6">
-                Thank you. Your application was received and is waiting for review. Once it is
-                approved you can sign in with the email and password you entered.
+                {plan.trialDays
+                  ? 'Your trial workspace is ready. Sign in with the email and password you entered.'
+                  : 'Your application and payment proof were received. You can sign in after the platform administrator verifies and approves your subscription.'}
               </p>
               <div>
                 <Link to="/login" className="text-sm font-medium text-primary hover:underline">
@@ -175,6 +229,38 @@ export function SignupPage() {
                 void form.handleSubmit();
               }}
             >
+              <div className="rounded-lg border border-border bg-muted/30 p-4">
+                <p className="font-semibold">{plan.name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {plan.trialDays
+                    ? `Free trial for ${plan.trialDays} days`
+                    : `${plan.currency} ${plan.monthlyPrice} / month`}
+                </p>
+                <a href="/#plans" className="text-sm text-primary underline">
+                  Change plan
+                </a>
+              </div>
+              {!plan.trialDays && (
+                <fieldset className="space-y-3 rounded-lg border border-border p-4">
+                  <legend className="px-1 font-semibold">Payment proof</legend>
+                  <p className="whitespace-pre-wrap text-sm">{plan.paymentInstructions}</p>
+                  <label className="block text-sm">
+                    Upload receipt (PNG, JPEG or PDF, up to 525 KB)
+                    <input
+                      className="mt-2 block w-full text-sm"
+                      type="file"
+                      accept="image/png,image/jpeg,application/pdf"
+                      onChange={(e) => void readProof(e.target.files?.[0])}
+                    />
+                  </label>
+                  {proofError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {proofError}
+                    </p>
+                  )}
+                  {proof && <p className="text-sm text-muted-foreground">Receipt attached.</p>}
+                </fieldset>
+              )}
               {banner ? (
                 <ErrorState title="Could not submit the application" description={banner} />
               ) : null}
@@ -192,7 +278,10 @@ export function SignupPage() {
               </fieldset>
               <form.Subscribe selector={(s) => s.isSubmitting}>
                 {(submitting) => (
-                  <Button type="submit" disabled={submitting}>
+                  <Button
+                    type="submit"
+                    disabled={submitting || reading || (!plan.trialDays && !proof)}
+                  >
                     {submitting ? 'Submitting…' : 'Submit application'}
                   </Button>
                 )}

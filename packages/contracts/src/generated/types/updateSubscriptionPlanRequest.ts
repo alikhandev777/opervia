@@ -37,4 +37,22 @@ export interface UpdateSubscriptionPlanRequest {
   /** Make this the default plan (the previous default stops being the default). The default plan cannot be made INACTIVE (422 DEFAULT_PLAN_REQUIRED). */
   isDefault?: true;
   version: Version;
+  /**
+     * @nullable
+     * @pattern ^([0-9]{1,12})(\.[0-9]{1,2})?$
+     */
+  monthlyPrice?: string | null;
+  /** @pattern ^[A-Z]{3}$ */
+  currency?: string;
+  /**
+     * @minimum 1
+     * @maximum 365
+     * @nullable
+     */
+  trialDays?: number | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  paymentInstructions?: string | null;
 }

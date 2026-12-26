@@ -137,7 +137,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
               </form.Subscribe>
               <p className="text-center text-sm text-muted-foreground">
                 New to Opervia?{' '}
-                <a href="/signup" className="font-medium text-primary hover:underline">
+                <a href="/#plans" className="font-medium text-primary hover:underline">
                   Create a workspace
                 </a>
               </p>

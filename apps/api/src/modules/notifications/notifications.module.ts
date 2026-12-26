@@ -205,7 +205,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
                 .orderBy(auditEvents.occurredAt)
                 .limit(100);
               if (!events.length) return;
-              const response = await fetch('https://exp.host/--/api/v2/push/send', {
+              const response = (await fetch('https://exp.host/--/api/v2/push/send', {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -225,7 +225,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
                   data: { screen: 'Notifications' },
                 }),
                 signal: AbortSignal.timeout(10_000),
-              });
+              })) as unknown as { ok: boolean; json(): Promise<unknown> };
               if (!response.ok) throw new Error('Push provider unavailable');
               const result = (await response.json()) as {
                 data?: { status?: string; id?: string; details?: { error?: string } };
@@ -283,7 +283,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       )
       .limit(300);
     if (!pending.length) return;
-    const response = await fetch('https://exp.host/--/api/v2/push/getReceipts', {
+    const response = (await fetch('https://exp.host/--/api/v2/push/getReceipts', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -293,7 +293,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       },
       body: JSON.stringify({ ids: [...new Set(pending.map((row) => row.ticketId))] }),
       signal: AbortSignal.timeout(10_000),
-    });
+    })) as unknown as { ok: boolean; json(): Promise<unknown> };
     if (!response.ok) throw new Error('Push receipt service unavailable');
     const result = (await response.json()) as {
       data?: Record<string, { status?: string; details?: { error?: string } }>;

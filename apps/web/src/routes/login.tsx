@@ -21,7 +21,8 @@ export const Route = createFileRoute('/login')({
     return target ? { redirect: target } : {};
   },
   beforeLoad: async ({ context, search }) => {
-    if (await ensureSession(context.queryClient)) throw redirect({ href: search.redirect ?? '/' });
+    if (await ensureSession(context.queryClient))
+      throw redirect({ href: search.redirect ?? '/workspace' });
   },
   component: LoginRoute,
 });
@@ -29,5 +30,5 @@ export const Route = createFileRoute('/login')({
 function LoginRoute() {
   const { redirect: target } = Route.useSearch();
   const navigate = useNavigate();
-  return <LoginPage onSignedIn={() => void navigate({ href: target ?? '/' })} />;
+  return <LoginPage onSignedIn={() => void navigate({ href: target ?? '/workspace' })} />;
 }

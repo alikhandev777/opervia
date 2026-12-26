@@ -1,5 +1,23 @@
 # Opervia Vercel web + Windows desktop preview
 
+## Connected temporary deployment (2026-12-26)
+
+This repository's `feature/vercel-desktop-preview` branch is deployed as **two isolated Vercel projects**:
+
+- Web: https://opervia-preview-web-ali-khan12.vercel.app
+- API: https://opervia-preview-api-ali-khan12.vercel.app
+- Database: Neon project `opervia-preview`, database `opervia_preview` (Singapore; PostgreSQL 18).
+- `/health/ready` and `/health/live` are proxied from the web origin to the API. All 29 checked-in migrations were applied to the clean preview database.
+- Vercel API entry: `apps/api/src/app.ts` exports the cached Nest/Fastify HTTP handler, while `src/main.ts` remains the long-running Node server entry.
+- **Important:** the Vercel API currently uses `MEDIA_STORAGE_DIR=/tmp/opervia-preview-media`, which is **ephemeral and not shared/durable**. Uploads may disappear when the function restarts or scales. Use synthetic data only. An S3-compatible storage adapter or persistent Node/Docker backend is required before real business use.
+- The web rewrites in `apps/web/vercel.mjs` are **pinned to the above temporary API domain**. `OPERVIA_API_ORIGIN` is still validated, but changing that variable alone will **not** redirect the pinned rewrites.
+- The database was intentionally left without demo owners, real tenant users, and organizations. Bootstrap an owner only through the reviewed provisioning workflow; do not publish seeded default credentials.
+- Desktop build workflow: pushes to this preview branch can create a short-lived **internal** Windows installer artifact. Public GitHub prereleases remain manually gated on a valid Authenticode signature.
+
+These are new disposable preview projects, not the existing business production environment. The build and health checks do **not** prove all financial or browser E2E acceptance gates.
+
+---
+
 **Scope:** temporary pilot only. The web UI is deployed to Vercel; the NestJS/Fastify
 API, PostgreSQL and durable media storage are **not** deployed by this patch. The
 Windows installer runs locally and connects to the Vercel **website origin**, which

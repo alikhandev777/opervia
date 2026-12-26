@@ -9,10 +9,10 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SignupRouteImport } from './routes/signup'
-import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppCommissionsRouteImport } from './routes/_app/commissions'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
@@ -30,6 +30,7 @@ import { Route as AppRolesRouteImport } from './routes/_app/roles'
 import { Route as AppSalesRouteImport } from './routes/_app/sales'
 import { Route as AppTaxRouteImport } from './routes/_app/tax'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
+import { Route as AppWorkspaceRouteImport } from './routes/_app/workspace'
 import { Route as AppAccountingAccountsRouteImport } from './routes/_app/accounting/accounts'
 import { Route as AppAccountingMappingsRouteImport } from './routes/_app/accounting/mappings'
 import { Route as AppAccountingPeriodsRouteImport } from './routes/_app/accounting/periods'
@@ -66,6 +67,11 @@ import { Route as AppCatalogProductsIndexRouteImport } from './routes/_app/catal
 import { Route as AppCatalogProductsIdRouteImport } from './routes/_app/catalog/products/$id'
 import { Route as AppCatalogProductsNewRouteImport } from './routes/_app/catalog/products/new'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
@@ -79,11 +85,6 @@ const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AppIndexRoute = AppIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AppRoute,
 } as any)
 const AppAuditRoute = AppAuditRouteImport.update({
   id: '/audit',
@@ -168,6 +169,11 @@ const AppTaxRoute = AppTaxRouteImport.update({
 const AppUsersRoute = AppUsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWorkspaceRoute = AppWorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAccountingAccountsRoute = AppAccountingAccountsRouteImport.update({
@@ -351,7 +357,7 @@ const AppCatalogProductsNewRoute = AppCatalogProductsNewRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AppIndexRoute
+  '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/audit': typeof AppAuditRoute
@@ -371,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/sales': typeof AppSalesRoute
   '/tax': typeof AppTaxRoute
   '/users': typeof AppUsersRoute
+  '/workspace': typeof AppWorkspaceRoute
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
@@ -408,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/catalog/products/': typeof AppCatalogProductsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/audit': typeof AppAuditRoute
@@ -427,7 +435,7 @@ export interface FileRoutesByTo {
   '/sales': typeof AppSalesRoute
   '/tax': typeof AppTaxRoute
   '/users': typeof AppUsersRoute
-  '/': typeof AppIndexRoute
+  '/workspace': typeof AppWorkspaceRoute
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
@@ -466,6 +474,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
@@ -486,7 +495,7 @@ export interface FileRoutesById {
   '/_app/sales': typeof AppSalesRoute
   '/_app/tax': typeof AppTaxRoute
   '/_app/users': typeof AppUsersRoute
-  '/_app/': typeof AppIndexRoute
+  '/_app/workspace': typeof AppWorkspaceRoute
   '/_app/accounting/accounts': typeof AppAccountingAccountsRoute
   '/_app/accounting/mappings': typeof AppAccountingMappingsRoute
   '/_app/accounting/periods': typeof AppAccountingPeriodsRoute
@@ -546,6 +555,7 @@ export interface FileRouteTypes {
     | '/sales'
     | '/tax'
     | '/users'
+    | '/workspace'
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
@@ -583,6 +593,7 @@ export interface FileRouteTypes {
     | '/catalog/products/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/login'
     | '/signup'
     | '/audit'
@@ -602,7 +613,7 @@ export interface FileRouteTypes {
     | '/sales'
     | '/tax'
     | '/users'
-    | '/'
+    | '/workspace'
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
@@ -640,6 +651,7 @@ export interface FileRouteTypes {
     | '/catalog/products'
   id:
     | '__root__'
+    | '/'
     | '/_app'
     | '/login'
     | '/signup'
@@ -660,7 +672,7 @@ export interface FileRouteTypes {
     | '/_app/sales'
     | '/_app/tax'
     | '/_app/users'
-    | '/_app/'
+    | '/_app/workspace'
     | '/_app/accounting/accounts'
     | '/_app/accounting/mappings'
     | '/_app/accounting/periods'
@@ -699,6 +711,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
   SignupRoute: typeof SignupRoute
@@ -706,6 +719,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app': {
       id: '/_app'
       path: ''
@@ -726,13 +746,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_app/': {
-      id: '/_app/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AppIndexRouteImport
-      parentRoute: typeof AppRoute
     }
     '/_app/audit': {
       id: '/_app/audit'
@@ -851,6 +864,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof AppUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/workspace': {
+      id: '/_app/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof AppWorkspaceRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/accounting/accounts': {
@@ -1119,7 +1139,7 @@ interface AppRouteChildren {
   AppSalesRoute: typeof AppSalesRoute
   AppTaxRoute: typeof AppTaxRoute
   AppUsersRoute: typeof AppUsersRoute
-  AppIndexRoute: typeof AppIndexRoute
+  AppWorkspaceRoute: typeof AppWorkspaceRoute
   AppAccountingAccountsRoute: typeof AppAccountingAccountsRoute
   AppAccountingMappingsRoute: typeof AppAccountingMappingsRoute
   AppAccountingPeriodsRoute: typeof AppAccountingPeriodsRoute
@@ -1175,7 +1195,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSalesRoute: AppSalesRoute,
   AppTaxRoute: AppTaxRoute,
   AppUsersRoute: AppUsersRoute,
-  AppIndexRoute: AppIndexRoute,
+  AppWorkspaceRoute: AppWorkspaceRoute,
   AppAccountingAccountsRoute: AppAccountingAccountsRoute,
   AppAccountingMappingsRoute: AppAccountingMappingsRoute,
   AppAccountingPeriodsRoute: AppAccountingPeriodsRoute,
@@ -1216,6 +1236,7 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,

@@ -200,7 +200,13 @@ export class InventoryController {
     @CurrentAuth() auth: OrgAuthContext,
     @ContractInput() input: OperationInput<'recordStockCount'>,
   ) {
-    return this.counts.record(auth, input.params.id, input.body);
+    return this.counts.record(auth, input.params.id, {
+      ...input.body,
+      counts: input.body.counts.map((line) => ({
+        ...line,
+        countedQuantity: line.countedQuantity ?? null,
+      })),
+    });
   }
 
   @ContractRoute('refreshStockCount')

@@ -13,10 +13,21 @@
  *
  * OpenAPI spec version: 0.8.0-alpha.1
  */
+import type { CreateTenantApplicationRequestProofMime } from './createTenantApplicationRequestProofMime.ts';
 import type { CurrencyCode } from './currencyCode.ts';
 import type { Email } from './email.ts';
+import type { Uuid } from './uuid.ts';
+import type { Version } from './version.ts';
 
 export interface CreateTenantApplicationRequest {
+  planVersion: Version;
+  planId: Uuid;
+  proofMime?: CreateTenantApplicationRequestProofMime;
+  /**
+     * @minLength 8
+     * @maxLength 700000
+     */
+  proofBase64?: string;
   /**
      * Unique workspace code (2-32 upper-case letters, digits, '-' or '_').
      * @pattern ^[A-Z0-9][A-Z0-9_-]{1,31}$

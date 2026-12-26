@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  numeric,
   pgTable,
   text,
   timestamp,
@@ -62,6 +63,10 @@ export const subscriptionPlans = pgTable(
     status: text('status').notNull().default('ACTIVE'),
     /** Plan given to organizations created outside an approval (CLI, migrations). Exactly one. */
     isDefault: boolean('is_default').notNull().default(false),
+    monthlyPrice: numeric('monthly_price', { precision: 14, scale: 2 }),
+    currency: text('currency').notNull().default('PKR'),
+    trialDays: integer('trial_days'),
+    paymentInstructions: text('payment_instructions'),
     maxUsers: integer('max_users'),
     maxBranches: integer('max_branches'),
     modules: text('modules').array().notNull(),
@@ -70,6 +75,10 @@ export const subscriptionPlans = pgTable(
     version: integer('version').notNull().default(1),
   },
   (t) => [
+    check(
+      'subscription_plans_commercial_chk',
+      sql`(${t.trialDays} is null or ${t.trialDays} between 1 and 365) and (${t.monthlyPrice} is null or ${t.monthlyPrice} > 0) and (${t.trialDays} is null or ${t.monthlyPrice} is null) and ${t.currency} ~ '^[A-Z]{3}$' and (${t.paymentInstructions} is null or length(${t.paymentInstructions}) <= 1000)`,
+    ),
     unique('subscription_plans_code_uq').on(t.code),
     uniqueIndex('subscription_plans_default_uq')
       .on(t.isDefault)
@@ -112,6 +121,7 @@ export const tenantAccounts = pgTable(
     planId: uuid('plan_id')
       .notNull()
       .references(() => subscriptionPlans.id, { onDelete: 'restrict' }),
+    trialEndsAt: ts('trial_ends_at'),
     suspendedAt: ts('suspended_at'),
     suspensionReason: text('suspension_reason'),
     createdAt: ts('created_at').notNull().defaultNow(),
@@ -147,6 +157,14 @@ export const tenantApplications = pgTable(
     ownerEmail: text('owner_email').notNull(),
     ownerEmailNormalized: text('owner_email_normalized').notNull(),
     ownerDisplayName: text('owner_display_name').notNull(),
+    requestedPlanId: uuid('requested_plan_id').references(() => subscriptionPlans.id, {
+      onDelete: 'restrict',
+    }),
+    requestedPlanName: text('requested_plan_name'),
+    quotedPrice: numeric('quoted_price', { precision: 14, scale: 2 }),
+    quotedCurrency: text('quoted_currency'),
+    proofMime: text('proof_mime'),
+    proofBase64: text('proof_base64'),
     ownerPasswordHash: text('owner_password_hash'),
     status: text('status').notNull().default('PENDING'),
     decisionReason: text('decision_reason'),
@@ -160,6 +178,10 @@ export const tenantApplications = pgTable(
     version: integer('version').notNull().default(1),
   },
   (t) => [
+    check(
+      'tenant_applications_proof_chk',
+      sql`(${t.proofMime} is null and ${t.proofBase64} is null) or (${t.proofMime} in ('image/png', 'image/jpeg', 'application/pdf') and ${t.proofBase64} is not null and length(${t.proofBase64}) <= 700000)`,
+    ),
     uniqueIndex('tenant_applications_pending_code_uq')
       .on(t.orgCode)
       .where(sql`${t.status} = 'PENDING'`),

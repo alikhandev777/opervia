@@ -31,6 +31,10 @@ interface Draft {
   code: string;
   name: string;
   description: string;
+  monthlyPrice: string;
+  currency: string;
+  trialDays: string;
+  paymentInstructions: string;
   maxUsers: string;
   maxBranches: string;
   modules: PlanModule[];
@@ -40,6 +44,10 @@ const emptyDraft: Draft = {
   code: '',
   name: '',
   description: '',
+  monthlyPrice: '',
+  currency: 'PKR',
+  trialDays: '',
+  paymentInstructions: '',
   maxUsers: '',
   maxBranches: '',
   modules: [...PLAN_MODULE_OPTIONS],
@@ -62,6 +70,10 @@ function PlanDialog({ plan, onClose }: { plan: SubscriptionPlan | null; onClose:
           code: plan.code,
           name: plan.name,
           description: plan.description ?? '',
+          monthlyPrice: plan.monthlyPrice ?? '',
+          currency: plan.currency,
+          trialDays: plan.trialDays === null ? '' : String(plan.trialDays),
+          paymentInstructions: plan.paymentInstructions ?? '',
           maxUsers: plan.maxUsers === null ? '' : String(plan.maxUsers),
           maxBranches: plan.maxBranches === null ? '' : String(plan.maxBranches),
           modules: plan.modules,
@@ -73,6 +85,14 @@ function PlanDialog({ plan, onClose }: { plan: SubscriptionPlan | null; onClose:
   const invalid =
     !draft.name.trim() ||
     (!plan && !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(draft.code)) ||
+    !/^[A-Z]{3}$/.test(draft.currency) ||
+    (Boolean(draft.monthlyPrice) &&
+      !/^(?=.*[1-9])[0-9]{1,12}(\.[0-9]{1,2})?$/.test(draft.monthlyPrice)) ||
+    (Boolean(draft.trialDays) &&
+      (!/^[0-9]+$/.test(draft.trialDays) ||
+        Number(draft.trialDays) < 1 ||
+        Number(draft.trialDays) > 365)) ||
+    Boolean(draft.monthlyPrice && draft.trialDays) ||
     maxUsers === 'invalid' ||
     maxBranches === 'invalid';
   const pending = create.isPending || update.isPending;
@@ -103,6 +123,10 @@ function PlanDialog({ plan, onClose }: { plan: SubscriptionPlan | null; onClose:
             if (invalid) return;
             const common = {
               name: draft.name.trim(),
+              monthlyPrice: draft.monthlyPrice.trim() || null,
+              currency: draft.currency,
+              trialDays: draft.trialDays ? Number(draft.trialDays) : null,
+              paymentInstructions: draft.paymentInstructions.trim() || null,
               description: draft.description.trim() || null,
               maxUsers,
               maxBranches,
@@ -151,6 +175,57 @@ function PlanDialog({ plan, onClose }: { plan: SubscriptionPlan | null; onClose:
               />
             )}
           </FormField>
+          <fieldset className="space-y-3 rounded-lg border border-border p-3">
+            <legend className="px-1 font-medium">Public pricing</legend>
+            <p className="text-xs text-muted-foreground">
+              Set a monthly price for a paid plan or trial days for a free trial. Leave both blank
+              to keep the plan private.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField label="Monthly price">
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={draft.monthlyPrice}
+                    inputMode="decimal"
+                    onChange={(e) => setDraft({ ...draft, monthlyPrice: e.target.value })}
+                  />
+                )}
+              </FormField>
+              <FormField label="Currency">
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={draft.currency}
+                    onChange={(e) => setDraft({ ...draft, currency: e.target.value.toUpperCase() })}
+                  />
+                )}
+              </FormField>
+              <FormField label="Trial days">
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={draft.trialDays}
+                    inputMode="numeric"
+                    onChange={(e) => setDraft({ ...draft, trialDays: e.target.value })}
+                  />
+                )}
+              </FormField>
+            </div>
+            <FormField
+              label="Payment instructions"
+              hint="Shown publicly for paid plans. Include the account details customers should use."
+            >
+              {(c) => (
+                <Textarea
+                  {...c}
+                  rows={3}
+                  value={draft.paymentInstructions}
+                  onChange={(e) => setDraft({ ...draft, paymentInstructions: e.target.value })}
+                />
+              )}
+            </FormField>
+          </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField
               label="Maximum active users"

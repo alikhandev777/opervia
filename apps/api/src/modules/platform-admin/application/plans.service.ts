@@ -21,6 +21,10 @@ export function presentPlan(plan: SubscriptionPlanRow, tenantCount: number): Sub
     code: plan.code,
     name: plan.name,
     description: plan.description,
+    monthlyPrice: plan.monthlyPrice,
+    currency: plan.currency,
+    trialDays: plan.trialDays,
+    paymentInstructions: plan.paymentInstructions,
     status: plan.status as PlanStatus,
     isDefault: plan.isDefault,
     maxUsers: plan.maxUsers,
@@ -43,6 +47,18 @@ const auditPlan = (p: SubscriptionPlan) => ({
   modules: p.modules,
 });
 
+function validateCommercial(input: { monthlyPrice?: string | null; trialDays?: number | null }) {
+  if (input.trialDays != null && input.monthlyPrice != null) {
+    throw AppError.unprocessable(
+      'INVALID_PLAN_PRICE',
+      'A trial plan cannot also have a monthly price.',
+    );
+  }
+  if (input.monthlyPrice != null && !/[1-9]/.test(input.monthlyPrice)) {
+    throw AppError.unprocessable('INVALID_PLAN_PRICE', 'A paid plan must have a positive price.');
+  }
+}
+
 /** Lowering a limit below current usage would strand tenants over their plan. */
 const lowered = (next: number | null | undefined, current: number | null) =>
   next !== undefined && next !== null && (current === null || next < current);
@@ -55,6 +71,11 @@ export class PlansService {
     private readonly audit: AuditService,
   ) {}
 
+  async publicList() {
+    const rows = await this.repository.publicPlans(this.uow.db);
+    return { items: rows.map((row) => ({ ...row, modules: orderModules(row.modules) })) };
+  }
+
   async list(status: PlanStatus | undefined, page: PageRequest): Promise<SubscriptionPlanList> {
     const { rows, total } = await this.repository.listPlans(this.uow.db, status, page);
     return { items: rows.map((r) => presentPlan(r.plan, r.tenantCount)), ...page, total };
@@ -65,6 +86,10 @@ export class PlansService {
     input: {
       code: string;
       name: string;
+      monthlyPrice?: string | null;
+      currency?: string;
+      trialDays?: number | null;
+      paymentInstructions?: string | null;
       description?: string | null;
       maxUsers: number | null;
       maxBranches: number | null;
@@ -74,7 +99,12 @@ export class PlansService {
     return this.uow.run(async (tx) => {
       let row;
       try {
+        validateCommercial(input);
         row = await this.repository.insertPlan(tx, {
+          monthlyPrice: input.monthlyPrice ?? null,
+          currency: input.currency ?? 'PKR',
+          trialDays: input.trialDays ?? null,
+          paymentInstructions: input.paymentInstructions?.trim() || null,
           code: input.code,
           name: input.name.trim(),
           description: input.description?.trim() || null,
@@ -107,6 +137,10 @@ export class PlansService {
     id: string,
     input: {
       name?: string;
+      monthlyPrice?: string | null;
+      currency?: string;
+      trialDays?: number | null;
+      paymentInstructions?: string | null;
       description?: string | null;
       maxUsers?: number | null;
       maxBranches?: number | null;
@@ -120,6 +154,7 @@ export class PlansService {
       const current = await this.repository.getPlan(tx, id, true);
       if (!current) throw AppError.notFound('Subscription plan');
       if (current.plan.version !== input.version) throw AppError.staleVersion();
+      validateCommercial({ ...current.plan, ...input });
       const becomesDefault = input.isDefault === true || current.plan.isDefault;
       if (input.status === 'INACTIVE' && becomesDefault) {
         throw AppError.unprocessable(
@@ -150,6 +185,12 @@ export class PlansService {
         await this.repository.clearDefaultPlan(tx, id);
       }
       const row = await this.repository.updatePlan(tx, id, input.version, {
+        ...(input.monthlyPrice !== undefined ? { monthlyPrice: input.monthlyPrice } : {}),
+        ...(input.currency !== undefined ? { currency: input.currency } : {}),
+        ...(input.trialDays !== undefined ? { trialDays: input.trialDays } : {}),
+        ...(input.paymentInstructions !== undefined
+          ? { paymentInstructions: input.paymentInstructions?.trim() || null }
+          : {}),
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
         ...(input.description !== undefined
           ? { description: input.description?.trim() || null }

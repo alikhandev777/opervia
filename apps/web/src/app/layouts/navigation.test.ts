@@ -11,10 +11,10 @@ describe('sidebar navigation', () => {
       '/catalog/discounts',
       '/catalog/setup',
       '/imports',
-      '/',
+      '/workspace',
     ]);
     expect(getVisibleNavigation(new Set(), true).at(-1)?.items.map((item) => item.to)).toEqual([
-      '/',
+      '/workspace',
       '/system/contract-probe',
     ]);
   });
@@ -35,7 +35,7 @@ describe('sidebar navigation', () => {
       new Set(['catalog.read', 'journal.read', 'organization.read', 'reports.financial.read']),
       false,
     );
-    expect(getActiveNavigationSection(groups, '/')).toBe('Maintenance');
+    expect(getActiveNavigationSection(groups, '/workspace')).toBe('Maintenance');
     expect(getActiveNavigationSection(groups, '/dashboard')).toBeNull();
     expect(getActiveNavigationSection(groups, '/catalog/products/123')).toBe('Catalog');
     expect(getActiveNavigationSection(groups, '/accounting/journals/new')).toBe('Accounting');

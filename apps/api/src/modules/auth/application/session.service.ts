@@ -76,7 +76,11 @@ export class SessionService implements SessionAuthenticator {
   /** Membership/org/branch checks + effective permissions for a candidate scope. */
   async verifiedScope(userId: string, orgId: string | null, branchId: string | null) {
     const db = this.uow.db;
-    if (!orgId || !(await this.organizations.hasActiveMember(db, orgId, userId))) {
+    if (
+      !orgId ||
+      !(await this.organizations.hasActiveMember(db, orgId, userId)) ||
+      !(await this.entitlements.tenantAccessActive(db, orgId))
+    ) {
       return { organizationId: null, branchId: null, permissions: [] as string[] };
     }
     let activeBranch: string | null = null;

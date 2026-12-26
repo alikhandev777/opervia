@@ -33,4 +33,22 @@ export interface CreateSubscriptionPlanRequest {
   maxBranches: PlanLimit | null;
   /** @maxItems 12 */
   modules: PlanModule[];
+  /**
+     * @nullable
+     * @pattern ^([0-9]{1,12})(\.[0-9]{1,2})?$
+     */
+  monthlyPrice?: string | null;
+  /** @pattern ^[A-Z]{3}$ */
+  currency?: string;
+  /**
+     * @minimum 1
+     * @maximum 365
+     * @nullable
+     */
+  trialDays?: number | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  paymentInstructions?: string | null;
 }
