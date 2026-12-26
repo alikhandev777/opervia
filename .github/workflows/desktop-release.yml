@@ -52,7 +52,8 @@ jobs:
       - name: Refuse public distribution when dependency audit fails
         if: ${{ inputs.publish_release && steps.audit.outcome != 'success' }}
         shell: pwsh
-        run: throw 'Public release blocked: unresolved high-severity dependency advisories.'
+        run: |
+          throw 'Public release blocked: unresolved high-severity dependency advisories.'
       - name: Package Windows NSIS installer
         working-directory: desktop
         env:
