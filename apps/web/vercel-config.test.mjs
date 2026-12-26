@@ -46,9 +46,9 @@ test('valid origin proxies the API/health before SPA fallback and never caches A
   assert.match(config.buildCommand, /contracts:generate/);
   assert.match(config.buildCommand, /--filter=@erp\/web/);
   assert.deepEqual(config.rewrites, [
-    { source: '/api/:path*', destination: 'https://api.example.com/api/:path*' },
-    { source: '/health/ready', destination: 'https://api.example.com/health/ready' },
-    { source: '/health/live', destination: 'https://api.example.com/health/live' },
+    { source: '/api/:path*', destination: 'https://opervia-preview-api-ali-khan12.vercel.app/api/:path*' },
+    { source: '/health/ready', destination: 'https://opervia-preview-api-ali-khan12.vercel.app/health/ready' },
+    { source: '/health/live', destination: 'https://opervia-preview-api-ali-khan12.vercel.app/health/live' },
     { source: '/(.*)', destination: '/index.html' },
   ]);
   for (const rule of config.headers) {
