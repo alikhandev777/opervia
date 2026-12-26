@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { auditEvents, type TransactionContext } from '@erp/db';
+import { TENANT_ENTITLEMENTS, type TenantEntitlements } from '../tenancy/tenant-entitlements.ts';
 
 export interface AuditEntry {
   orgId: string | null;
@@ -35,7 +36,10 @@ export function redact(value: unknown): unknown {
 /** Writes append-only audit events inside the caller's transaction. */
 @Injectable()
 export class AuditService {
+  constructor(@Inject(TENANT_ENTITLEMENTS) private readonly entitlements: TenantEntitlements) {}
+
   async record(tx: TransactionContext, entry: AuditEntry): Promise<void> {
+    await this.entitlements.recordMutation(tx, entry);
     await tx.insert(auditEvents).values({
       orgId: entry.orgId,
       branchId: entry.branchId ?? null,

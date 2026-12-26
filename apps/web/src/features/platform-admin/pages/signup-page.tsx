@@ -12,6 +12,7 @@ import {
 import { useForm } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { isFreePlan, planMoney } from '../../../shared/plan-card.tsx';
 import { BrandLogo } from '../../../shared/brand-logo.tsx';
 import { applyServerErrors, clearServerError, fieldError } from '../../../shared/forms.ts';
 
@@ -79,6 +80,7 @@ const LABELS: Record<
 export function SignupPage({ planId }: { planId?: string }) {
   const plans = useListPublicPlans();
   const plan = plans.data?.items.find((p) => p.id === planId);
+  const instant = Boolean(plan && (plan.trialDays || isFreePlan(plan)));
   const [proof, setProof] = useState<{
     mime: 'image/png' | 'image/jpeg' | 'application/pdf';
     base64: string;
@@ -125,7 +127,7 @@ export function SignupPage({ planId }: { planId?: string }) {
     } as Record<Field, string>,
     onSubmit: async ({ value, formApi }) => {
       setBanner(null);
-      if (!plan || (!plan.trialDays && !proof)) {
+      if (!plan || (!instant && !proof)) {
         setBanner('Choose an available plan and attach payment proof for paid plans.');
         return;
       }
@@ -136,9 +138,7 @@ export function SignupPage({ planId }: { planId?: string }) {
             ...data,
             planId: plan.id,
             planVersion: plan.version,
-            ...(proof && !plan.trialDays
-              ? { proofMime: proof.mime, proofBase64: proof.base64 }
-              : {}),
+            ...(proof && !instant ? { proofMime: proof.mime, proofBase64: proof.base64 } : {}),
             ownerEmail: data.ownerEmail.trim(),
             timezone: data.timezone.trim(),
           },
@@ -210,8 +210,8 @@ export function SignupPage({ planId }: { planId?: string }) {
           ) : submitted ? (
             <div className="flex flex-col gap-4" role="status">
               <p className="text-sm leading-6">
-                {plan.trialDays
-                  ? 'Your trial workspace is ready. Sign in with the email and password you entered.'
+                {instant
+                  ? 'Your workspace is ready. Sign in with the email and password you entered.'
                   : 'Your application and payment proof were received. You can sign in after the platform administrator verifies and approves your subscription.'}
               </p>
               <div>
@@ -234,13 +234,22 @@ export function SignupPage({ planId }: { planId?: string }) {
                 <p className="text-sm text-muted-foreground">
                   {plan.trialDays
                     ? `Free trial for ${plan.trialDays} days`
-                    : `${plan.currency} ${plan.monthlyPrice} / month`}
+                    : isFreePlan(plan)
+                      ? 'Free forever'
+                      : `${planMoney(plan.currency, plan.monthlyPrice)} / ${plan.billingInterval === 'YEAR' ? 'year' : 'month'}`}
                 </p>
                 <a href="/#plans" className="text-sm text-primary underline">
                   Change plan
                 </a>
               </div>
-              {!plan.trialDays && (
+              {plan.trialDays && plan.monthlyPrice && !isFreePlan(plan) && (
+                <p className="text-sm text-muted-foreground">
+                  After the trial: {planMoney(plan.currency, plan.monthlyPrice)} per{' '}
+                  {plan.billingInterval === 'YEAR' ? 'year' : 'month'}. No automatic charge. Contact
+                  the platform administrator to continue with a paid plan.
+                </p>
+              )}
+              {!instant && (
                 <fieldset className="space-y-3 rounded-lg border border-border p-4">
                   <legend className="px-1 font-semibold">Payment proof</legend>
                   <p className="whitespace-pre-wrap text-sm">{plan.paymentInstructions}</p>
@@ -278,10 +287,7 @@ export function SignupPage({ planId }: { planId?: string }) {
               </fieldset>
               <form.Subscribe selector={(s) => s.isSubmitting}>
                 {(submitting) => (
-                  <Button
-                    type="submit"
-                    disabled={submitting || reading || (!plan.trialDays && !proof)}
-                  >
+                  <Button type="submit" disabled={submitting || reading || (!instant && !proof)}>
                     {submitting ? 'Submitting…' : 'Submit application'}
                   </Button>
                 )}

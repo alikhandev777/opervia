@@ -6,6 +6,7 @@ import type {
   TenantApplicationList,
   TenantApplicationReceipt,
 } from '@erp/contracts';
+import { ExactDecimal } from '@erp/domain';
 import type { TenantApplicationRow } from '@erp/db';
 import { isPgError, PG } from '../../../core/db/pg-errors.ts';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
@@ -140,11 +141,17 @@ export class ApplicationsService {
       if (
         !plan ||
         plan.status !== 'ACTIVE' ||
-        (!plan.trialDays && (!plan.monthlyPrice || !plan.paymentInstructions?.trim()))
+        !plan.isPublic ||
+        (!plan.trialDays &&
+          (plan.monthlyPrice === null ||
+            (new ExactDecimal(plan.monthlyPrice).gt(0) && !plan.paymentInstructions?.trim())))
       ) {
         throw AppError.unprocessable('PLAN_UNAVAILABLE', 'This plan is not available for signup.');
       }
-      if (plan.trialDays) {
+      const instant =
+        Boolean(plan.trialDays) ||
+        (plan.monthlyPrice !== null && new ExactDecimal(plan.monthlyPrice).isZero());
+      if (instant) {
         if (await this.repository.userExists(tx, normalizeEmail(input.ownerEmail))) {
           throw AppError.conflict(
             'ACCOUNT_EXISTS',
@@ -166,11 +173,12 @@ export class ApplicationsService {
           ownerDisplayName: input.ownerDisplayName.trim(),
           ownerPasswordHash,
           requestedPlanId: plan.id,
+          requestedPlanVersion: plan.version,
           requestedPlanName: plan.name,
           quotedPrice: plan.monthlyPrice,
           quotedCurrency: plan.currency,
-          proofMime: plan.trialDays ? null : (input.proofMime ?? null),
-          proofBase64: plan.trialDays ? null : (input.proofBase64 ?? null),
+          proofMime: instant ? null : (input.proofMime ?? null),
+          proofBase64: instant ? null : (input.proofBase64 ?? null),
           ipAddress: client.ipAddress,
         });
       } catch (error) {
@@ -185,7 +193,7 @@ export class ApplicationsService {
         }
         throw error;
       }
-      if (plan.trialDays) {
+      if (instant) {
         const provisioned = await this.provisioning.provisionInTransaction(tx, {
           code: row.orgCode,
           name: row.orgName,
@@ -202,7 +210,7 @@ export class ApplicationsService {
         if (!account) throw new Error('tenant account missing after provisioning');
         await this.repository.updateAccount(tx, provisioned.orgId, account.version, {
           planId: plan.id,
-          trialEndsAt: new Date(Date.now() + plan.trialDays * 86400000),
+          trialEndsAt: plan.trialDays ? new Date(Date.now() + plan.trialDays * 86400000) : null,
         });
         const decided = await this.repository.decideApplication(tx, row.id, row.version, {
           status: 'APPROVED',
@@ -214,7 +222,7 @@ export class ApplicationsService {
         await this.audit.record(tx, {
           orgId: provisioned.orgId,
           actorUserId: null,
-          action: 'platform.trial_started',
+          action: plan.trialDays ? 'platform.trial_started' : 'platform.free_plan_started',
           entityType: 'tenant_application',
           entityId: row.id,
           after: { plan: plan.code, trialDays: plan.trialDays },
@@ -293,6 +301,8 @@ export class ApplicationsService {
       if (
         application.requestedPlanId &&
         (plan.plan.trialDays ||
+          (application.requestedPlanVersion !== null &&
+            application.requestedPlanVersion !== plan.plan.version) ||
           plan.plan.monthlyPrice !== application.quotedPrice ||
           plan.plan.currency !== application.quotedCurrency)
       ) {

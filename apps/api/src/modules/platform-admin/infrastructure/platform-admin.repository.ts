@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
   branches,
+  parties,
+  productImages,
+  organizationBranding,
+  tenantDailyUsage,
   organizationMemberships,
   organizations,
   permissions,
@@ -104,6 +108,12 @@ export class PlatformAdminRepository {
         maxBranches: subscriptionPlans.maxBranches,
         modules: subscriptionPlans.modules,
         monthlyPrice: subscriptionPlans.monthlyPrice,
+        normalPrice: subscriptionPlans.normalPrice,
+        billingInterval: subscriptionPlans.billingInterval,
+        isPublic: subscriptionPlans.isPublic,
+        maxParties: subscriptionPlans.maxParties,
+        maxDailyTransactions: subscriptionPlans.maxDailyTransactions,
+        maxStorageMb: subscriptionPlans.maxStorageMb,
         currency: subscriptionPlans.currency,
         trialDays: subscriptionPlans.trialDays,
         paymentInstructions: subscriptionPlans.paymentInstructions,
@@ -112,8 +122,10 @@ export class PlatformAdminRepository {
       .where(
         and(
           eq(subscriptionPlans.status, 'ACTIVE'),
+          eq(subscriptionPlans.isPublic, true),
           or(
             isNotNull(subscriptionPlans.trialDays),
+            eq(subscriptionPlans.monthlyPrice, '0'),
             and(
               gt(subscriptionPlans.monthlyPrice, '0'),
               isNotNull(subscriptionPlans.paymentInstructions),
@@ -122,7 +134,7 @@ export class PlatformAdminRepository {
           ),
         ),
       )
-      .orderBy(asc(subscriptionPlans.code));
+      .orderBy(asc(subscriptionPlans.monthlyPrice), asc(subscriptionPlans.code));
   }
 
   async tenantAccessActive(db: Db, orgId: string): Promise<boolean> {
@@ -153,6 +165,61 @@ export class PlatformAdminRepository {
       .from(tenantApplications)
       .where(eq(tenantApplications.id, id));
     return row?.mime && row.base64 ? { mime: row.mime, base64: row.base64 } : null;
+  }
+
+  /** Read retained resources; archived parties still count, the system walk-in does not. */
+  async resourceUsage(db: Db, orgId: string) {
+    const [partyCount] = await db
+      .select({ n: count() })
+      .from(parties)
+      .where(and(eq(parties.orgId, orgId), eq(parties.isWalkIn, false)));
+    const [images] = await db
+      .select({ bytes: sql<string>`coalesce(sum(${productImages.byteSize}), 0)` })
+      .from(productImages)
+      .where(eq(productImages.orgId, orgId));
+    const [branding] = await db
+      .select({
+        bytes: sql<number>`coalesce(octet_length(decode(${organizationBranding.logoPng}, 'base64')), 0)`,
+      })
+      .from(organizationBranding)
+      .where(eq(organizationBranding.orgId, orgId));
+    return {
+      parties: Number(partyCount?.n ?? 0),
+      storageBytes: Number(images?.bytes ?? 0) + Number(branding?.bytes ?? 0),
+    };
+  }
+
+  async consumeDailyOperation(tx: TransactionContext, orgId: string, limit: number | null) {
+    const [org] = await tx
+      .select({
+        day: sql<string>`(statement_timestamp() at time zone ${organizations.timezone})::date::text`,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, orgId));
+    if (!org) return false;
+    const [row] = await tx
+      .insert(tenantDailyUsage)
+      .values({ orgId, businessDate: org.day, operations: 1 })
+      .onConflictDoUpdate({
+        target: [tenantDailyUsage.orgId, tenantDailyUsage.businessDate],
+        set: { operations: sql`${tenantDailyUsage.operations} + 1` },
+      })
+      .returning();
+    return limit === null || (row?.operations ?? 0) <= limit;
+  }
+
+  async dailyOperations(db: Db, orgId: string) {
+    const [row] = await db
+      .select({ operations: tenantDailyUsage.operations })
+      .from(tenantDailyUsage)
+      .innerJoin(organizations, eq(organizations.id, tenantDailyUsage.orgId))
+      .where(
+        and(
+          eq(tenantDailyUsage.orgId, orgId),
+          sql`${tenantDailyUsage.businessDate} = (statement_timestamp() at time zone ${organizations.timezone})::date`,
+        ),
+      );
+    return row?.operations ?? 0;
   }
 
   // --- Plans -------------------------------------------------------------------------------
@@ -190,6 +257,12 @@ export class PlatformAdminRepository {
     input: {
       code: string;
       name: string;
+      normalPrice?: string | null;
+      billingInterval?: string;
+      isPublic?: boolean;
+      maxParties?: number | null;
+      maxDailyTransactions?: number | null;
+      maxStorageMb?: number | null;
       monthlyPrice?: string | null;
       currency?: string;
       trialDays?: number | null;
@@ -210,6 +283,12 @@ export class PlatformAdminRepository {
     version: number,
     changes: Partial<{
       name: string;
+      normalPrice: string | null;
+      billingInterval: string;
+      isPublic: boolean;
+      maxParties: number | null;
+      maxDailyTransactions: number | null;
+      maxStorageMb: number | null;
       monthlyPrice: string | null;
       currency: string;
       trialDays: number | null;
@@ -263,7 +342,23 @@ export class PlatformAdminRepository {
       })
       .from(tenantAccounts)
       .where(eq(tenantAccounts.planId, planId));
-    return { users: Number(row?.users ?? 0), branches: Number(row?.branches ?? 0) };
+    const accounts = await db
+      .select({ orgId: tenantAccounts.orgId })
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.planId, planId));
+    let parties = 0,
+      storageBytes = 0;
+    for (const account of accounts) {
+      const usage = await this.resourceUsage(db, account.orgId);
+      parties = Math.max(parties, usage.parties);
+      storageBytes = Math.max(storageBytes, usage.storageBytes);
+    }
+    return {
+      users: Number(row?.users ?? 0),
+      branches: Number(row?.branches ?? 0),
+      parties,
+      storageBytes,
+    };
   }
 
   // --- Tenants -----------------------------------------------------------------------------
@@ -434,6 +529,7 @@ export class PlatformAdminRepository {
       ownerPasswordHash: string;
       requestedPlanId: string;
       requestedPlanName: string;
+      requestedPlanVersion: number;
       quotedPrice: string | null;
       quotedCurrency: string;
       proofMime: string | null;

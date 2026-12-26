@@ -11,7 +11,63 @@ import { PlatformAdminRepository } from '../infrastructure/platform-admin.reposi
 /** Implements the core entitlement port from platform data (plans, tenant accounts, admins). */
 @Injectable()
 export class TenantEntitlementsService implements TenantEntitlements {
+  private readonly metered = new WeakMap<TransactionContext, Set<string>>();
   constructor(private readonly repository: PlatformAdminRepository) {}
+
+  async recordMutation(
+    tx: TransactionContext,
+    entry: { orgId: string | null; actorUserId: string | null; action: string },
+  ): Promise<void> {
+    // Authentication, support, read/export audit and system provisioning do not spend an allowance.
+    if (
+      !entry.orgId ||
+      !entry.actorUserId ||
+      /^(auth|platform)\./.test(entry.action) ||
+      /(?:exported|downloaded|viewed)$/.test(entry.action)
+    )
+      return;
+    const row = await this.repository.lockAccountWithPlan(tx, entry.orgId);
+    if (!row)
+      throw new AppError(403, 'TENANT_UNAVAILABLE', 'Workspace subscription is unavailable');
+    if (
+      row.account.suspendedAt ||
+      (row.account.trialEndsAt && row.account.trialEndsAt <= new Date())
+    ) {
+      throw new AppError(403, 'TENANT_UNAVAILABLE', 'Workspace access has expired or is suspended');
+    }
+    const { plan } = row;
+    if (plan.maxParties !== null || plan.maxStorageMb !== null) {
+      const usage = await this.repository.resourceUsage(tx, entry.orgId);
+      if (plan.maxParties !== null && usage.parties > plan.maxParties) {
+        throw AppError.unprocessable(
+          'PLAN_LIMIT_REACHED',
+          `The ${plan.name} plan allows ${plan.maxParties} total parties.`,
+        );
+      }
+      if (plan.maxStorageMb !== null && usage.storageBytes > plan.maxStorageMb * 1048576) {
+        throw AppError.unprocessable(
+          'PLAN_LIMIT_REACHED',
+          `The ${plan.name} plan allows ${plan.maxStorageMb} MB of storage.`,
+        );
+      }
+    }
+    let counted = this.metered.get(tx);
+    if (!counted) {
+      counted = new Set();
+      this.metered.set(tx, counted);
+    }
+    if (!counted.has(entry.orgId)) {
+      if (
+        !(await this.repository.consumeDailyOperation(tx, entry.orgId, plan.maxDailyTransactions))
+      ) {
+        throw AppError.unprocessable(
+          'PLAN_LIMIT_REACHED',
+          `The ${plan.name} plan allows ${plan.maxDailyTransactions} transactions per day. The allowance resets at local midnight.`,
+        );
+      }
+      counted.add(entry.orgId);
+    }
+  }
 
   tenantAccessActive(db: Database | TransactionContext, orgId: string): Promise<boolean> {
     return this.repository.tenantAccessActive(db, orgId);

@@ -1,22 +1,16 @@
 import { useListPublicPlans } from '@erp/api-client';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, Boxes, ChartNoAxesCombined, ClipboardList, Store } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Boxes,
+  ChartNoAxesCombined,
+  ClipboardList,
+  Store,
+} from 'lucide-react';
 import { BrandLogo } from '../../shared/brand-logo.tsx';
 
-const modules = {
-  catalog: 'Catalog',
-  tax: 'Tax',
-  parties: 'Customers and vendors',
-  inventory: 'Inventory',
-  purchasing: 'Purchasing',
-  sales: 'Sales',
-  pos: 'Point of sale',
-  treasury: 'Treasury',
-  hr: 'HR',
-  payroll: 'Payroll',
-  commissions: 'Commissions',
-  reports: 'Reports',
-} as const;
+import { PlanCard, planAction } from '../../shared/plan-card.tsx';
 
 export function CommercialPage() {
   const plans = useListPublicPlans();
@@ -101,10 +95,12 @@ export function CommercialPage() {
             </div>
           </div>
         </section>
-        <section id="plans" className="mx-auto max-w-7xl scroll-mt-4 px-5 py-16 sm:px-8">
-          <h2 className="text-3xl font-semibold tracking-tight">Choose your plan</h2>
-          <p className="mt-2 text-muted-foreground">
-            Start a free trial or submit payment proof for a paid subscription.
+        <section id="plans" className="mx-auto max-w-6xl scroll-mt-4 px-4 py-9 sm:px-6 lg:px-8">
+          <h2 className="text-center text-2xl font-semibold tracking-tight">
+            Find the right plan for your business
+          </h2>
+          <p className="mt-2 text-center text-sm text-muted-foreground">
+            Compare available packages. Choose the plan that fits your business.
           </p>
           {plans.isPending ? (
             <p className="mt-8" role="status">
@@ -122,37 +118,22 @@ export function CommercialPage() {
               Plans are being configured. Please check back soon.
             </p>
           ) : (
-            <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,263px)]">
               {plans.data.items.map((plan) => (
-                <article
+                <PlanCard
                   key={plan.id}
-                  className="flex flex-col rounded-xl border border-border bg-card p-6"
-                >
-                  <h3 className="text-xl font-semibold">{plan.name}</h3>
-                  {plan.description && (
-                    <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>
-                  )}
-                  <p className="my-5 text-2xl font-semibold">
-                    {plan.trialDays
-                      ? `Free for ${plan.trialDays} days`
-                      : `${plan.currency} ${plan.monthlyPrice} / month`}
-                  </p>
-                  <ul className="mb-6 space-y-2 text-sm">
-                    <li>{plan.maxUsers ?? 'Unlimited'} active users</li>
-                    <li>{plan.maxBranches ?? 'Unlimited'} branches</li>
-                    <li>Accounting and organization tools</li>
-                    {plan.modules.map((m) => (
-                      <li key={m}>{modules[m]}</li>
-                    ))}
-                  </ul>
-                  <Link
-                    to="/signup"
-                    search={{ plan: plan.id }}
-                    className="mt-auto rounded-lg bg-primary px-4 py-3 text-center font-medium text-primary-foreground"
-                  >
-                    {plan.trialDays ? 'Start free trial' : 'Choose plan'}
-                  </Link>
-                </article>
+                  plan={plan}
+                  action={
+                    <Link
+                      to="/signup"
+                      search={{ plan: plan.id }}
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-2 text-center text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      {planAction(plan)}
+                    </Link>
+                  }
+                />
               ))}
             </div>
           )}

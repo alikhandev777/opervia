@@ -2,10 +2,12 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -64,6 +66,12 @@ export const subscriptionPlans = pgTable(
     /** Plan given to organizations created outside an approval (CLI, migrations). Exactly one. */
     isDefault: boolean('is_default').notNull().default(false),
     monthlyPrice: numeric('monthly_price', { precision: 14, scale: 2 }),
+    normalPrice: numeric('normal_price', { precision: 14, scale: 2 }),
+    billingInterval: text('billing_interval').notNull().default('MONTH'),
+    isPublic: boolean('is_public').notNull().default(false),
+    maxParties: integer('max_parties'),
+    maxDailyTransactions: integer('max_daily_transactions'),
+    maxStorageMb: integer('max_storage_mb'),
     currency: text('currency').notNull().default('PKR'),
     trialDays: integer('trial_days'),
     paymentInstructions: text('payment_instructions'),
@@ -77,7 +85,22 @@ export const subscriptionPlans = pgTable(
   (t) => [
     check(
       'subscription_plans_commercial_chk',
-      sql`(${t.trialDays} is null or ${t.trialDays} between 1 and 365) and (${t.monthlyPrice} is null or ${t.monthlyPrice} > 0) and (${t.trialDays} is null or ${t.monthlyPrice} is null) and ${t.currency} ~ '^[A-Z]{3}$' and (${t.paymentInstructions} is null or length(${t.paymentInstructions}) <= 1000)`,
+      sql`(${t.trialDays} is null or ${t.trialDays} between 1 and 365) and (${t.monthlyPrice} is null or ${t.monthlyPrice} >= 0) and ${t.currency} ~ '^[A-Z]{3}$' and (${t.paymentInstructions} is null or length(${t.paymentInstructions}) <= 1000)`,
+    ),
+    check(
+      'subscription_plans_normal_price_chk',
+      sql`${t.normalPrice} is null or ${t.normalPrice} > coalesce(${t.monthlyPrice}, 0)`,
+    ),
+    check('subscription_plans_interval_chk', sql`${t.billingInterval} in ('MONTH', 'YEAR')`),
+    check(
+      'subscription_plans_public_chk',
+      sql`not ${t.isPublic} or ${t.trialDays} is not null or coalesce(${t.monthlyPrice} = 0 or (${t.monthlyPrice} > 0 and length(btrim(coalesce(${t.paymentInstructions}, ''))) > 0), false)`,
+    ),
+    ...[t.maxParties, t.maxDailyTransactions, t.maxStorageMb].map((column) =>
+      check(
+        `subscription_plans_${column.name}_chk`,
+        sql`${column} is null or ${column} between 0 and 1000000`,
+      ),
     ),
     unique('subscription_plans_code_uq').on(t.code),
     uniqueIndex('subscription_plans_default_uq')
@@ -104,6 +127,22 @@ export const subscriptionPlans = pgTable(
     ),
     check('subscription_plans_modules_chk', sql`${t.modules} <@ ${planModuleArray}`),
     check('subscription_plans_version_chk', sql`${t.version} >= 1`),
+  ],
+);
+
+/** Tenant-local daily operation allowance. Updated in the business transaction. */
+export const tenantDailyUsage = pgTable(
+  'tenant_daily_usage',
+  {
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    operations: integer('operations').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.businessDate] }),
+    check('tenant_daily_usage_operations_chk', sql`${t.operations} >= 0`),
   ],
 );
 
@@ -161,6 +200,7 @@ export const tenantApplications = pgTable(
       onDelete: 'restrict',
     }),
     requestedPlanName: text('requested_plan_name'),
+    requestedPlanVersion: integer('requested_plan_version'),
     quotedPrice: numeric('quoted_price', { precision: 14, scale: 2 }),
     quotedCurrency: text('quoted_currency'),
     proofMime: text('proof_mime'),

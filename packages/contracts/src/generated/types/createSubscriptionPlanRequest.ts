@@ -14,10 +14,24 @@
  * OpenAPI spec version: 0.8.0-alpha.1
  */
 import type { Code } from './code.ts';
+import type { CreateSubscriptionPlanRequestBillingInterval } from './createSubscriptionPlanRequestBillingInterval.ts';
 import type { PlanLimit } from './planLimit.ts';
 import type { PlanModule } from './planModule.ts';
+import type { PlanQuota } from './planQuota.ts';
 
 export interface CreateSubscriptionPlanRequest {
+  /**
+     * Optional crossed-out price; must exceed the selling price.
+     * @nullable
+     * @pattern ^([0-9]{1,12})(\.[0-9]{1,2})?$
+     */
+  normalPrice?: string | null;
+  billingInterval?: CreateSubscriptionPlanRequestBillingInterval;
+  /** Listed on the website and open for signup when active and commercially valid. */
+  isPublic?: boolean;
+  maxParties?: PlanQuota | null;
+  maxDailyTransactions?: PlanQuota | null;
+  maxStorageMb?: PlanQuota | null;
   code: Code;
   /**
      * @minLength 1

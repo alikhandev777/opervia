@@ -319,8 +319,10 @@ export const getCreateTenantApplicationUrl = () => {
 }
 
 /**
- * Records a pending application that a platform administrator approves or rejects. Nothing is
- * provisioned and the owner cannot sign in until approval. The password is stored only as an
+ * Free and trial plans provision a workspace immediately without payment proof. Paid plans
+ * without an introductory trial require payment proof and platform approval before sign-in.
+ * Only active website-listed plans can be selected; stale plan versions return 409 PLAN_CHANGED.
+ * The password is stored only as an
  * Argon2id hash and is discarded when the application is decided. Applications are throttled
  * per client address (429). A code already used by an organization or a pending application
  * returns 409 ORGANIZATION_CODE_TAKEN; an email with a pending application returns 409
@@ -377,8 +379,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateTenantApplicationMutationVariables = {data: CreateTenantApplicationRequest}
 
     /**
- * Records a pending application that a platform administrator approves or rejects. Nothing is
- * provisioned and the owner cannot sign in until approval. The password is stored only as an
+ * Free and trial plans provision a workspace immediately without payment proof. Paid plans
+ * without an introductory trial require payment proof and platform approval before sign-in.
+ * Only active website-listed plans can be selected; stale plan versions return 409 PLAN_CHANGED.
+ * The password is stored only as an
  * Argon2id hash and is discarded when the application is decided. Applications are throttled
  * per client address (429). A code already used by an organization or a pending application
  * returns 409 ORGANIZATION_CODE_TAKEN; an email with a pending application returns 409
@@ -1024,9 +1028,10 @@ export const useReactivateTenant = <TError = ErrorType<BadRequestResponse | Unau
 }
 
 /**
- * The plan must be ACTIVE (422 PLAN_INACTIVE). A plan whose user or branch limit is below the
- * tenant's current active count is refused (422 PLAN_LIMIT_EXCEEDED). Module access changes on
- * the members' next request.
+ * The plan must be ACTIVE (422 PLAN_INACTIVE). Plans below current user, branch, party or
+ * storage usage are refused (422 PLAN_LIMIT_EXCEEDED). Daily limits apply to the existing
+ * local-day counter. Module access changes on the next request. An explicit operator assignment
+ * to a paid plan activates paid access, including the same plan after its introductory trial.
  * @summary Move a tenant to another plan
  */
 export const changeTenantPlan = async (id: string,
@@ -1080,9 +1085,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ChangeTenantPlanMutationVariables = {id: string;data: ChangeTenantPlanRequest}
 
     /**
- * The plan must be ACTIVE (422 PLAN_INACTIVE). A plan whose user or branch limit is below the
- * tenant's current active count is refused (422 PLAN_LIMIT_EXCEEDED). Module access changes on
- * the members' next request.
+ * The plan must be ACTIVE (422 PLAN_INACTIVE). Plans below current user, branch, party or
+ * storage usage are refused (422 PLAN_LIMIT_EXCEEDED). Daily limits apply to the existing
+ * local-day counter. Module access changes on the next request. An explicit operator assignment
+ * to a paid plan activates paid access, including the same plan after its introductory trial.
  * @summary Move a tenant to another plan
  */
 export const useChangeTenantPlan = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | UnsupportedMediaTypeResponse | UnprocessableEntityResponse | InternalErrorResponse>,

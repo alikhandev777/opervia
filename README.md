@@ -147,9 +147,11 @@ Signed-in administrators see a **Platform** section in the sidebar:
 
 - **Applications**: sign-ups from `/signup` (linked from the sign-in page). Approving one provisions the organization, its owner and defaults on the chosen plan. Rejecting one records the reason.
 - **Tenants**: every organization with its plan and active user/branch counts. You can change the plan, suspend with a reason (members lose access, data is kept), reactivate, or **view as a member**. Viewing as a member is read-only for up to one hour, shows a banner and is recorded in the tenant's audit trail.
-- **Plans**: module access and user/branch limits. Organizations created by the CLI get the default plan (initially `STANDARD`: all modules, no limits). Organization, users, roles, accounting and audit are always available.
+- **Plans**: free/paid/trial/private plans, editable Basic Free/Premium/Premium Plus templates, duplication, normal/selling prices, monthly/yearly terms, optional introductory trials, website visibility, module access and user/branch/party/daily-operation/storage limits. The editor previews the public card. Organizations created by the CLI get the default plan (initially `STANDARD`: all modules, no limits). Organization, users, roles, accounting and audit are always available.
 
 Apply migration `0028_platform_admin` before starting the updated API. It subscribes existing organizations to `STANDARD`, so their access is unchanged.
+
+The commercial-plan update also requires migrations through `0030_safe_stick` (use `pnpm db:migrate` on the intended, authorized environment before running the updated API). Existing public offers stay listed; new offers require **Show on website**. Free and trial signups activate immediately. Paid signups without a trial require payment proof and approval. Tenant management displays usage and trial expiry; select the same paid plan after verifying payment to activate continued access. No automatic billing or recurring renewal enforcement is configured. See [commercial-plan decisions](docs/DECISIONS.md#reference-commercial-plans-and-entitlements-2026-12-26) for quota semantics and differences from the reference application.
 
 ## Release rehearsal
 
