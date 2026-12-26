@@ -5,7 +5,7 @@
  * API origin comes from the Vercel environment, not a checked-in hostname.
  */
 // Temporary preview-only pinned API rewrite target; do not reuse for production.
-const rawApiOrigin = process.env.OPERVIA_API_ORIGIN?.trim() || 'https://opervia-preview-api-ali-khan12.vercel.app';
+const rawApiOrigin = process.env.OPERVIA_API_ORIGIN?.trim();
 if (!rawApiOrigin) {
   throw new Error('Set OPERVIA_API_ORIGIN to the backend HTTPS origin in Vercel Project Settings.');
 }
