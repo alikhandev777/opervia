@@ -24,8 +24,24 @@ SubscriptionPlan:
   type: object
   additionalProperties: false
   required:
-    [id, code, name, description, status, isDefault, maxUsers, maxBranches, modules, tenantCount, createdAt, updatedAt, version, monthlyPrice, currency, trialDays, paymentInstructions]
+    [id, code, name, description, status, isDefault, maxUsers, maxBranches, modules, tenantCount, createdAt, updatedAt, version, monthlyPrice, currency, trialDays, paymentInstructions, normalPrice, billingInterval, isPublic, maxParties, maxDailyTransactions, maxStorageMb]
   properties:
+    normalPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+      description: Optional crossed-out price; must exceed the selling price.
+    billingInterval:
+      type: string
+      enum: [MONTH, YEAR]
+    isPublic:
+      type: boolean
+      description: Listed on the website and open for signup when active and commercially valid.
+    maxParties:
+      $ref: '#/PlanQuota'
+    maxDailyTransactions:
+      $ref: '#/PlanQuota'
+    maxStorageMb:
+      $ref: '#/PlanQuota'
     id:
       $ref: '../../shared/schemas.yaml#/Uuid'
     code:
@@ -95,6 +111,22 @@ CreateSubscriptionPlanRequest:
   additionalProperties: false
   required: [code, name, maxUsers, maxBranches, modules]
   properties:
+    normalPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+      description: Optional crossed-out price; must exceed the selling price.
+    billingInterval:
+      type: string
+      enum: [MONTH, YEAR]
+    isPublic:
+      type: boolean
+      description: Listed on the website and open for signup when active and commercially valid.
+    maxParties:
+      $ref: '#/PlanQuota'
+    maxDailyTransactions:
+      $ref: '#/PlanQuota'
+    maxStorageMb:
+      $ref: '#/PlanQuota'
     code:
       $ref: '../../shared/schemas.yaml#/Code'
     name:
@@ -132,6 +164,22 @@ UpdateSubscriptionPlanRequest:
   additionalProperties: false
   required: [version]
   properties:
+    normalPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+      description: Optional crossed-out price; must exceed the selling price.
+    billingInterval:
+      type: string
+      enum: [MONTH, YEAR]
+    isPublic:
+      type: boolean
+      description: Listed on the website and open for signup when active and commercially valid.
+    maxParties:
+      $ref: '#/PlanQuota'
+    maxDailyTransactions:
+      $ref: '#/PlanQuota'
+    maxStorageMb:
+      $ref: '#/PlanQuota'
     name:
       type: string
       minLength: 1
@@ -229,8 +277,10 @@ TenantMember:
 TenantDetail:
   type: object
   additionalProperties: false
-  required: [tenant, members]
+  required: [tenant, members, subscription]
   properties:
+    subscription:
+      $ref: '#/TenantSubscription'
     tenant:
       $ref: '#/Tenant'
     members:
@@ -444,8 +494,24 @@ RejectTenantApplicationRequest:
 PublicPlan:
   type: object
   additionalProperties: false
-  required: [id, code, name, description, maxUsers, maxBranches, modules, monthlyPrice, currency, trialDays, paymentInstructions, version]
+  required: [id, code, name, description, maxUsers, maxBranches, modules, monthlyPrice, currency, trialDays, paymentInstructions, version, normalPrice, billingInterval, isPublic, maxParties, maxDailyTransactions, maxStorageMb]
   properties:
+    normalPrice:
+      type: [string, 'null']
+      pattern: '^([0-9]{1,12})(\.[0-9]{1,2})?$'
+      description: Optional crossed-out price; must exceed the selling price.
+    billingInterval:
+      type: string
+      enum: [MONTH, YEAR]
+    isPublic:
+      type: boolean
+      description: Listed on the website and open for signup when active and commercially valid.
+    maxParties:
+      $ref: '#/PlanQuota'
+    maxDailyTransactions:
+      $ref: '#/PlanQuota'
+    maxStorageMb:
+      $ref: '#/PlanQuota'
     version:
       $ref: '../../shared/schemas.yaml#/Version'
     id:
@@ -498,3 +564,30 @@ PaymentProof:
     base64:
       type: string
       maxLength: 700000
+
+PlanQuota:
+  type: [integer, 'null']
+  minimum: 0
+  maximum: 1000000
+  description: Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.
+
+TenantSubscription:
+  type: object
+  additionalProperties: false
+  required: [plan, trialEndsAt, parties, storageBytes, dailyTransactions]
+  properties:
+    plan:
+      $ref: '#/SubscriptionPlan'
+    trialEndsAt:
+      oneOf:
+        - $ref: '../../shared/schemas.yaml#/Timestamp'
+        - type: 'null'
+    parties:
+      type: integer
+      minimum: 0
+    storageBytes:
+      type: integer
+      minimum: 0
+    dailyTransactions:
+      type: integer
+      minimum: 0

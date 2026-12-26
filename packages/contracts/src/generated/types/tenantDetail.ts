@@ -15,8 +15,10 @@
  */
 import type { Tenant } from './tenant.ts';
 import type { TenantMember } from './tenantMember.ts';
+import type { TenantSubscription } from './tenantSubscription.ts';
 
 export interface TenantDetail {
+  subscription: TenantSubscription;
   tenant: Tenant;
   /** Up to 200 members, owners first. */
   members: TenantMember[];

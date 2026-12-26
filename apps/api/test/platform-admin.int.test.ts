@@ -16,7 +16,10 @@ import {
   tenantAccounts,
   tenantApplications,
   users,
+  tenantDailyUsage,
+  parties,
 } from '@erp/db';
+import { PNG } from 'pngjs';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/core/security/password.ts';
@@ -145,6 +148,7 @@ describe('workspace applications', () => {
   it('approves an application into a working organization on the chosen plan', async () => {
     const plan = await admin.post<SubscriptionPlan>('/platform/plans', {
       code: 'STARTER',
+      isPublic: true,
       name: 'Starter',
       description: 'Small shops',
       monthlyPrice: '2500.00',
@@ -251,6 +255,7 @@ describe('workspace applications', () => {
   it('publishes plans and starts a trial with an enforced expiry', async () => {
     const trial = await admin.post<SubscriptionPlan>('/platform/plans', {
       code: 'TEST-TRIAL',
+      isPublic: true,
       name: 'Test trial',
       trialDays: 7,
       maxUsers: 2,
@@ -625,3 +630,229 @@ async function sessionIdOf(cookie: string): Promise<string> {
     .where(eq(sessions.tokenHash, hash));
   return row!.id;
 }
+
+describe('commercial plans and transactional quotas', () => {
+  beforeAll(async () => {
+    // Earlier scenarios already use four of the public signup allowance for the test address.
+    await t
+      .database!.db.update(tenantApplications)
+      .set({ createdAt: new Date(Date.now() - 7200000) });
+  });
+  it('keeps plans private until published and starts free plans without proof or expiry', async () => {
+    const created = await admin.post<SubscriptionPlan>('/platform/plans', {
+      code: 'BASIC-FREE',
+      name: 'Basic Free',
+      monthlyPrice: '0',
+      normalPrice: '5000',
+      maxUsers: 1,
+      maxBranches: 1,
+      maxParties: 5,
+      maxDailyTransactions: 50,
+      maxStorageMb: 100,
+      modules: ['parties'],
+    });
+    expect(created.status).toBe(201);
+    const visitor = new ApiSession(t.app);
+    const request = {
+      planId: created.body.id,
+      planVersion: created.body.version,
+      organizationCode: 'FREECO',
+      organizationName: 'Free test',
+      baseCurrency: 'PKR',
+      timezone: 'Asia/Karachi',
+      ownerEmail: `free-${randomUUID()}@test.local`,
+      ownerDisplayName: 'Free Owner',
+      ownerPassword: OWNER_PASSWORD,
+    };
+    expect(
+      (await visitor.get<{ items: { id: string }[] }>('/public/plans')).body.items.some(
+        (p) => p.id === created.body.id,
+      ),
+    ).toBe(false);
+    expect((await visitor.post<Problem>('/tenant-applications', request)).body.code).toBe(
+      'PLAN_UNAVAILABLE',
+    );
+    const published = await admin.patch<SubscriptionPlan>(`/platform/plans/${created.body.id}`, {
+      version: created.body.version,
+      isPublic: true,
+    });
+    expect(published.status).toBe(200);
+    expect((await visitor.post<Problem>('/tenant-applications', request)).body.code).toBe(
+      'PLAN_CHANGED',
+    );
+    const receipt = await visitor.post<{ status: string }>('/tenant-applications', {
+      ...request,
+      planVersion: published.body.version,
+    });
+    expect(receipt.status).toBe(201);
+    expect(receipt.body.status).toBe('APPROVED');
+    const { info } = await login(request.ownerEmail);
+    const [account] = await t
+      .database!.db.select()
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.orgId, info.activeOrganization!.id));
+    expect(account!.trialEndsAt).toBeNull();
+    const hidden = await admin.patch<SubscriptionPlan>(`/platform/plans/${created.body.id}`, {
+      version: published.body.version,
+      isPublic: false,
+    });
+    expect(hidden.status).toBe(200);
+    expect((await login(request.ownerEmail)).info.activeOrganization?.id).toBe(account!.orgId);
+  });
+
+  it('supports paid introductory trials and validates normal prices and publication', async () => {
+    const draft = {
+      code: 'PAID-INTRO',
+      name: 'Premium',
+      monthlyPrice: '5000',
+      normalPrice: '10000',
+      billingInterval: 'YEAR',
+      trialDays: 15,
+      isPublic: true,
+      maxUsers: 3,
+      maxBranches: 1,
+      modules: ['sales'],
+    };
+    const invalid = await admin.post<Problem>('/platform/plans', {
+      ...draft,
+      normalPrice: '4999.99',
+    });
+    expect(invalid.body.code).toBe('INVALID_PLAN_PRICE');
+    expect(
+      (await admin.post<Problem>('/platform/plans', { ...draft, trialDays: null })).body.code,
+    ).toBe('INVALID_PLAN_PRICE');
+    const created = await admin.post<SubscriptionPlan>('/platform/plans', draft);
+    expect(created.status).toBe(201);
+    expect(created.body.billingInterval).toBe('YEAR');
+    const visitor = new ApiSession(t.app);
+    const email = `intro-${randomUUID()}@test.local`;
+    const receipt = await visitor.post<{ status: string }>('/tenant-applications', {
+      planId: created.body.id,
+      planVersion: created.body.version,
+      organizationCode: 'INTROCO',
+      organizationName: 'Intro test',
+      baseCurrency: 'PKR',
+      timezone: 'Asia/Karachi',
+      ownerEmail: email,
+      ownerDisplayName: 'Trial Owner',
+      ownerPassword: OWNER_PASSWORD,
+    });
+    expect(receipt.status).toBe(201);
+    expect(receipt.body.status).toBe('APPROVED');
+    const { info } = await login(email);
+    const orgId = info.activeOrganization!.id;
+    const [account] = await t
+      .database!.db.select()
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.orgId, orgId));
+    expect(account!.trialEndsAt!.getTime()).toBeGreaterThan(Date.now() + 14 * 86400000);
+    // Explicit operator assignment activates the paid plan; it does not grant another trial.
+    const record = await tenantRecord(orgId);
+    expect(
+      (
+        await admin.put(`/platform/tenants/${orgId}/plan`, {
+          planId: created.body.id,
+          version: record.version,
+        })
+      ).status,
+    ).toBe(200);
+    const [activated] = await t
+      .database!.db.select()
+      .from(tenantAccounts)
+      .where(eq(tenantAccounts.orgId, orgId));
+    expect(activated!.trialEndsAt).toBeNull();
+  });
+
+  it('serializes daily quotas, rolls back rejected writes, shares party capacity and enforces storage', async () => {
+    const target = await provisionTenant(t.app, 'QUOTACO');
+    const owner = await ownerSession(t.app, target);
+    let plan = (
+      await admin.post<SubscriptionPlan>('/platform/plans', {
+        code: 'QUOTA',
+        name: 'Quota',
+        maxUsers: 3,
+        maxBranches: 5,
+        maxParties: 2,
+        maxDailyTransactions: 1,
+        maxStorageMb: 0,
+        modules: ['parties', 'catalog'],
+      })
+    ).body;
+    const record = await tenantRecord(target.orgId);
+    expect(
+      (
+        await admin.put(`/platform/tenants/${target.orgId}/plan`, {
+          planId: plan.id,
+          version: record.version,
+        })
+      ).status,
+    ).toBe(200);
+    await owner.refreshCsrf();
+    const concurrent = await Promise.all(
+      ['ONE', 'TWO'].map((code) =>
+        owner.post<{ id: string; code: string }>('/customers', { code, name: code }),
+      ),
+    );
+    expect(concurrent.map((r) => r.status).sort()).toEqual([201, 422]);
+    const winner = concurrent.find((r) => r.status === 201)!.body;
+    const usage = async () =>
+      (
+        await t
+          .database!.db.select()
+          .from(tenantDailyUsage)
+          .where(eq(tenantDailyUsage.orgId, target.orgId))
+      )[0]!.operations;
+    expect(await usage()).toBe(1);
+    expect(
+      await t
+        .database!.db.select()
+        .from(parties)
+        .where(and(eq(parties.orgId, target.orgId), eq(parties.isWalkIn, false))),
+    ).toHaveLength(1);
+    plan = (
+      await admin.patch<SubscriptionPlan>(`/platform/plans/${plan.id}`, {
+        version: plan.version,
+        maxDailyTransactions: 5,
+        maxParties: 1,
+      })
+    ).body;
+    expect((await owner.post('/vendors', { partyId: winner.id })).status).toBe(201);
+    expect(await usage()).toBe(2);
+    const overParty = await owner.post<Problem>('/customers', {
+      code: 'THREE',
+      name: 'Third party',
+    });
+    expect(overParty.body.code).toBe('PLAN_LIMIT_REACHED');
+    expect(await usage()).toBe(2);
+    expect(
+      (
+        await admin.patch<Problem>(`/platform/plans/${plan.id}`, {
+          version: plan.version,
+          maxParties: 0,
+        })
+      ).body.code,
+    ).toBe('PLAN_LIMIT_EXCEEDED');
+    const logo = PNG.sync.write(new PNG({ width: 1, height: 1 })).toString('base64');
+    const overStorage = await owner.patch<Problem>('/organization/branding', {
+      style: 'classic',
+      version: 1,
+      logoPng: logo,
+    });
+    expect(overStorage.body.code).toBe('PLAN_LIMIT_REACHED');
+    expect(
+      (await owner.get<{ logoPng: string | null }>('/organization/branding')).body.logoPng,
+    ).toBeNull();
+    expect(await usage()).toBe(2);
+    // A prior-day counter does not consume today's allowance.
+    await t
+      .database!.db.update(tenantDailyUsage)
+      .set({ businessDate: '2000-01-01' })
+      .where(eq(tenantDailyUsage.orgId, target.orgId));
+    expect((await owner.post('/branches', { code: 'RESET', name: 'New day' })).status).toBe(201);
+    const days = await t
+      .database!.db.select()
+      .from(tenantDailyUsage)
+      .where(eq(tenantDailyUsage.orgId, target.orgId));
+    expect(days.map((day) => day.operations).sort()).toEqual([1, 2]);
+  });
+});

@@ -61,6 +61,7 @@ function TenantDialog({ tenantId, onClose }: { tenantId: string; onClose: () => 
   const fail = (error: unknown) => toast.error(problemMessage(error));
 
   const tenant = detail.data?.tenant;
+  const subscription = detail.data?.subscription;
   const members = detail.data?.members ?? [];
   const activeMembers = members.filter((m) => m.membershipStatus === 'ACTIVE');
 
@@ -110,7 +111,7 @@ function TenantDialog({ tenantId, onClose }: { tenantId: string; onClose: () => 
                 >
                   <option value="">Choose a plan…</option>
                   {(plans.data?.items ?? [])
-                    .filter((p) => p.id !== tenant.plan.id)
+                    .filter((p) => p.id !== tenant.plan.id || Boolean(subscription?.trialEndsAt))
                     .map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} · {limitLabel(p.maxUsers)} users · {limitLabel(p.maxBranches)}{' '}
@@ -135,10 +136,52 @@ function TenantDialog({ tenantId, onClose }: { tenantId: string; onClose: () => 
                     )
                   }
                 >
-                  Change plan
+                  {planId === tenant.plan.id && subscription?.trialEndsAt
+                    ? 'Activate paid plan'
+                    : 'Change plan'}
                 </Button>
               </div>
+              {subscription?.trialEndsAt && (
+                <p className="text-sm text-muted-foreground">
+                  Trial {new Date(subscription.trialEndsAt) <= new Date() ? 'expired' : 'ends'}{' '}
+                  {formatDateTime(subscription.trialEndsAt)}. Assign a paid plan after verifying
+                  payment to activate continued access.
+                </p>
+              )}
             </section>
+
+            {subscription && (
+              <section aria-label="Plan usage" className="space-y-3 rounded-lg border p-3">
+                <h3 className="text-sm font-semibold">Entitlements and usage</h3>
+                <dl className="space-y-2 text-sm">
+                  {[
+                    ['Active users', tenant.activeUsers, subscription.plan.maxUsers],
+                    ['Active branches', tenant.activeBranches, subscription.plan.maxBranches],
+                    ['Total parties', subscription.parties, subscription.plan.maxParties],
+                    [
+                      'Transactions today',
+                      subscription.dailyTransactions,
+                      subscription.plan.maxDailyTransactions,
+                    ],
+                    [
+                      'Storage (MB)',
+                      (subscription.storageBytes / 1048576).toFixed(2),
+                      subscription.plan.maxStorageMb,
+                    ],
+                  ].map(([label, used, limit]) => (
+                    <div key={String(label)} className="flex justify-between gap-3">
+                      <dt>{label}</dt>
+                      <dd className="font-medium tabular-nums">
+                        {used} / {limit ?? 'Unlimited'}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="text-xs text-muted-foreground">
+                  Daily allowance resets at midnight in {tenant.timezone}.
+                </p>
+              </section>
+            )}
 
             <section aria-labelledby="tenant-access" className="flex flex-col gap-2">
               <h3 id="tenant-access" className="text-sm font-semibold">

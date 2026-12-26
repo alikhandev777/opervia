@@ -15838,7 +15838,7 @@
           "platform-admin"
         ],
         "summary": "Apply for a new workspace (public sign-up)",
-        "description": "Records a pending application that a platform administrator approves or rejects. Nothing is\nprovisioned and the owner cannot sign in until approval. The password is stored only as an\nArgon2id hash and is discarded when the application is decided. Applications are throttled\nper client address (429). A code already used by an organization or a pending application\nreturns 409 ORGANIZATION_CODE_TAKEN; an email with a pending application returns 409\nAPPLICATION_PENDING.\n",
+        "description": "Free and trial plans provision a workspace immediately without payment proof. Paid plans\nwithout an introductory trial require payment proof and platform approval before sign-in.\nOnly active website-listed plans can be selected; stale plan versions return 409 PLAN_CHANGED.\nThe password is stored only as an\nArgon2id hash and is discarded when the application is decided. Applications are throttled\nper client address (429). A code already used by an organization or a pending application\nreturns 409 ORGANIZATION_CODE_TAKEN; an email with a pending application returns 409\nAPPLICATION_PENDING.\n",
         "security": [
           {
             "csrfToken": []
@@ -16333,7 +16333,7 @@
         ],
         "x-erp-scope": "platform",
         "summary": "Move a tenant to another plan",
-        "description": "The plan must be ACTIVE (422 PLAN_INACTIVE). A plan whose user or branch limit is below the\ntenant's current active count is refused (422 PLAN_LIMIT_EXCEEDED). Module access changes on\nthe members' next request.\n",
+        "description": "The plan must be ACTIVE (422 PLAN_INACTIVE). Plans below current user, branch, party or\nstorage usage are refused (422 PLAN_LIMIT_EXCEEDED). Daily limits apply to the existing\nlocal-day counter. Module access changes on the next request. An explicit operator assignment\nto a paid plan activates paid access, including the same plan after its introductory trial.\n",
         "security": [
           {
             "sessionCookie": [],
@@ -32511,6 +32511,15 @@
           }
         }
       },
+      "PlanQuota": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 1000000,
+        "description": "Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date."
+      },
       "PlanLimit": {
         "type": [
           "integer",
@@ -32553,9 +32562,43 @@
           "currency",
           "trialDays",
           "paymentInstructions",
-          "version"
+          "version",
+          "normalPrice",
+          "billingInterval",
+          "isPublic",
+          "maxParties",
+          "maxDailyTransactions",
+          "maxStorageMb"
         ],
         "properties": {
+          "normalPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$",
+            "description": "Optional crossed-out price; must exceed the selling price."
+          },
+          "billingInterval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "isPublic": {
+            "type": "boolean",
+            "description": "Listed on the website and open for signup when active and commercially valid."
+          },
+          "maxParties": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxDailyTransactions": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxStorageMb": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
           "version": {
             "$ref": "#/components/schemas/Version"
           },
@@ -33060,6 +33103,178 @@
           }
         }
       },
+      "SubscriptionPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "status",
+          "isDefault",
+          "maxUsers",
+          "maxBranches",
+          "modules",
+          "tenantCount",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "monthlyPrice",
+          "currency",
+          "trialDays",
+          "paymentInstructions",
+          "normalPrice",
+          "billingInterval",
+          "isPublic",
+          "maxParties",
+          "maxDailyTransactions",
+          "maxStorageMb"
+        ],
+        "properties": {
+          "normalPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$",
+            "description": "Optional crossed-out price; must exceed the selling price."
+          },
+          "billingInterval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "isPublic": {
+            "type": "boolean",
+            "description": "Listed on the website and open for signup when active and commercially valid."
+          },
+          "maxParties": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxDailyTransactions": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxStorageMb": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/EntityStatus"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Plan given to organizations provisioned outside an approval (for example by the CLI). Exactly one plan is the default and it must be ACTIVE."
+          },
+          "maxUsers": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "maxBranches": {
+            "$ref": "#/components/schemas/PlanLimit"
+          },
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/PlanModule"
+            }
+          },
+          "monthlyPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "trialDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 365
+          },
+          "paymentInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          },
+          "tenantCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Organizations currently subscribed to this plan."
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "TenantSubscription": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan",
+          "trialEndsAt",
+          "parties",
+          "storageBytes",
+          "dailyTransactions"
+        ],
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/SubscriptionPlan"
+          },
+          "trialEndsAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "storageBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dailyTransactions": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "TenantMember": {
         "type": "object",
         "additionalProperties": false,
@@ -33096,9 +33311,13 @@
         "additionalProperties": false,
         "required": [
           "tenant",
-          "members"
+          "members",
+          "subscription"
         ],
         "properties": {
+          "subscription": {
+            "$ref": "#/components/schemas/TenantSubscription"
+          },
           "tenant": {
             "$ref": "#/components/schemas/Tenant"
           },
@@ -33179,106 +33398,6 @@
           }
         }
       },
-      "SubscriptionPlan": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "code",
-          "name",
-          "description",
-          "status",
-          "isDefault",
-          "maxUsers",
-          "maxBranches",
-          "modules",
-          "tenantCount",
-          "createdAt",
-          "updatedAt",
-          "version",
-          "monthlyPrice",
-          "currency",
-          "trialDays",
-          "paymentInstructions"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Uuid"
-          },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "status": {
-            "$ref": "#/components/schemas/EntityStatus"
-          },
-          "isDefault": {
-            "type": "boolean",
-            "description": "Plan given to organizations provisioned outside an approval (for example by the CLI). Exactly one plan is the default and it must be ACTIVE."
-          },
-          "maxUsers": {
-            "$ref": "#/components/schemas/PlanLimit"
-          },
-          "maxBranches": {
-            "$ref": "#/components/schemas/PlanLimit"
-          },
-          "modules": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "$ref": "#/components/schemas/PlanModule"
-            }
-          },
-          "monthlyPrice": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$"
-          },
-          "currency": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$"
-          },
-          "trialDays": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 1,
-            "maximum": 365
-          },
-          "paymentInstructions": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 1000
-          },
-          "tenantCount": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Organizations currently subscribed to this plan."
-          },
-          "createdAt": {
-            "$ref": "#/components/schemas/Timestamp"
-          },
-          "updatedAt": {
-            "$ref": "#/components/schemas/Timestamp"
-          },
-          "version": {
-            "$ref": "#/components/schemas/Version"
-          }
-        }
-      },
       "SubscriptionPlanList": {
         "type": "object",
         "additionalProperties": false,
@@ -33321,6 +33440,34 @@
           "modules"
         ],
         "properties": {
+          "normalPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$",
+            "description": "Optional crossed-out price; must exceed the selling price."
+          },
+          "billingInterval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "isPublic": {
+            "type": "boolean",
+            "description": "Listed on the website and open for signup when active and commercially valid."
+          },
+          "maxParties": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxDailyTransactions": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxStorageMb": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
           "code": {
             "$ref": "#/components/schemas/Code"
           },
@@ -33385,6 +33532,34 @@
           "version"
         ],
         "properties": {
+          "normalPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$",
+            "description": "Optional crossed-out price; must exceed the selling price."
+          },
+          "billingInterval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "isPublic": {
+            "type": "boolean",
+            "description": "Listed on the website and open for signup when active and commercially valid."
+          },
+          "maxParties": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxDailyTransactions": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
+          "maxStorageMb": {
+            "$ref": "#/components/schemas/PlanQuota"
+          },
           "name": {
             "type": "string",
             "minLength": 1,

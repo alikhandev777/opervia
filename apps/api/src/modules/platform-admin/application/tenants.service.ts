@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { SessionInfo, Tenant, TenantDetail, TenantList } from '@erp/contracts';
+import { ExactDecimal } from '@erp/domain';
 import type { TransactionContext } from '@erp/db';
 import type { FastifyReply } from 'fastify';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
@@ -10,6 +11,7 @@ import type { AuthContext, SessionClientInfo } from '../../../core/security/auth
 import { ImpersonationService } from '../../auth/public.ts';
 import { OrganizationRepository } from '../../organization/public.ts';
 import { PlatformAdminRepository } from '../infrastructure/platform-admin.repository.ts';
+import { presentPlan } from './plans.service.ts';
 
 type TenantRow = NonNullable<Awaited<ReturnType<PlatformAdminRepository['getTenant']>>>;
 
@@ -54,8 +56,17 @@ export class TenantsService {
     const row = await this.repository.getTenant(db, orgId);
     if (!row) throw AppError.notFound('Tenant');
     const members = await this.repository.tenantMembers(db, orgId);
+    const plan = await this.repository.getPlan(db, row.account.planId);
+    if (!plan) throw AppError.notFound('Plan');
+    const usage = await this.repository.resourceUsage(db, orgId);
     return {
       tenant: presentTenant(row),
+      subscription: {
+        plan: presentPlan(plan.plan, plan.tenantCount),
+        trialEndsAt: row.account.trialEndsAt?.toISOString() ?? null,
+        ...usage,
+        dailyTransactions: await this.repository.dailyOperations(db, orgId),
+      },
       members: members.map((m) => ({
         userId: m.userId,
         email: m.email,
@@ -162,12 +173,24 @@ export class TenantsService {
           `The tenant has ${users} active users and ${branches} active branches, more than the ${plan.plan.name} plan allows.`,
         );
       }
+      const usage = await this.repository.resourceUsage(tx, orgId);
+      if (
+        (plan.plan.maxParties !== null && usage.parties > plan.plan.maxParties) ||
+        (plan.plan.maxStorageMb !== null && usage.storageBytes > plan.plan.maxStorageMb * 1048576)
+      ) {
+        throw AppError.unprocessable(
+          'PLAN_LIMIT_EXCEEDED',
+          'The tenant exceeds the party or storage allowance for this plan.',
+        );
+      }
       const before = await this.repository.getTenant(tx, orgId);
       const updated = await this.repository.updateAccount(tx, orgId, account.version, {
         planId: plan.plan.id,
-        trialEndsAt: plan.plan.trialDays
-          ? new Date(Date.now() + plan.plan.trialDays * 86400000)
-          : null,
+        trialEndsAt:
+          plan.plan.trialDays &&
+          (plan.plan.monthlyPrice === null || new ExactDecimal(plan.plan.monthlyPrice).isZero())
+            ? new Date(Date.now() + plan.plan.trialDays * 86400000)
+            : null,
       });
       if (!updated) throw AppError.staleVersion();
       await this.audit.record(tx, {

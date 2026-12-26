@@ -15,10 +15,24 @@
  */
 import type { PlanLimit } from './planLimit.ts';
 import type { PlanModule } from './planModule.ts';
+import type { PlanQuota } from './planQuota.ts';
+import type { PublicPlanBillingInterval } from './publicPlanBillingInterval.ts';
 import type { Uuid } from './uuid.ts';
 import type { Version } from './version.ts';
 
 export interface PublicPlan {
+  /**
+     * Optional crossed-out price; must exceed the selling price.
+     * @nullable
+     * @pattern ^([0-9]{1,12})(\.[0-9]{1,2})?$
+     */
+  normalPrice: string | null;
+  billingInterval: PublicPlanBillingInterval;
+  /** Listed on the website and open for signup when active and commercially valid. */
+  isPublic: boolean;
+  maxParties: PlanQuota | null;
+  maxDailyTransactions: PlanQuota | null;
+  maxStorageMb: PlanQuota | null;
   version: Version;
   id: Uuid;
   code: string;

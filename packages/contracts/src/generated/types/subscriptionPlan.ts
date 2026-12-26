@@ -16,11 +16,25 @@
 import type { EntityStatus } from './entityStatus.ts';
 import type { PlanLimit } from './planLimit.ts';
 import type { PlanModule } from './planModule.ts';
+import type { PlanQuota } from './planQuota.ts';
+import type { SubscriptionPlanBillingInterval } from './subscriptionPlanBillingInterval.ts';
 import type { Timestamp } from './timestamp.ts';
 import type { Uuid } from './uuid.ts';
 import type { Version } from './version.ts';
 
 export interface SubscriptionPlan {
+  /**
+     * Optional crossed-out price; must exceed the selling price.
+     * @nullable
+     * @pattern ^([0-9]{1,12})(\.[0-9]{1,2})?$
+     */
+  normalPrice: string | null;
+  billingInterval: SubscriptionPlanBillingInterval;
+  /** Listed on the website and open for signup when active and commercially valid. */
+  isPublic: boolean;
+  maxParties: PlanQuota | null;
+  maxDailyTransactions: PlanQuota | null;
+  maxStorageMb: PlanQuota | null;
   id: Uuid;
   code: string;
   name: string;

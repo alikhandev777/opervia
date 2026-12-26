@@ -10,7 +10,6 @@ if (!rawApiOrigin) {
   throw new Error('Set OPERVIA_API_ORIGIN to the backend HTTPS origin in Vercel Project Settings.');
 }
 
-let apiOrigin;
 try {
   const parsed = new URL(rawApiOrigin);
   if (
@@ -24,7 +23,6 @@ try {
   ) {
     throw new Error('invalid origin');
   }
-  apiOrigin = parsed.origin;
 } catch {
   throw new Error(
     'OPERVIA_API_ORIGIN must be one canonical HTTPS origin without a trailing slash or path.',

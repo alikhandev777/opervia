@@ -16,9 +16,23 @@
 import type { EntityStatus } from './entityStatus.ts';
 import type { PlanLimit } from './planLimit.ts';
 import type { PlanModule } from './planModule.ts';
+import type { PlanQuota } from './planQuota.ts';
+import type { UpdateSubscriptionPlanRequestBillingInterval } from './updateSubscriptionPlanRequestBillingInterval.ts';
 import type { Version } from './version.ts';
 
 export interface UpdateSubscriptionPlanRequest {
+  /**
+     * Optional crossed-out price; must exceed the selling price.
+     * @nullable
+     * @pattern ^([0-9]{1,12})(\.[0-9]{1,2})?$
+     */
+  normalPrice?: string | null;
+  billingInterval?: UpdateSubscriptionPlanRequestBillingInterval;
+  /** Listed on the website and open for signup when active and commercially valid. */
+  isPublic?: boolean;
+  maxParties?: PlanQuota | null;
+  maxDailyTransactions?: PlanQuota | null;
+  maxStorageMb?: PlanQuota | null;
   /**
      * @minLength 1
      * @maxLength 120

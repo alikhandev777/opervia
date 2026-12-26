@@ -211,6 +211,13 @@
       "when": 1798290514565,
       "tag": "0029_fine_katie_power",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798295302771,
+      "tag": "0030_safe_stick",
+      "breakpoints": true
     }
   ]
 }

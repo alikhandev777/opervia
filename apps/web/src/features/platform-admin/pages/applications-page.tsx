@@ -120,7 +120,7 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
                 <div className="space-y-3 rounded-md border border-border p-3">
                   <p className="font-medium">{application.requestedPlanName}</p>
                   <p className="text-sm">
-                    {application.quotedCurrency} {application.quotedPrice} / month
+                    {application.quotedCurrency} {application.quotedPrice}
                   </p>
                   {application.hasPaymentProof && (
                     <>

@@ -9,6 +9,11 @@ export type PlanLimitedResource = 'users' | 'branches';
  * plan limits inside their own transactions.
  */
 export interface TenantEntitlements {
+  /** Observes a business audit entry inside its transaction; implementation owns quota policy. */
+  recordMutation(
+    tx: TransactionContext,
+    entry: { orgId: string | null; actorUserId: string | null; action: string },
+  ): Promise<void>;
   /** Whether this tenant is currently permitted to use its workspace. */
   tenantAccessActive(db: Database | TransactionContext, orgId: string): Promise<boolean>;
   /** True when the user is a platform administrator. */
