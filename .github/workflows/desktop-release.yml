@@ -1,7 +1,13 @@
 name: Windows desktop preview installer
 
-# Manual only: this is an Electron desktop PILOT, not a production ERP release.
+# Desktop PILOT: branch pushes build an internal artifact only; public releases stay manual and signed.
 on:
+  push:
+    branches:
+      - feature/vercel-desktop-preview
+    paths:
+      - '.github/workflows/desktop-release.yml'
+      - 'desktop/**'
   workflow_dispatch:
     inputs:
       publish_release:
