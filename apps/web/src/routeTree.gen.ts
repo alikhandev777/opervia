@@ -31,6 +31,7 @@ import { Route as AppSalesRouteImport } from './routes/_app/sales'
 import { Route as AppTaxRouteImport } from './routes/_app/tax'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AppWorkspaceRouteImport } from './routes/_app/workspace'
+import { Route as PlatformLoginRouteImport } from './routes/platform/login'
 import { Route as AppAccountingAccountsRouteImport } from './routes/_app/accounting/accounts'
 import { Route as AppAccountingMappingsRouteImport } from './routes/_app/accounting/mappings'
 import { Route as AppAccountingPeriodsRouteImport } from './routes/_app/accounting/periods'
@@ -49,9 +50,15 @@ import { Route as AppPartiesCustomersRouteImport } from './routes/_app/parties/c
 import { Route as AppPartiesVendorsRouteImport } from './routes/_app/parties/vendors'
 import { Route as AppPayrollAdvancesRouteImport } from './routes/_app/payroll/advances'
 import { Route as AppPayrollRunsRouteImport } from './routes/_app/payroll/runs'
+import { Route as AppPlatformIndexRouteImport } from './routes/_app/platform/index'
+import { Route as AppPlatformAnnouncementsRouteImport } from './routes/_app/platform/announcements'
 import { Route as AppPlatformApplicationsRouteImport } from './routes/_app/platform/applications'
+import { Route as AppPlatformHealthRouteImport } from './routes/_app/platform/health'
+import { Route as AppPlatformOverviewRouteImport } from './routes/_app/platform/overview'
 import { Route as AppPlatformPlansRouteImport } from './routes/_app/platform/plans'
+import { Route as AppPlatformSettingsRouteImport } from './routes/_app/platform/settings'
 import { Route as AppPlatformTenantsRouteImport } from './routes/_app/platform/tenants'
+import { Route as AppPlatformUsageRouteImport } from './routes/_app/platform/usage'
 import { Route as AppReportsFinancialRouteImport } from './routes/_app/reports/financial'
 import { Route as AppReportsOperationalRouteImport } from './routes/_app/reports/operational'
 import { Route as AppReportsTrialBalanceRouteImport } from './routes/_app/reports/trial-balance'
@@ -176,6 +183,11 @@ const AppWorkspaceRoute = AppWorkspaceRouteImport.update({
   path: '/workspace',
   getParentRoute: () => AppRoute,
 } as any)
+const PlatformLoginRoute = PlatformLoginRouteImport.update({
+  id: '/platform/login',
+  path: '/platform/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAccountingAccountsRoute = AppAccountingAccountsRouteImport.update({
   id: '/accounting/accounts',
   path: '/accounting/accounts',
@@ -267,9 +279,30 @@ const AppPayrollRunsRoute = AppPayrollRunsRouteImport.update({
   path: '/payroll/runs',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPlatformIndexRoute = AppPlatformIndexRouteImport.update({
+  id: '/platform/',
+  path: '/platform/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlatformAnnouncementsRoute =
+  AppPlatformAnnouncementsRouteImport.update({
+    id: '/platform/announcements',
+    path: '/platform/announcements',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppPlatformApplicationsRoute = AppPlatformApplicationsRouteImport.update({
   id: '/platform/applications',
   path: '/platform/applications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlatformHealthRoute = AppPlatformHealthRouteImport.update({
+  id: '/platform/health',
+  path: '/platform/health',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlatformOverviewRoute = AppPlatformOverviewRouteImport.update({
+  id: '/platform/overview',
+  path: '/platform/overview',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPlatformPlansRoute = AppPlatformPlansRouteImport.update({
@@ -277,9 +310,19 @@ const AppPlatformPlansRoute = AppPlatformPlansRouteImport.update({
   path: '/platform/plans',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPlatformSettingsRoute = AppPlatformSettingsRouteImport.update({
+  id: '/platform/settings',
+  path: '/platform/settings',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPlatformTenantsRoute = AppPlatformTenantsRouteImport.update({
   id: '/platform/tenants',
   path: '/platform/tenants',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlatformUsageRoute = AppPlatformUsageRouteImport.update({
+  id: '/platform/usage',
+  path: '/platform/usage',
   getParentRoute: () => AppRoute,
 } as any)
 const AppReportsFinancialRoute = AppReportsFinancialRouteImport.update({
@@ -378,6 +421,7 @@ export interface FileRoutesByFullPath {
   '/tax': typeof AppTaxRoute
   '/users': typeof AppUsersRoute
   '/workspace': typeof AppWorkspaceRoute
+  '/platform/login': typeof PlatformLoginRoute
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
@@ -395,9 +439,14 @@ export interface FileRoutesByFullPath {
   '/parties/vendors': typeof AppPartiesVendorsRoute
   '/payroll/advances': typeof AppPayrollAdvancesRoute
   '/payroll/runs': typeof AppPayrollRunsRoute
+  '/platform/announcements': typeof AppPlatformAnnouncementsRoute
   '/platform/applications': typeof AppPlatformApplicationsRoute
+  '/platform/health': typeof AppPlatformHealthRoute
+  '/platform/overview': typeof AppPlatformOverviewRoute
   '/platform/plans': typeof AppPlatformPlansRoute
+  '/platform/settings': typeof AppPlatformSettingsRoute
   '/platform/tenants': typeof AppPlatformTenantsRoute
+  '/platform/usage': typeof AppPlatformUsageRoute
   '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/operational': typeof AppReportsOperationalRoute
   '/reports/trial-balance': typeof AppReportsTrialBalanceRoute
@@ -407,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/treasury/reconciliation': typeof AppTreasuryReconciliationRoute
   '/treasury/transfers': typeof AppTreasuryTransfersRoute
   '/organization/': typeof AppOrganizationIndexRoute
+  '/platform/': typeof AppPlatformIndexRoute
   '/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/accounting/journals/new': typeof AppAccountingJournalsNewRoute
   '/catalog/products/$id': typeof AppCatalogProductsIdRoute
@@ -436,6 +486,7 @@ export interface FileRoutesByTo {
   '/tax': typeof AppTaxRoute
   '/users': typeof AppUsersRoute
   '/workspace': typeof AppWorkspaceRoute
+  '/platform/login': typeof PlatformLoginRoute
   '/accounting/accounts': typeof AppAccountingAccountsRoute
   '/accounting/mappings': typeof AppAccountingMappingsRoute
   '/accounting/periods': typeof AppAccountingPeriodsRoute
@@ -453,9 +504,14 @@ export interface FileRoutesByTo {
   '/parties/vendors': typeof AppPartiesVendorsRoute
   '/payroll/advances': typeof AppPayrollAdvancesRoute
   '/payroll/runs': typeof AppPayrollRunsRoute
+  '/platform/announcements': typeof AppPlatformAnnouncementsRoute
   '/platform/applications': typeof AppPlatformApplicationsRoute
+  '/platform/health': typeof AppPlatformHealthRoute
+  '/platform/overview': typeof AppPlatformOverviewRoute
   '/platform/plans': typeof AppPlatformPlansRoute
+  '/platform/settings': typeof AppPlatformSettingsRoute
   '/platform/tenants': typeof AppPlatformTenantsRoute
+  '/platform/usage': typeof AppPlatformUsageRoute
   '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/operational': typeof AppReportsOperationalRoute
   '/reports/trial-balance': typeof AppReportsTrialBalanceRoute
@@ -465,6 +521,7 @@ export interface FileRoutesByTo {
   '/treasury/reconciliation': typeof AppTreasuryReconciliationRoute
   '/treasury/transfers': typeof AppTreasuryTransfersRoute
   '/organization': typeof AppOrganizationIndexRoute
+  '/platform': typeof AppPlatformIndexRoute
   '/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/accounting/journals/new': typeof AppAccountingJournalsNewRoute
   '/catalog/products/$id': typeof AppCatalogProductsIdRoute
@@ -496,6 +553,7 @@ export interface FileRoutesById {
   '/_app/tax': typeof AppTaxRoute
   '/_app/users': typeof AppUsersRoute
   '/_app/workspace': typeof AppWorkspaceRoute
+  '/platform/login': typeof PlatformLoginRoute
   '/_app/accounting/accounts': typeof AppAccountingAccountsRoute
   '/_app/accounting/mappings': typeof AppAccountingMappingsRoute
   '/_app/accounting/periods': typeof AppAccountingPeriodsRoute
@@ -513,9 +571,14 @@ export interface FileRoutesById {
   '/_app/parties/vendors': typeof AppPartiesVendorsRoute
   '/_app/payroll/advances': typeof AppPayrollAdvancesRoute
   '/_app/payroll/runs': typeof AppPayrollRunsRoute
+  '/_app/platform/announcements': typeof AppPlatformAnnouncementsRoute
   '/_app/platform/applications': typeof AppPlatformApplicationsRoute
+  '/_app/platform/health': typeof AppPlatformHealthRoute
+  '/_app/platform/overview': typeof AppPlatformOverviewRoute
   '/_app/platform/plans': typeof AppPlatformPlansRoute
+  '/_app/platform/settings': typeof AppPlatformSettingsRoute
   '/_app/platform/tenants': typeof AppPlatformTenantsRoute
+  '/_app/platform/usage': typeof AppPlatformUsageRoute
   '/_app/reports/financial': typeof AppReportsFinancialRoute
   '/_app/reports/operational': typeof AppReportsOperationalRoute
   '/_app/reports/trial-balance': typeof AppReportsTrialBalanceRoute
@@ -525,6 +588,7 @@ export interface FileRoutesById {
   '/_app/treasury/reconciliation': typeof AppTreasuryReconciliationRoute
   '/_app/treasury/transfers': typeof AppTreasuryTransfersRoute
   '/_app/organization/': typeof AppOrganizationIndexRoute
+  '/_app/platform/': typeof AppPlatformIndexRoute
   '/_app/accounting/journals/$id': typeof AppAccountingJournalsIdRoute
   '/_app/accounting/journals/new': typeof AppAccountingJournalsNewRoute
   '/_app/catalog/products/$id': typeof AppCatalogProductsIdRoute
@@ -556,6 +620,7 @@ export interface FileRouteTypes {
     | '/tax'
     | '/users'
     | '/workspace'
+    | '/platform/login'
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
@@ -573,9 +638,14 @@ export interface FileRouteTypes {
     | '/parties/vendors'
     | '/payroll/advances'
     | '/payroll/runs'
+    | '/platform/announcements'
     | '/platform/applications'
+    | '/platform/health'
+    | '/platform/overview'
     | '/platform/plans'
+    | '/platform/settings'
     | '/platform/tenants'
+    | '/platform/usage'
     | '/reports/financial'
     | '/reports/operational'
     | '/reports/trial-balance'
@@ -585,6 +655,7 @@ export interface FileRouteTypes {
     | '/treasury/reconciliation'
     | '/treasury/transfers'
     | '/organization/'
+    | '/platform/'
     | '/accounting/journals/$id'
     | '/accounting/journals/new'
     | '/catalog/products/$id'
@@ -614,6 +685,7 @@ export interface FileRouteTypes {
     | '/tax'
     | '/users'
     | '/workspace'
+    | '/platform/login'
     | '/accounting/accounts'
     | '/accounting/mappings'
     | '/accounting/periods'
@@ -631,9 +703,14 @@ export interface FileRouteTypes {
     | '/parties/vendors'
     | '/payroll/advances'
     | '/payroll/runs'
+    | '/platform/announcements'
     | '/platform/applications'
+    | '/platform/health'
+    | '/platform/overview'
     | '/platform/plans'
+    | '/platform/settings'
     | '/platform/tenants'
+    | '/platform/usage'
     | '/reports/financial'
     | '/reports/operational'
     | '/reports/trial-balance'
@@ -643,6 +720,7 @@ export interface FileRouteTypes {
     | '/treasury/reconciliation'
     | '/treasury/transfers'
     | '/organization'
+    | '/platform'
     | '/accounting/journals/$id'
     | '/accounting/journals/new'
     | '/catalog/products/$id'
@@ -673,6 +751,7 @@ export interface FileRouteTypes {
     | '/_app/tax'
     | '/_app/users'
     | '/_app/workspace'
+    | '/platform/login'
     | '/_app/accounting/accounts'
     | '/_app/accounting/mappings'
     | '/_app/accounting/periods'
@@ -690,9 +769,14 @@ export interface FileRouteTypes {
     | '/_app/parties/vendors'
     | '/_app/payroll/advances'
     | '/_app/payroll/runs'
+    | '/_app/platform/announcements'
     | '/_app/platform/applications'
+    | '/_app/platform/health'
+    | '/_app/platform/overview'
     | '/_app/platform/plans'
+    | '/_app/platform/settings'
     | '/_app/platform/tenants'
+    | '/_app/platform/usage'
     | '/_app/reports/financial'
     | '/_app/reports/operational'
     | '/_app/reports/trial-balance'
@@ -702,6 +786,7 @@ export interface FileRouteTypes {
     | '/_app/treasury/reconciliation'
     | '/_app/treasury/transfers'
     | '/_app/organization/'
+    | '/_app/platform/'
     | '/_app/accounting/journals/$id'
     | '/_app/accounting/journals/new'
     | '/_app/catalog/products/$id'
@@ -715,6 +800,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
   SignupRoute: typeof SignupRoute
+  PlatformLoginRoute: typeof PlatformLoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -873,6 +959,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWorkspaceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/platform/login': {
+      id: '/platform/login'
+      path: '/platform/login'
+      fullPath: '/platform/login'
+      preLoaderRoute: typeof PlatformLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/accounting/accounts': {
       id: '/_app/accounting/accounts'
       path: '/accounting/accounts'
@@ -999,11 +1092,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPayrollRunsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/platform/': {
+      id: '/_app/platform/'
+      path: '/platform'
+      fullPath: '/platform/'
+      preLoaderRoute: typeof AppPlatformIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/platform/announcements': {
+      id: '/_app/platform/announcements'
+      path: '/platform/announcements'
+      fullPath: '/platform/announcements'
+      preLoaderRoute: typeof AppPlatformAnnouncementsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/platform/applications': {
       id: '/_app/platform/applications'
       path: '/platform/applications'
       fullPath: '/platform/applications'
       preLoaderRoute: typeof AppPlatformApplicationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/platform/health': {
+      id: '/_app/platform/health'
+      path: '/platform/health'
+      fullPath: '/platform/health'
+      preLoaderRoute: typeof AppPlatformHealthRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/platform/overview': {
+      id: '/_app/platform/overview'
+      path: '/platform/overview'
+      fullPath: '/platform/overview'
+      preLoaderRoute: typeof AppPlatformOverviewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/platform/plans': {
@@ -1013,11 +1134,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPlatformPlansRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/platform/settings': {
+      id: '/_app/platform/settings'
+      path: '/platform/settings'
+      fullPath: '/platform/settings'
+      preLoaderRoute: typeof AppPlatformSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/platform/tenants': {
       id: '/_app/platform/tenants'
       path: '/platform/tenants'
       fullPath: '/platform/tenants'
       preLoaderRoute: typeof AppPlatformTenantsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/platform/usage': {
+      id: '/_app/platform/usage'
+      path: '/platform/usage'
+      fullPath: '/platform/usage'
+      preLoaderRoute: typeof AppPlatformUsageRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/reports/financial': {
@@ -1157,9 +1292,14 @@ interface AppRouteChildren {
   AppPartiesVendorsRoute: typeof AppPartiesVendorsRoute
   AppPayrollAdvancesRoute: typeof AppPayrollAdvancesRoute
   AppPayrollRunsRoute: typeof AppPayrollRunsRoute
+  AppPlatformAnnouncementsRoute: typeof AppPlatformAnnouncementsRoute
   AppPlatformApplicationsRoute: typeof AppPlatformApplicationsRoute
+  AppPlatformHealthRoute: typeof AppPlatformHealthRoute
+  AppPlatformOverviewRoute: typeof AppPlatformOverviewRoute
   AppPlatformPlansRoute: typeof AppPlatformPlansRoute
+  AppPlatformSettingsRoute: typeof AppPlatformSettingsRoute
   AppPlatformTenantsRoute: typeof AppPlatformTenantsRoute
+  AppPlatformUsageRoute: typeof AppPlatformUsageRoute
   AppReportsFinancialRoute: typeof AppReportsFinancialRoute
   AppReportsOperationalRoute: typeof AppReportsOperationalRoute
   AppReportsTrialBalanceRoute: typeof AppReportsTrialBalanceRoute
@@ -1169,6 +1309,7 @@ interface AppRouteChildren {
   AppTreasuryReconciliationRoute: typeof AppTreasuryReconciliationRoute
   AppTreasuryTransfersRoute: typeof AppTreasuryTransfersRoute
   AppOrganizationIndexRoute: typeof AppOrganizationIndexRoute
+  AppPlatformIndexRoute: typeof AppPlatformIndexRoute
   AppAccountingJournalsIdRoute: typeof AppAccountingJournalsIdRoute
   AppAccountingJournalsNewRoute: typeof AppAccountingJournalsNewRoute
   AppCatalogProductsIdRoute: typeof AppCatalogProductsIdRoute
@@ -1213,9 +1354,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppPartiesVendorsRoute: AppPartiesVendorsRoute,
   AppPayrollAdvancesRoute: AppPayrollAdvancesRoute,
   AppPayrollRunsRoute: AppPayrollRunsRoute,
+  AppPlatformAnnouncementsRoute: AppPlatformAnnouncementsRoute,
   AppPlatformApplicationsRoute: AppPlatformApplicationsRoute,
+  AppPlatformHealthRoute: AppPlatformHealthRoute,
+  AppPlatformOverviewRoute: AppPlatformOverviewRoute,
   AppPlatformPlansRoute: AppPlatformPlansRoute,
+  AppPlatformSettingsRoute: AppPlatformSettingsRoute,
   AppPlatformTenantsRoute: AppPlatformTenantsRoute,
+  AppPlatformUsageRoute: AppPlatformUsageRoute,
   AppReportsFinancialRoute: AppReportsFinancialRoute,
   AppReportsOperationalRoute: AppReportsOperationalRoute,
   AppReportsTrialBalanceRoute: AppReportsTrialBalanceRoute,
@@ -1225,6 +1371,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTreasuryReconciliationRoute: AppTreasuryReconciliationRoute,
   AppTreasuryTransfersRoute: AppTreasuryTransfersRoute,
   AppOrganizationIndexRoute: AppOrganizationIndexRoute,
+  AppPlatformIndexRoute: AppPlatformIndexRoute,
   AppAccountingJournalsIdRoute: AppAccountingJournalsIdRoute,
   AppAccountingJournalsNewRoute: AppAccountingJournalsNewRoute,
   AppCatalogProductsIdRoute: AppCatalogProductsIdRoute,
@@ -1240,6 +1387,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,
+  PlatformLoginRoute: PlatformLoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

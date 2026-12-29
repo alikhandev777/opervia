@@ -19,6 +19,7 @@ import {
   type Database,
   type TransactionContext,
 } from '@erp/db';
+import type { UsagePricingRates } from '@erp/domain';
 import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { likePattern, offsetOf, type PageRequest } from '../../../core/http/pagination.ts';
 
@@ -97,44 +98,60 @@ export class PlatformAdminRepository {
   }
 
   async publicPlans(db: Db) {
-    return db
-      .select({
-        id: subscriptionPlans.id,
-        code: subscriptionPlans.code,
-        name: subscriptionPlans.name,
-        version: subscriptionPlans.version,
-        description: subscriptionPlans.description,
-        maxUsers: subscriptionPlans.maxUsers,
-        maxBranches: subscriptionPlans.maxBranches,
-        modules: subscriptionPlans.modules,
-        monthlyPrice: subscriptionPlans.monthlyPrice,
-        normalPrice: subscriptionPlans.normalPrice,
-        billingInterval: subscriptionPlans.billingInterval,
-        isPublic: subscriptionPlans.isPublic,
-        maxParties: subscriptionPlans.maxParties,
-        maxDailyTransactions: subscriptionPlans.maxDailyTransactions,
-        maxStorageMb: subscriptionPlans.maxStorageMb,
-        currency: subscriptionPlans.currency,
-        trialDays: subscriptionPlans.trialDays,
-        paymentInstructions: subscriptionPlans.paymentInstructions,
-      })
-      .from(subscriptionPlans)
-      .where(
-        and(
-          eq(subscriptionPlans.status, 'ACTIVE'),
-          eq(subscriptionPlans.isPublic, true),
-          or(
-            isNotNull(subscriptionPlans.trialDays),
-            eq(subscriptionPlans.monthlyPrice, '0'),
-            and(
-              gt(subscriptionPlans.monthlyPrice, '0'),
-              isNotNull(subscriptionPlans.paymentInstructions),
-              sql`length(btrim(${subscriptionPlans.paymentInstructions})) > 0`,
+    return (
+      db
+        .select({
+          id: subscriptionPlans.id,
+          code: subscriptionPlans.code,
+          name: subscriptionPlans.name,
+          version: subscriptionPlans.version,
+          description: subscriptionPlans.description,
+          maxUsers: subscriptionPlans.maxUsers,
+          maxBranches: subscriptionPlans.maxBranches,
+          modules: subscriptionPlans.modules,
+          monthlyPrice: subscriptionPlans.monthlyPrice,
+          normalPrice: subscriptionPlans.normalPrice,
+          billingInterval: subscriptionPlans.billingInterval,
+          isPublic: subscriptionPlans.isPublic,
+          maxParties: subscriptionPlans.maxParties,
+          maxDailyTransactions: subscriptionPlans.maxDailyTransactions,
+          maxStorageMb: subscriptionPlans.maxStorageMb,
+          currency: subscriptionPlans.currency,
+          trialDays: subscriptionPlans.trialDays,
+          paymentInstructions: subscriptionPlans.paymentInstructions,
+          pricingModel: subscriptionPlans.pricingModel,
+          usagePricing: subscriptionPlans.usagePricing,
+        })
+        .from(subscriptionPlans)
+        .where(
+          and(
+            eq(subscriptionPlans.status, 'ACTIVE'),
+            eq(subscriptionPlans.isPublic, true),
+            isNull(subscriptionPlans.parentPlanId),
+            isNull(subscriptionPlans.supersededAt),
+            or(
+              isNotNull(subscriptionPlans.trialDays),
+              and(
+                eq(subscriptionPlans.pricingModel, 'USAGE'),
+                isNotNull(subscriptionPlans.paymentInstructions),
+                sql`length(btrim(${subscriptionPlans.paymentInstructions})) > 0`,
+              ),
+              eq(subscriptionPlans.monthlyPrice, '0'),
+              and(
+                gt(subscriptionPlans.monthlyPrice, '0'),
+                isNotNull(subscriptionPlans.paymentInstructions),
+                sql`length(btrim(${subscriptionPlans.paymentInstructions})) > 0`,
+              ),
             ),
           ),
-        ),
-      )
-      .orderBy(asc(subscriptionPlans.monthlyPrice), asc(subscriptionPlans.code));
+        )
+        // Free and trial-only plans (no price) first, then ascending price. Postgres sorts NULLs
+        // last, so a missing price is treated as 0.
+        .orderBy(
+          asc(sql`coalesce(${subscriptionPlans.monthlyPrice}, 0)`),
+          asc(subscriptionPlans.code),
+        )
+    );
   }
 
   async tenantAccessActive(db: Db, orgId: string): Promise<boolean> {
@@ -226,12 +243,20 @@ export class PlatformAdminRepository {
   private planColumns() {
     return {
       plan: subscriptionPlans,
-      tenantCount: sql<number>`(select count(*)::int from ${tenantAccounts} ta where ta.plan_id = ${subscriptionPlans.id})`,
+      // Tenants on any revision of this plan; older revisions keep their own terms.
+      tenantCount: sql<number>`(select count(*)::int from ${tenantAccounts} ta join subscription_plans fp on fp.id = ta.plan_id where fp.family_id = ${subscriptionPlans.familyId})`,
     };
   }
 
   async listPlans(db: Db, status: 'ACTIVE' | 'INACTIVE' | undefined, page: PageRequest) {
-    const where = status ? eq(subscriptionPlans.status, status) : undefined;
+    // Per-customer snapshots of usage plans are internal and never listed.
+    const where = status
+      ? and(
+          eq(subscriptionPlans.status, status),
+          isNull(subscriptionPlans.parentPlanId),
+          isNull(subscriptionPlans.supersededAt),
+        )
+      : and(isNull(subscriptionPlans.parentPlanId), isNull(subscriptionPlans.supersededAt));
     const rows = await db
       .select(this.planColumns())
       .from(subscriptionPlans)
@@ -271,10 +296,33 @@ export class PlatformAdminRepository {
       maxUsers: number | null;
       maxBranches: number | null;
       modules: string[];
+      pricingModel?: 'FIXED' | 'USAGE';
+      usagePricing?: UsagePricingRates | null;
+      parentPlanId?: string | null;
+      status?: 'ACTIVE' | 'INACTIVE';
+      isDefault?: boolean;
+      familyId?: string;
+      revision?: number;
     },
   ) {
     const [row] = await tx.insert(subscriptionPlans).values(input).returning();
     return row!;
+  }
+
+  /** Retire a revision: it stays readable for tenants on it but is never listed or default. */
+  async supersedePlan(tx: TransactionContext, id: string, version: number) {
+    const [row] = await tx
+      .update(subscriptionPlans)
+      .set({
+        supersededAt: new Date(),
+        isDefault: false,
+        isPublic: false,
+        updatedAt: new Date(),
+        version: sql`${subscriptionPlans.version} + 1`,
+      })
+      .where(and(eq(subscriptionPlans.id, id), eq(subscriptionPlans.version, version)))
+      .returning();
+    return row ?? null;
   }
 
   async updatePlan(
@@ -299,6 +347,7 @@ export class PlatformAdminRepository {
       modules: string[];
       status: 'ACTIVE' | 'INACTIVE';
       isDefault: boolean;
+      usagePricing: UsagePricingRates;
     }>,
   ) {
     const [row] = await tx

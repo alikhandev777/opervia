@@ -60,9 +60,14 @@ describe('sidebar navigation', () => {
     expect(sections(false)).not.toContain('Platform');
     const groups = getVisibleNavigation(new Set(), false, true);
     expect(groups[0]?.items.map((item) => item.to)).toEqual([
+      '/platform/overview',
       '/platform/tenants',
       '/platform/applications',
       '/platform/plans',
+      '/platform/usage',
+      '/platform/announcements',
+      '/platform/health',
+      '/platform/settings',
     ]);
     expect(getActiveNavigationSection(groups, '/platform/plans')).toBe('Platform');
   });

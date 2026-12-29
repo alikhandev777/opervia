@@ -1,10 +1,13 @@
+import type { UsagePricingRates } from '@erp/domain';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   primaryKey,
@@ -78,6 +81,19 @@ export const subscriptionPlans = pgTable(
     maxUsers: integer('max_users'),
     maxBranches: integer('max_branches'),
     modules: text('modules').array().notNull(),
+    /** FIXED = one price and fixed limits; USAGE = per-item rates the customer prices at sign-up. */
+    pricingModel: text('pricing_model').notNull().default('FIXED'),
+    usagePricing: jsonb('usage_pricing').$type<UsagePricingRates>(),
+    /** Private snapshot of a USAGE plan created for one customer's choice (hidden from the plan list). */
+    /** Edits create a new immutable revision; tenants stay on the revision they subscribed to. */
+    familyId: uuid('family_id')
+      .notNull()
+      .default(sql`uuidv7()`),
+    revision: integer('revision').notNull().default(1),
+    supersededAt: ts('superseded_at'),
+    parentPlanId: uuid('parent_plan_id').references((): AnyPgColumn => subscriptionPlans.id, {
+      onDelete: 'restrict',
+    }),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
     version: integer('version').notNull().default(1),
@@ -94,7 +110,15 @@ export const subscriptionPlans = pgTable(
     check('subscription_plans_interval_chk', sql`${t.billingInterval} in ('MONTH', 'YEAR')`),
     check(
       'subscription_plans_public_chk',
-      sql`not ${t.isPublic} or ${t.trialDays} is not null or coalesce(${t.monthlyPrice} = 0 or (${t.monthlyPrice} > 0 and length(btrim(coalesce(${t.paymentInstructions}, ''))) > 0), false)`,
+      sql`not ${t.isPublic} or ${t.trialDays} is not null or coalesce(${t.monthlyPrice} = 0 or (${t.monthlyPrice} > 0 and length(btrim(coalesce(${t.paymentInstructions}, ''))) > 0), false) or (${t.pricingModel} = 'USAGE' and length(btrim(coalesce(${t.paymentInstructions}, ''))) > 0)`,
+    ),
+    check(
+      'subscription_plans_pricing_model_chk',
+      sql`${t.pricingModel} in ('FIXED', 'USAGE') and ((${t.pricingModel} = 'USAGE') = (${t.usagePricing} is not null))`,
+    ),
+    check(
+      'subscription_plans_snapshot_chk',
+      sql`${t.parentPlanId} is null or (not ${t.isPublic} and not ${t.isDefault} and ${t.pricingModel} = 'FIXED')`,
     ),
     ...[t.maxParties, t.maxDailyTransactions, t.maxStorageMb].map((column) =>
       check(
@@ -102,7 +126,14 @@ export const subscriptionPlans = pgTable(
         sql`${column} is null or ${column} between 0 and 1000000`,
       ),
     ),
-    unique('subscription_plans_code_uq').on(t.code),
+    uniqueIndex('subscription_plans_code_uq')
+      .on(t.code)
+      .where(sql`${t.supersededAt} is null`),
+    unique('subscription_plans_family_revision_uq').on(t.familyId, t.revision),
+    check(
+      'subscription_plans_revision_chk',
+      sql`${t.revision} >= 1 and (${t.supersededAt} is null or (not ${t.isDefault} and not ${t.isPublic}))`,
+    ),
     uniqueIndex('subscription_plans_default_uq')
       .on(t.isDefault)
       .where(sql`${t.isDefault}`),
@@ -261,3 +292,66 @@ export const tenantApplications = pgTable(
 export type SubscriptionPlanRow = typeof subscriptionPlans.$inferSelect;
 export type TenantAccountRow = typeof tenantAccounts.$inferSelect;
 export type TenantApplicationRow = typeof tenantApplications.$inferSelect;
+
+/** Banner shown to every signed-in user of every tenant while it is live. Platform-owned. */
+export const platformAnnouncements = pgTable(
+  'platform_announcements',
+  {
+    id: id(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    severity: text('severity').notNull().default('INFO'),
+    startsAt: ts('starts_at').notNull().defaultNow(),
+    endsAt: ts('ends_at'),
+    active: boolean('active').notNull().default(true),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    index('platform_announcements_window_idx').on(t.active, t.startsAt),
+    check('platform_announcements_title_chk', sql`length(btrim(${t.title})) between 1 and 120`),
+    check(
+      'platform_announcements_message_chk',
+      sql`length(btrim(${t.message})) between 1 and 1000`,
+    ),
+    check(
+      'platform_announcements_severity_chk',
+      sql`${t.severity} in ('INFO', 'WARNING', 'CRITICAL')`,
+    ),
+    check(
+      'platform_announcements_window_chk',
+      sql`${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`,
+    ),
+    check('platform_announcements_version_chk', sql`${t.version} >= 1`),
+  ],
+);
+
+/** Global operator settings. Exactly one row (`singleton`), created by the migration. */
+export const platformSettings = pgTable(
+  'platform_settings',
+  {
+    singleton: boolean('singleton').primaryKey().default(true),
+    signupsEnabled: boolean('signups_enabled').notNull().default(true),
+    supportEmail: text('support_email'),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    check('platform_settings_singleton_chk', sql`${t.singleton}`),
+    check(
+      'platform_settings_support_email_chk',
+      sql`${t.supportEmail} is null or (length(${t.supportEmail}) <= 254 and ${t.supportEmail} ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')`,
+    ),
+    check('platform_settings_version_chk', sql`${t.version} >= 1`),
+  ],
+);
+
+export type PlatformAnnouncementRow = typeof platformAnnouncements.$inferSelect;
+export type PlatformSettingsRow = typeof platformSettings.$inferSelect;

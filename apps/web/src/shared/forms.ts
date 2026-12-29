@@ -51,7 +51,9 @@ export function problemMessage(error: unknown, extra?: string[]): string {
   // Without a form to place them on, name the offending fields ("country: …") in the message.
   const details =
     extra ??
-    (e.fieldErrors ?? []).map((fe) => `${fe.field.replace(/^(body|query|params)\./, '')}: ${fe.message}`);
+    (e.fieldErrors ?? []).map(
+      (fe) => `${fe.field.replace(/^(body|query|params)\./, '')}: ${fe.message}`,
+    );
   return [base, ...details].filter(Boolean).join(' ');
 }
 

@@ -6,6 +6,10 @@ import { ensureSession } from '../shared/session.tsx';
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location }) => {
     const session = await ensureSession(context.queryClient);
+    const isPlatformPath =
+      location.pathname === '/platform' || location.pathname.startsWith('/platform/');
+    // The operator console has its own sign-in; tenant users never see it and vice versa.
+    if (isPlatformPath && !session?.platformAdmin) throw redirect({ to: '/platform/login' });
     if (!session) throw redirect({ to: '/login', search: { redirect: location.href } });
     return { session };
   },

@@ -31,6 +31,8 @@ export interface DataTableProps<T extends RowData> {
   pagination?: DataTablePagination;
   onRowClick?: (row: T) => void;
   footer?: ReactNode;
+  /** Draw vertical dividers between columns. */
+  columnBorders?: boolean;
 }
 
 const features = tableFeatures({});
@@ -50,7 +52,9 @@ export function DataTable<T extends RowData>({
   pagination,
   onRowClick,
   footer,
+  columnBorders = false,
 }: DataTableProps<T>) {
+  const divider = columnBorders ? 'border-l first:border-l-0' : undefined;
   const helper = useMemo(() => createColumnHelper<typeof features, T>(), []);
   const columnDefs = useMemo(
     () =>
@@ -89,6 +93,7 @@ export function DataTable<T extends RowData>({
                       scope="col"
                       className={cn(
                         'px-3 py-2 font-medium',
+                        divider,
                         alignClass[col?.align ?? 'left'],
                         col?.className,
                       )}
@@ -146,6 +151,7 @@ export function DataTable<T extends RowData>({
                         key={cell.id}
                         className={cn(
                           'px-3 py-(--table-cell-padding) align-middle',
+                          divider,
                           alignClass[col?.align ?? 'left'],
                           col?.className,
                         )}

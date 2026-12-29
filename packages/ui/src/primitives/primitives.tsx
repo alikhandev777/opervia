@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Label as LabelPrimitive } from 'radix-ui';
-import type { ComponentProps } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { useState, type ComponentProps } from 'react';
 import { cn } from '../lib/cn.ts';
 
 export function Card({ className, ...props }: ComponentProps<'section'>) {
@@ -29,17 +30,35 @@ export function CardContent({ className, ...props }: ComponentProps<'div'>) {
   return <div className={cn('px-5 py-4', className)} {...props} />;
 }
 
+const inputClass =
+  'flex h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive';
+
+/** Text input. Password inputs get a show/hide toggle everywhere they are used. */
 export function Input({ className, type = 'text', ...props }: ComponentProps<'input'>) {
+  const [revealed, setRevealed] = useState(false);
+  if (type !== 'password') {
+    return <input data-slot="input" type={type} className={cn(inputClass, className)} {...props} />;
+  }
+  const Icon = revealed ? EyeOff : Eye;
   return (
-    <input
-      data-slot="input"
-      type={type}
-      className={cn(
-        'flex h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',
-        className,
-      )}
-      {...props}
-    />
+    <div className="relative w-full">
+      <input
+        data-slot="input"
+        type={revealed ? 'text' : 'password'}
+        className={cn(inputClass, 'pr-10', className)}
+        {...props}
+      />
+      <button
+        type="button"
+        aria-label={revealed ? 'Hide password' : 'Show password'}
+        aria-pressed={revealed}
+        disabled={props.disabled}
+        onClick={() => setRevealed((value) => !value)}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground disabled:opacity-50"
+      >
+        <Icon className="size-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 

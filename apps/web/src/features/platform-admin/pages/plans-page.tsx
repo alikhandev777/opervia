@@ -1,6 +1,7 @@
 import { useListSubscriptionPlans, useUpdateSubscriptionPlan } from '@erp/api-client';
 import type { SubscriptionPlan } from '@erp/contracts';
 import {
+  ActionMenu,
   Badge,
   Button,
   DataTable,
@@ -11,6 +12,7 @@ import {
   StatusBadge,
   toast,
 } from '@erp/ui';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -18,13 +20,19 @@ import { problemMessage } from '../../../shared/forms.ts';
 import { planMoney } from '../../../shared/plan-card.tsx';
 import { invalidatePaths } from '../../../shared/session.tsx';
 import { limitLabel, MODULE_LABELS, PLAN_MODULE_OPTIONS } from '../api/platform-api.ts';
-import { PlanEditor } from '../components/plan-editor.tsx';
+import { PlanEditorPage } from './plan-editor-page.tsx';
 
 export function PlansPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<SubscriptionPlan | 'new' | null>(null);
-  const [duplicate, setDuplicate] = useState(false);
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { editor?: string; duplicate?: boolean };
+  const openEditor = (editor: string, duplicate = false) =>
+    void navigate({
+      to: '/platform/plans',
+      search: { editor, ...(duplicate ? { duplicate: true } : {}) },
+    });
+  const closeEditor = () => void navigate({ to: '/platform/plans', search: {} });
   const list = useListSubscriptionPlans({ page, pageSize: 50 });
   const update = useUpdateSubscriptionPlan();
   const change = (
@@ -47,7 +55,9 @@ export function PlansPage() {
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{p.name}</span>
           <span className="font-mono text-xs text-muted-foreground">{p.code}</span>
+          <span className="text-xs text-muted-foreground">v{p.revision}</span>
           {p.isDefault ? <Badge>Default</Badge> : null}
+          {p.pricingModel === 'USAGE' ? <Badge>Custom</Badge> : null}
         </span>
       ),
     },
@@ -55,7 +65,9 @@ export function PlansPage() {
       id: 'price',
       header: 'Price',
       cell: (p) =>
-        p.monthlyPrice === null ? (
+        p.pricingModel === 'USAGE' ? (
+          'Per item'
+        ) : p.monthlyPrice === null ? (
           p.trialDays ? (
             'Trial only'
           ) : (
@@ -66,7 +78,7 @@ export function PlansPage() {
             {planMoney(p.currency, p.monthlyPrice)}
             <span className="block text-xs text-muted-foreground">
               {p.billingInterval === 'YEAR' ? 'Yearly' : 'Monthly'}
-              {p.trialDays ? ' ? ' + p.trialDays + ' days free' : ''}
+              {p.trialDays ? ' · ' + p.trialDays + ' days free' : ''}
             </span>
           </span>
         ),
@@ -76,17 +88,29 @@ export function PlansPage() {
       header: 'Website',
       cell: (p) => <Badge>{p.isPublic && p.status === 'ACTIVE' ? 'Listed' : 'Hidden'}</Badge>,
     },
-    { id: 'users', header: 'Users', align: 'right', cell: (p) => limitLabel(p.maxUsers) },
-    { id: 'branches', header: 'Branches', align: 'right', cell: (p) => limitLabel(p.maxBranches) },
+    {
+      id: 'users',
+      header: 'Users',
+      align: 'right',
+      cell: (p) => (p.pricingModel === 'USAGE' ? 'Chosen' : limitLabel(p.maxUsers)),
+    },
+    {
+      id: 'branches',
+      header: 'Branches',
+      align: 'right',
+      cell: (p) => (p.pricingModel === 'USAGE' ? 'Chosen' : limitLabel(p.maxBranches)),
+    },
     {
       id: 'modules',
       header: 'Modules',
       cell: (p) =>
-        p.modules.length === PLAN_MODULE_OPTIONS.length
-          ? 'All modules'
-          : p.modules.length
-            ? p.modules.map((m) => MODULE_LABELS[m]).join(', ')
-            : 'Core only',
+        p.pricingModel === 'USAGE'
+          ? 'Chosen'
+          : p.modules.length === PLAN_MODULE_OPTIONS.length
+            ? 'All modules'
+            : p.modules.length
+              ? p.modules.map((m) => MODULE_LABELS[m]).join(', ')
+              : 'Core only',
     },
     { id: 'tenants', header: 'Tenants', align: 'right', cell: (p) => p.tenantCount },
     {
@@ -101,55 +125,69 @@ export function PlansPage() {
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
-      align: 'right',
+      align: 'center',
+      className: 'w-12',
       cell: (p) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setDuplicate(false);
-              setEditing(p);
-            }}
-          >
-            Edit
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setDuplicate(true);
-              setEditing(p);
-            }}
-          >
-            Duplicate
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={update.isPending || p.status !== 'ACTIVE'}
-            onClick={() => change(p, { isPublic: !p.isPublic })}
-          >
-            {p.isPublic ? 'Hide from website' : 'Publish'}
-          </Button>
-          {!p.isDefault && p.status === 'ACTIVE' ? (
-            <Button variant="ghost" size="sm" onClick={() => change(p, { isDefault: true })}>
-              Make default
-            </Button>
-          ) : null}
-          {!p.isDefault ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => change(p, { status: p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}
-            >
-              {p.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-            </Button>
-          ) : null}
-        </div>
+        <ActionMenu
+          label={`Actions for ${p.name}`}
+          items={[
+            {
+              label: 'Edit',
+              onSelect: () => openEditor(p.id),
+            },
+            {
+              label: 'Duplicate',
+              onSelect: () => openEditor(p.id, true),
+            },
+            {
+              label: p.isPublic ? 'Hide from website' : 'Publish',
+              disabled: update.isPending || p.status !== 'ACTIVE',
+              onSelect: () => change(p, { isPublic: !p.isPublic }),
+            },
+            {
+              label: 'Make default',
+              hidden: p.isDefault || p.status !== 'ACTIVE',
+              onSelect: () => change(p, { isDefault: true }),
+            },
+            {
+              label: p.status === 'ACTIVE' ? 'Deactivate' : 'Activate',
+              hidden: p.isDefault,
+              destructive: p.status === 'ACTIVE',
+              onSelect: () => change(p, { status: p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }),
+            },
+          ]}
+        />
       ),
     },
   ];
+
+  if (search.editor === 'new') return <PlanEditorPage plan={null} onClose={closeEditor} />;
+  if (search.editor) {
+    const target = list.data?.items.find((p) => p.id === search.editor);
+    if (target)
+      return (
+        <PlanEditorPage
+          key={`${target.id}-${search.duplicate ? 'dup' : 'edit'}`}
+          plan={target}
+          duplicate={search.duplicate === true}
+          onClose={closeEditor}
+        />
+      );
+    return (
+      <PageContainer>
+        {list.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading plan…</p>
+        ) : (
+          <>
+            <ErrorState title="Plan not found" description="It may have been removed." />
+            <Button className="mt-4" onClick={closeEditor}>
+              Back to plans
+            </Button>
+          </>
+        )}
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer>
@@ -157,12 +195,7 @@ export function PlansPage() {
         title="Subscription plans"
         description="Manage pricing, trials, website listings and tenant entitlements."
         actions={
-          <Button
-            onClick={() => {
-              setDuplicate(false);
-              setEditing('new');
-            }}
-          >
+          <Button onClick={() => openEditor('new')}>
             <Plus aria-hidden="true" /> New plan
           </Button>
         }
@@ -183,13 +216,6 @@ export function PlansPage() {
           }
         />
       )}
-      {editing ? (
-        <PlanEditor
-          duplicate={duplicate}
-          plan={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
     </PageContainer>
   );
 }

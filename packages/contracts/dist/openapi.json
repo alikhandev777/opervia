@@ -16619,8 +16619,8 @@
           "platform-admin"
         ],
         "x-erp-scope": "platform",
-        "summary": "Change a plan's name, limits, modules or status",
-        "description": "Changes apply to every subscribed tenant on their members' next request. Lowering a limit\nbelow a subscribed tenant's current count is refused (422 PLAN_LIMIT_EXCEEDED). An INACTIVE\nplan keeps its tenants but cannot be chosen for approvals or plan changes.\n",
+        "summary": "Change a plan's terms, listing or status",
+        "description": "Plans are versioned. Changing price, limits, modules or other commercial terms retires the\ncurrent revision and returns a new one (new id, same code); tenants and pending applications\nstay on the revision they chose until an administrator moves them. Editing a retired revision\nis refused (409 PLAN_SUPERSEDED). Listing, default and status changes apply in place. An\nINACTIVE plan keeps its tenants but cannot be chosen for approvals or plan changes.\n",
         "security": [
           {
             "sessionCookie": [],
@@ -16673,6 +16673,431 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/overview": {
+      "get": {
+        "operationId": "getPlatformOverview",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Platform-wide counts for the operator dashboard",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current platform totals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/usage": {
+      "get": {
+        "operationId": "listTenantUsage",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Per-tenant usage against plan limits",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Matches code or name, ignoring case.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of tenants ordered by code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantUsageList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/system-health": {
+      "get": {
+        "operationId": "getPlatformSystemHealth",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "API process, database and outbox health",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Health snapshot. A failing database is reported as degraded, not as an error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSystemHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/announcements": {
+      "get": {
+        "operationId": "listAnnouncements",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Announcements, newest first",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of announcements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAnnouncement",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Publish an announcement banner to every workspace",
+        "description": "Shown to signed-in users of all tenants between startsAt (default now) and endsAt. 422 INVALID_WINDOW when endsAt is not after startsAt.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAnnouncementRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The announcement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/announcements/{id}": {
+      "patch": {
+        "operationId": "updateAnnouncement",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Edit, schedule, end or deactivate an announcement",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAnnouncementRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated announcement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/platform/settings": {
+      "get": {
+        "operationId": "getPlatformSettings",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Global platform settings",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePlatformSettings",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "platform",
+        "summary": "Change global platform settings",
+        "description": "409 STALE_VERSION when the settings changed since they were read. 422 INVALID_SUPPORT_EMAIL.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlatformSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/announcements/active": {
+      "get": {
+        "operationId": "listActiveAnnouncements",
+        "tags": [
+          "platform-admin"
+        ],
+        "x-erp-scope": "user",
+        "summary": "Announcements currently shown to every signed-in user",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live announcements, most severe first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveAnnouncementList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -32511,23 +32936,17 @@
           }
         }
       },
-      "PlanQuota": {
-        "type": [
-          "integer",
-          "null"
+      "PlanPricingModel": {
+        "type": "string",
+        "enum": [
+          "FIXED",
+          "USAGE"
         ],
-        "minimum": 0,
-        "maximum": 1000000,
-        "description": "Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date."
+        "description": "FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n"
       },
-      "PlanLimit": {
-        "type": [
-          "integer",
-          "null"
-        ],
-        "minimum": 1,
-        "maximum": 100000,
-        "description": "Maximum count allowed by the plan; null = unlimited."
+      "PlanPrice": {
+        "type": "string",
+        "pattern": "^([0-9]{1,12})(\\.[0-9]{1,2})?$"
       },
       "PlanModule": {
         "type": "string",
@@ -32547,6 +32966,87 @@
           "reports"
         ]
       },
+      "UsagePricing": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "basePrice",
+          "modulePrices",
+          "unitPrices"
+        ],
+        "properties": {
+          "basePrice": {
+            "$ref": "#/components/schemas/PlanPrice"
+          },
+          "modulePrices": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "module",
+                "price"
+              ],
+              "properties": {
+                "module": {
+                  "$ref": "#/components/schemas/PlanModule"
+                },
+                "price": {
+                  "$ref": "#/components/schemas/PlanPrice"
+                }
+              }
+            }
+          },
+          "unitPrices": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "perUser",
+              "perBranch",
+              "perHundredParties",
+              "perHundredDailyTransactions",
+              "perHundredStorageMb"
+            ],
+            "description": "Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.",
+            "properties": {
+              "perUser": {
+                "$ref": "#/components/schemas/PlanPrice"
+              },
+              "perBranch": {
+                "$ref": "#/components/schemas/PlanPrice"
+              },
+              "perHundredParties": {
+                "$ref": "#/components/schemas/PlanPrice"
+              },
+              "perHundredDailyTransactions": {
+                "$ref": "#/components/schemas/PlanPrice"
+              },
+              "perHundredStorageMb": {
+                "$ref": "#/components/schemas/PlanPrice"
+              }
+            }
+          }
+        }
+      },
+      "PlanQuota": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 1000000,
+        "description": "Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date."
+      },
+      "PlanLimit": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 100000,
+        "description": "Maximum count allowed by the plan; null = unlimited."
+      },
       "PublicPlan": {
         "type": "object",
         "additionalProperties": false,
@@ -32555,6 +33055,7 @@
           "code",
           "name",
           "description",
+          "pricingModel",
           "maxUsers",
           "maxBranches",
           "modules",
@@ -32585,6 +33086,12 @@
               "MONTH",
               "YEAR"
             ]
+          },
+          "pricingModel": {
+            "$ref": "#/components/schemas/PlanPricingModel"
+          },
+          "usagePricing": {
+            "$ref": "#/components/schemas/UsagePricing"
           },
           "isPublic": {
             "type": "boolean",
@@ -32694,6 +33201,54 @@
           }
         }
       },
+      "UsageSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "modules",
+          "maxUsers",
+          "maxBranches",
+          "maxParties",
+          "maxDailyTransactions",
+          "maxStorageMb"
+        ],
+        "description": "What the customer chose on a USAGE plan. Becomes the limits of a private plan snapshot.",
+        "properties": {
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/PlanModule"
+            }
+          },
+          "maxUsers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "maxBranches": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "maxParties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "maxDailyTransactions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "maxStorageMb": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      },
       "CreateTenantApplicationRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -32714,6 +33269,9 @@
           },
           "planId": {
             "$ref": "#/components/schemas/Uuid"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/UsageSelection"
           },
           "proofMime": {
             "type": "string",
@@ -33113,6 +33671,8 @@
           "description",
           "status",
           "isDefault",
+          "pricingModel",
+          "revision",
           "maxUsers",
           "maxBranches",
           "modules",
@@ -33146,6 +33706,17 @@
               "MONTH",
               "YEAR"
             ]
+          },
+          "pricingModel": {
+            "$ref": "#/components/schemas/PlanPricingModel"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Plan revision. Editing commercial terms publishes a new revision; tenants stay on the one they subscribed to."
+          },
+          "usagePricing": {
+            "$ref": "#/components/schemas/UsagePricing"
           },
           "isPublic": {
             "type": "boolean",
@@ -33455,6 +34026,12 @@
               "YEAR"
             ]
           },
+          "pricingModel": {
+            "$ref": "#/components/schemas/PlanPricingModel"
+          },
+          "usagePricing": {
+            "$ref": "#/components/schemas/UsagePricing"
+          },
           "isPublic": {
             "type": "boolean",
             "description": "Listed on the website and open for signup when active and commercially valid."
@@ -33547,6 +34124,12 @@
               "YEAR"
             ]
           },
+          "pricingModel": {
+            "$ref": "#/components/schemas/PlanPricingModel"
+          },
+          "usagePricing": {
+            "$ref": "#/components/schemas/UsagePricing"
+          },
           "isPublic": {
             "type": "boolean",
             "description": "Listed on the website and open for signup when active and commercially valid."
@@ -33624,6 +34207,603 @@
               "null"
             ],
             "maxLength": 1000
+          }
+        }
+      },
+      "PlatformOverview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "generatedAt",
+          "tenants",
+          "newTenantsLast30Days",
+          "pendingApplications",
+          "trialsEndingSoon",
+          "activeUsers",
+          "activeBranches",
+          "byPlan"
+        ],
+        "properties": {
+          "generatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "tenants": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "total",
+              "active",
+              "suspended"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "active": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "suspended": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "newTenantsLast30Days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pendingApplications": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialsEndingSoon": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Active tenants whose trial ends within the next 7 days."
+          },
+          "activeUsers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct users with an active membership in a non-suspended tenant."
+          },
+          "activeBranches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "byPlan": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "planId",
+                "code",
+                "name",
+                "tenants"
+              ],
+              "properties": {
+                "planId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "tenants": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "UsageMetric": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "used",
+          "limit"
+        ],
+        "properties": {
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Plan limit; null means unlimited."
+          }
+        }
+      },
+      "UsageAttention": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "NEAR_LIMIT",
+          "OVER_LIMIT"
+        ],
+        "description": "NEAR_LIMIT at 80% or more of any plan limit; OVER_LIMIT above a limit."
+      },
+      "TenantUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tenantId",
+          "code",
+          "name",
+          "status",
+          "plan",
+          "users",
+          "branches",
+          "parties",
+          "storageMb",
+          "dailyTransactions",
+          "attention"
+        ],
+        "properties": {
+          "tenantId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TenantStatus"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanSummary"
+          },
+          "users": {
+            "$ref": "#/components/schemas/UsageMetric"
+          },
+          "branches": {
+            "$ref": "#/components/schemas/UsageMetric"
+          },
+          "parties": {
+            "$ref": "#/components/schemas/UsageMetric"
+          },
+          "storageMb": {
+            "$ref": "#/components/schemas/UsageMetric"
+          },
+          "dailyTransactions": {
+            "$ref": "#/components/schemas/UsageMetric"
+          },
+          "attention": {
+            "$ref": "#/components/schemas/UsageAttention"
+          }
+        }
+      },
+      "TenantUsageList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantUsage"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PlatformSystemHealth": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "serverTime",
+          "startedAt",
+          "uptimeSeconds",
+          "apiVersion",
+          "nodeVersion",
+          "environment",
+          "database",
+          "outbox"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ]
+          },
+          "serverTime": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "uptimeSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "apiVersion": {
+            "type": "string"
+          },
+          "nodeVersion": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "database": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "latencyMs",
+              "appliedMigrations",
+              "sizeBytes"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down"
+                ]
+              },
+              "latencyMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "appliedMigrations": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "sizeBytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          "outbox": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pendingEvents",
+              "oldestPendingAt"
+            ],
+            "properties": {
+              "pendingEvents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "oldestPendingAt": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Timestamp"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "AnnouncementSeverity": {
+        "type": "string",
+        "enum": [
+          "INFO",
+          "WARNING",
+          "CRITICAL"
+        ]
+      },
+      "AnnouncementStatus": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "LIVE",
+          "EXPIRED",
+          "INACTIVE"
+        ],
+        "description": "Derived from the active flag and the display window at read time."
+      },
+      "Announcement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "message",
+          "severity",
+          "startsAt",
+          "endsAt",
+          "active",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "severity": {
+            "$ref": "#/components/schemas/AnnouncementSeverity"
+          },
+          "startsAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endsAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnnouncementStatus"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "AnnouncementList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Announcement"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateAnnouncementRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "message",
+          "severity"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "severity": {
+            "$ref": "#/components/schemas/AnnouncementSeverity"
+          },
+          "startsAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endsAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UpdateAnnouncementRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "severity": {
+            "$ref": "#/components/schemas/AnnouncementSeverity"
+          },
+          "startsAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "endsAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "PlatformSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "signupsEnabled",
+          "supportEmail",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "signupsEnabled": {
+            "type": "boolean",
+            "description": "When false, public workspace sign-up is closed (403 SIGNUPS_DISABLED)."
+          },
+          "supportEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254,
+            "description": "Shown to visitors when sign-up is closed."
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "UpdatePlatformSettingsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "signupsEnabled",
+          "supportEmail",
+          "version"
+        ],
+        "properties": {
+          "signupsEnabled": {
+            "type": "boolean"
+          },
+          "supportEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "ActiveAnnouncement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "message",
+          "severity"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/AnnouncementSeverity"
+          }
+        }
+      },
+      "ActiveAnnouncementList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveAnnouncement"
+            }
           }
         }
       },

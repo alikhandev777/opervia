@@ -375,18 +375,47 @@ describe('plans and entitlements', () => {
     const branch = await owner.post<Problem>('/branches', { code: 'B2', name: 'Second' });
     expect(branch.body.code).toBe('PLAN_LIMIT_REACHED');
 
-    // Raising the limit lets the tenant grow; lowering it below usage is refused.
+    // Plans are versioned: raising a limit publishes a new revision and the tenant keeps the old
+    // terms until an administrator moves it.
     const raised = await admin.patch<SubscriptionPlan>(`/platform/plans/${lite.body.id}`, {
       maxBranches: 2,
       version: lite.body.version,
     });
     expect(raised.status).toBe(200);
+    expect(raised.body.revision).toBe(2);
+    expect(raised.body.id).not.toBe(lite.body.id);
+    expect(raised.body.code).toBe('LITE');
+    expect((await owner.post<Problem>('/branches', { code: 'B2', name: 'Second' })).status).toBe(
+      422,
+    );
+    const stale = await admin.patch<Problem>(`/platform/plans/${lite.body.id}`, {
+      maxBranches: 3,
+      version: lite.body.version + 1,
+    });
+    expect(stale.body.code).toBe('PLAN_SUPERSEDED');
+    const retired = await admin.put<Problem>(`/platform/tenants/${other.orgId}/plan`, {
+      planId: lite.body.id,
+      version: (await tenantRecord(other.orgId)).version,
+    });
+    expect(retired.body.code).toBe('PLAN_SUPERSEDED');
+    const upgraded = await admin.put<Tenant>(`/platform/tenants/${other.orgId}/plan`, {
+      planId: raised.body.id,
+      version: (await tenantRecord(other.orgId)).version,
+    });
+    expect(upgraded.status).toBe(200);
     expect((await owner.post('/branches', { code: 'B2', name: 'Second' })).status).toBe(201);
-    const lowered = await admin.patch<Problem>(`/platform/plans/${lite.body.id}`, {
+    // Lowering below usage no longer blocks: it only affects tenants moved to the new revision.
+    const lowered = await admin.patch<SubscriptionPlan>(`/platform/plans/${raised.body.id}`, {
       maxBranches: 1,
       version: raised.body.version,
     });
-    expect(lowered.body.code).toBe('PLAN_LIMIT_EXCEEDED');
+    expect(lowered.body.revision).toBe(3);
+    expect((await tenantRecord(other.orgId)).plan.id).toBe(raised.body.id);
+    const downgrade = await admin.put<Problem>(`/platform/tenants/${other.orgId}/plan`, {
+      planId: lowered.body.id,
+      version: (await tenantRecord(other.orgId)).version,
+    });
+    expect(downgrade.body.code).toBe('PLAN_LIMIT_EXCEEDED');
 
     // A plan below current usage cannot be chosen.
     const tiny = await admin.post<SubscriptionPlan>('/platform/plans', {
@@ -816,6 +845,15 @@ describe('commercial plans and transactional quotas', () => {
         maxParties: 1,
       })
     ).body;
+    expect(plan.revision).toBe(2);
+    expect(
+      (
+        await admin.put(`/platform/tenants/${target.orgId}/plan`, {
+          planId: plan.id,
+          version: (await tenantRecord(target.orgId)).version,
+        })
+      ).status,
+    ).toBe(200);
     expect((await owner.post('/vendors', { partyId: winner.id })).status).toBe(201);
     expect(await usage()).toBe(2);
     const overParty = await owner.post<Problem>('/customers', {
@@ -824,14 +862,14 @@ describe('commercial plans and transactional quotas', () => {
     });
     expect(overParty.body.code).toBe('PLAN_LIMIT_REACHED');
     expect(await usage()).toBe(2);
-    expect(
-      (
-        await admin.patch<Problem>(`/platform/plans/${plan.id}`, {
-          version: plan.version,
-          maxParties: 0,
-        })
-      ).body.code,
-    ).toBe('PLAN_LIMIT_EXCEEDED');
+    const stricter = await admin.patch<SubscriptionPlan>(`/platform/plans/${plan.id}`, {
+      version: plan.version,
+      maxParties: 0,
+    });
+    expect(stricter.status).toBe(200);
+    expect(stricter.body.revision).toBe(3);
+    // The tenant stays on the revision it was moved to.
+    expect((await tenantRecord(target.orgId)).plan.id).toBe(plan.id);
     const logo = PNG.sync.write(new PNG({ width: 1, height: 1 })).toString('base64');
     const overStorage = await owner.patch<Problem>('/organization/branding', {
       style: 'classic',

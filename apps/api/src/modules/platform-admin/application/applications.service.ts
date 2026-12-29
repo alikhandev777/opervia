@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   CreateTenantApplicationRequest,
@@ -6,8 +7,8 @@ import type {
   TenantApplicationList,
   TenantApplicationReceipt,
 } from '@erp/contracts';
-import { ExactDecimal } from '@erp/domain';
-import type { TenantApplicationRow } from '@erp/db';
+import { ExactDecimal, quoteUsagePlan } from '@erp/domain';
+import { PLAN_MODULES, type TenantApplicationRow } from '@erp/db';
 import { isPgError, PG } from '../../../core/db/pg-errors.ts';
 import { UnitOfWork } from '../../../core/db/unit-of-work.ts';
 import { AppError } from '../../../core/errors/app-error.ts';
@@ -18,6 +19,7 @@ import { hashPassword } from '../../../core/security/password.ts';
 import { TenantProvisioningService } from '../../organization/public.ts';
 import { normalizeEmail } from '../../users/public.ts';
 import { PlatformAdminRepository } from '../infrastructure/platform-admin.repository.ts';
+import { PlatformSettingsService } from './platform-settings.service.ts';
 import { presentTenant } from './tenants.service.ts';
 
 type ApplicationStatus = TenantApplication['status'];
@@ -99,6 +101,7 @@ export class ApplicationsService {
     private readonly repository: PlatformAdminRepository,
     private readonly provisioning: TenantProvisioningService,
     private readonly audit: AuditService,
+    private readonly settings: PlatformSettingsService,
   ) {}
 
   async create(
@@ -110,6 +113,17 @@ export class ApplicationsService {
         'INVALID_TIMEZONE',
         `Unknown IANA timezone "${input.timezone}".`,
         [{ field: 'body.timezone', code: 'invalid', message: 'Unknown timezone.' }],
+      );
+    }
+    const policy = await this.settings.signupPolicy();
+    if (!policy.open) {
+      throw new AppError(
+        403,
+        'SIGNUPS_DISABLED',
+        'Sign-up closed',
+        policy.supportEmail
+          ? `New workspace sign-ups are currently closed. Contact ${policy.supportEmail} for access.`
+          : 'New workspace sign-ups are currently closed.',
       );
     }
     const db = this.uow.db;
@@ -131,14 +145,59 @@ export class ApplicationsService {
     const ownerPasswordHash = await hashPassword(input.ownerPassword);
     return this.uow.run(async (tx) => {
       const selected = await this.repository.getPlan(tx, input.planId, true);
-      const plan = selected?.plan;
-      if (plan && plan.version !== input.planVersion) {
+      let plan = selected?.plan;
+      if (plan && (plan.version !== input.planVersion || plan.supersededAt)) {
         throw AppError.conflict(
           'PLAN_CHANGED',
           'The plan changed. Return to the plans page and review it again.',
         );
       }
-      if (
+      if (plan?.pricingModel === 'USAGE') {
+        // Price the customer's own selection from the plan's rates and snapshot it as a private
+        // plan, so later edits to the template never change what this customer agreed to.
+        if (
+          plan.status !== 'ACTIVE' ||
+          !plan.isPublic ||
+          !plan.usagePricing ||
+          (!plan.trialDays && !plan.paymentInstructions?.trim())
+        ) {
+          throw AppError.unprocessable(
+            'PLAN_UNAVAILABLE',
+            'This plan is not available for signup.',
+          );
+        }
+        if (!input.selection) {
+          throw AppError.unprocessable(
+            'SELECTION_REQUIRED',
+            'Choose modules and quantities first.',
+            [{ field: 'body.selection', code: 'required', message: 'Required for this plan.' }],
+          );
+        }
+        const quote = quoteUsagePlan(plan.usagePricing, input.selection);
+        const chosen = PLAN_MODULES.filter((m) => input.selection!.modules.includes(m));
+        plan = await this.repository.insertPlan(tx, {
+          code: `CUS-${randomBytes(6).toString('hex').toUpperCase()}`,
+          name: `${plan.name} (custom)`,
+          description: plan.description,
+          monthlyPrice: quote.total,
+          normalPrice: null,
+          billingInterval: plan.billingInterval,
+          isPublic: false,
+          currency: plan.currency,
+          trialDays: plan.trialDays,
+          paymentInstructions: plan.paymentInstructions,
+          maxUsers: input.selection.maxUsers,
+          maxBranches: input.selection.maxBranches,
+          maxParties: input.selection.maxParties,
+          maxDailyTransactions: input.selection.maxDailyTransactions,
+          maxStorageMb: input.selection.maxStorageMb,
+          modules: chosen,
+          pricingModel: 'FIXED',
+          parentPlanId: plan.id,
+        });
+      } else if (input.selection) {
+        throw AppError.unprocessable('SELECTION_NOT_ALLOWED', 'This plan has fixed terms.');
+      } else if (
         !plan ||
         plan.status !== 'ACTIVE' ||
         !plan.isPublic ||
@@ -148,6 +207,8 @@ export class ApplicationsService {
       ) {
         throw AppError.unprocessable('PLAN_UNAVAILABLE', 'This plan is not available for signup.');
       }
+      if (!plan)
+        throw AppError.unprocessable('PLAN_UNAVAILABLE', 'This plan is not available for signup.');
       const instant =
         Boolean(plan.trialDays) ||
         (plan.monthlyPrice !== null && new ExactDecimal(plan.monthlyPrice).isZero());
@@ -313,6 +374,12 @@ export class ApplicationsService {
       }
       if (plan.plan.status !== 'ACTIVE') {
         throw AppError.unprocessable('PLAN_INACTIVE', `The ${plan.plan.name} plan is inactive.`);
+      }
+      if (plan.plan.pricingModel === 'USAGE') {
+        throw AppError.unprocessable(
+          'USAGE_PLAN_NOT_ASSIGNABLE',
+          "Approve the customer's own plan, not the usage template.",
+        );
       }
       const provisioned = await this.provisioning.provisionInTransaction(tx, {
         code: application.orgCode,

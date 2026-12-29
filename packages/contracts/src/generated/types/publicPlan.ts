@@ -15,8 +15,10 @@
  */
 import type { PlanLimit } from './planLimit.ts';
 import type { PlanModule } from './planModule.ts';
+import type { PlanPricingModel } from './planPricingModel.ts';
 import type { PlanQuota } from './planQuota.ts';
 import type { PublicPlanBillingInterval } from './publicPlanBillingInterval.ts';
+import type { UsagePricing } from './usagePricing.ts';
 import type { Uuid } from './uuid.ts';
 import type { Version } from './version.ts';
 
@@ -28,6 +30,8 @@ export interface PublicPlan {
      */
   normalPrice: string | null;
   billingInterval: PublicPlanBillingInterval;
+  pricingModel: PlanPricingModel;
+  usagePricing?: UsagePricing;
   /** Listed on the website and open for signup when active and commercially valid. */
   isPublic: boolean;
   maxParties: PlanQuota | null;

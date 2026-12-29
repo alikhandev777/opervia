@@ -1,6 +1,13 @@
 import { Controller, Header, Module, Req, Res } from '@nestjs/common';
 import type {
+  ActiveAnnouncementList,
+  Announcement,
+  AnnouncementList,
   PaymentProof,
+  PlatformOverview,
+  PlatformSettings,
+  PlatformSystemHealth,
+  TenantUsageList,
   PublicPlanList,
   SessionInfo,
   SubscriptionPlan,
@@ -21,7 +28,11 @@ import { type AuthContext, clientInfo, CurrentAuth } from '../../core/security/a
 import { AuthModule } from '../auth/public.ts';
 import { OrganizationModule } from '../organization/public.ts';
 import { UsersModule } from '../users/public.ts';
+import { PlatformOperationsRepository } from './infrastructure/platform-operations.repository.ts';
+import { AnnouncementsService } from './application/announcements.service.ts';
 import { ApplicationsService } from './application/applications.service.ts';
+import { PlatformInsightsService } from './application/platform-insights.service.ts';
+import { PlatformSettingsService } from './application/platform-settings.service.ts';
 import { PlansService } from './application/plans.service.ts';
 import { TenantEntitlementsModule } from './application/tenant-entitlements.service.ts';
 import { TenantsService } from './application/tenants.service.ts';
@@ -33,6 +44,9 @@ export class PlatformAdminController {
     private readonly applications: ApplicationsService,
     private readonly tenants: TenantsService,
     private readonly plans: PlansService,
+    private readonly insights: PlatformInsightsService,
+    private readonly announcements: AnnouncementsService,
+    private readonly settings: PlatformSettingsService,
   ) {}
 
   @ContractRoute('listPublicPlans')
@@ -171,11 +185,80 @@ export class PlatformAdminController {
   ): Promise<SubscriptionPlan> {
     return this.plans.update(auth, input.params.id, input.body);
   }
+
+  @ContractRoute('getPlatformOverview')
+  @Header('cache-control', 'no-store')
+  overview(): Promise<PlatformOverview> {
+    return this.insights.overview();
+  }
+
+  @ContractRoute('listTenantUsage')
+  @Header('cache-control', 'no-store')
+  usage(@ContractInput() input: OperationInput<'listTenantUsage'>): Promise<TenantUsageList> {
+    return this.insights.usage(input.query.q?.trim() || undefined, pageRequest(input.query));
+  }
+
+  @ContractRoute('getPlatformSystemHealth')
+  @Header('cache-control', 'no-store')
+  health(): Promise<PlatformSystemHealth> {
+    return this.insights.health();
+  }
+
+  @ContractRoute('listAnnouncements')
+  listAnnouncements(
+    @ContractInput() input: OperationInput<'listAnnouncements'>,
+  ): Promise<AnnouncementList> {
+    return this.announcements.list(pageRequest(input.query));
+  }
+
+  @ContractRoute('createAnnouncement')
+  createAnnouncement(
+    @CurrentAuth() auth: AuthContext,
+    @ContractInput() input: OperationInput<'createAnnouncement'>,
+  ): Promise<Announcement> {
+    return this.announcements.create(auth, input.body);
+  }
+
+  @ContractRoute('updateAnnouncement')
+  updateAnnouncement(
+    @CurrentAuth() auth: AuthContext,
+    @ContractInput() input: OperationInput<'updateAnnouncement'>,
+  ): Promise<Announcement> {
+    return this.announcements.update(auth, input.params.id, input.body);
+  }
+
+  @ContractRoute('listActiveAnnouncements')
+  @Header('cache-control', 'no-store')
+  activeAnnouncements(): Promise<ActiveAnnouncementList> {
+    return this.announcements.live();
+  }
+
+  @ContractRoute('getPlatformSettings')
+  @Header('cache-control', 'no-store')
+  getSettings(): Promise<PlatformSettings> {
+    return this.settings.get();
+  }
+
+  @ContractRoute('updatePlatformSettings')
+  updateSettings(
+    @CurrentAuth() auth: AuthContext,
+    @ContractInput() input: OperationInput<'updatePlatformSettings'>,
+  ): Promise<PlatformSettings> {
+    return this.settings.update(auth, input.body);
+  }
 }
 
 @Module({
   imports: [TenantEntitlementsModule, AuthModule, OrganizationModule, UsersModule],
   controllers: [PlatformAdminController],
-  providers: [ApplicationsService, TenantsService, PlansService],
+  providers: [
+    ApplicationsService,
+    TenantsService,
+    PlansService,
+    PlatformOperationsRepository,
+    PlatformInsightsService,
+    AnnouncementsService,
+    PlatformSettingsService,
+  ],
 })
 export class PlatformAdminModule {}
