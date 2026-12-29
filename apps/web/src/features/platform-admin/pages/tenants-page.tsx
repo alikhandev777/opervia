@@ -111,6 +111,7 @@ function TenantDialog({ tenantId, onClose }: { tenantId: string; onClose: () => 
                 >
                   <option value="">Choose a plan…</option>
                   {(plans.data?.items ?? [])
+                    .filter((p) => p.pricingModel !== 'USAGE')
                     .filter((p) => p.id !== tenant.plan.id || Boolean(subscription?.trialEndsAt))
                     .map((p) => (
                       <option key={p.id} value={p.id}>
@@ -365,7 +366,7 @@ export function TenantsPage() {
       header: <span className="sr-only">Actions</span>,
       align: 'right',
       cell: (t) => (
-        <Button variant="ghost" size="sm" onClick={() => setOpenId(t.id)}>
+        <Button variant="outline" size="sm" onClick={() => setOpenId(t.id)}>
           Manage
         </Button>
       ),

@@ -324,11 +324,13 @@ plan:
     operationId: updateSubscriptionPlan
     tags: [platform-admin]
     x-erp-scope: platform
-    summary: Change a plan's name, limits, modules or status
+    summary: Change a plan's terms, listing or status
     description: |
-      Changes apply to every subscribed tenant on their members' next request. Lowering a limit
-      below a subscribed tenant's current count is refused (422 PLAN_LIMIT_EXCEEDED). An INACTIVE
-      plan keeps its tenants but cannot be chosen for approvals or plan changes.
+      Plans are versioned. Changing price, limits, modules or other commercial terms retires the
+      current revision and returns a new one (new id, same code); tenants and pending applications
+      stay on the revision they chose until an administrator moves them. Editing a retired revision
+      is refused (409 PLAN_SUPERSEDED). Listing, default and status changes apply in place. An
+      INACTIVE plan keeps its tenants but cannot be chosen for approvals or plan changes.
     security: [{ sessionCookie: [], csrfToken: [] }]
     parameters:
       - $ref: '../../shared/parameters.yaml#/Id'
@@ -376,4 +378,168 @@ applicationProof:
       '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
       '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
       '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+platformOverview:
+  get:
+    operationId: getPlatformOverview
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Platform-wide counts for the operator dashboard
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200':
+        description: Current platform totals.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PlatformOverview' } } }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+platformUsage:
+  get:
+    operationId: listTenantUsage
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Per-tenant usage against plan limits
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+      - { name: q, in: query, description: 'Matches code or name, ignoring case.', schema: { type: string, minLength: 1, maxLength: 100 } }
+    responses:
+      '200':
+        description: A page of tenants ordered by code.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/TenantUsageList' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+platformSystemHealth:
+  get:
+    operationId: getPlatformSystemHealth
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: API process, database and outbox health
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200':
+        description: Health snapshot. A failing database is reported as degraded, not as an error.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PlatformSystemHealth' } } }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+platformAnnouncements:
+  get:
+    operationId: listAnnouncements
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Announcements, newest first
+    security: [{ sessionCookie: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Page'
+      - $ref: '../../shared/parameters.yaml#/PageSize'
+    responses:
+      '200':
+        description: A page of announcements.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/AnnouncementList' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+  post:
+    operationId: createAnnouncement
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Publish an announcement banner to every workspace
+    description: Shown to signed-in users of all tenants between startsAt (default now) and endsAt. 422 INVALID_WINDOW when endsAt is not after startsAt.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/CreateAnnouncementRequest' } } }
+    responses:
+      '201':
+        description: The announcement.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/Announcement' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+platformAnnouncement:
+  patch:
+    operationId: updateAnnouncement
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Edit, schedule, end or deactivate an announcement
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    parameters:
+      - $ref: '../../shared/parameters.yaml#/Id'
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/UpdateAnnouncementRequest' } } }
+    responses:
+      '200':
+        description: The updated announcement.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/Announcement' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '404': { $ref: '../../shared/responses.yaml#/NotFound' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+activeAnnouncements:
+  get:
+    operationId: listActiveAnnouncements
+    tags: [platform-admin]
+    x-erp-scope: user
+    summary: Announcements currently shown to every signed-in user
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200':
+        description: Live announcements, most severe first.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/ActiveAnnouncementList' } } }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+
+platformSettings:
+  get:
+    operationId: getPlatformSettings
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Global platform settings
+    security: [{ sessionCookie: [] }]
+    responses:
+      '200':
+        description: Current settings.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PlatformSettings' } } }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '500': { $ref: '../../shared/responses.yaml#/InternalError' }
+  put:
+    operationId: updatePlatformSettings
+    tags: [platform-admin]
+    x-erp-scope: platform
+    summary: Change global platform settings
+    description: 409 STALE_VERSION when the settings changed since they were read. 422 INVALID_SUPPORT_EMAIL.
+    security: [{ sessionCookie: [], csrfToken: [] }]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: './schemas.yaml#/UpdatePlatformSettingsRequest' } } }
+    responses:
+      '200':
+        description: The updated settings.
+        content: { application/json: { schema: { $ref: './schemas.yaml#/PlatformSettings' } } }
+      '400': { $ref: '../../shared/responses.yaml#/BadRequest' }
+      '401': { $ref: '../../shared/responses.yaml#/Unauthorized' }
+      '403': { $ref: '../../shared/responses.yaml#/Forbidden' }
+      '409': { $ref: '../../shared/responses.yaml#/Conflict' }
+      '415': { $ref: '../../shared/responses.yaml#/UnsupportedMediaType' }
+      '422': { $ref: '../../shared/responses.yaml#/UnprocessableEntity' }
       '500': { $ref: '../../shared/responses.yaml#/InternalError' }

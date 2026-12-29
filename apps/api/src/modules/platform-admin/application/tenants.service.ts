@@ -160,6 +160,18 @@ export class TenantsService {
       if (plan.plan.status !== 'ACTIVE') {
         throw AppError.unprocessable('PLAN_INACTIVE', `The ${plan.plan.name} plan is inactive.`);
       }
+      if (plan.plan.supersededAt) {
+        throw AppError.unprocessable(
+          'PLAN_SUPERSEDED',
+          `This revision of the ${plan.plan.name} plan was replaced. Choose the current revision.`,
+        );
+      }
+      if (plan.plan.pricingModel === 'USAGE') {
+        throw AppError.unprocessable(
+          'USAGE_PLAN_NOT_ASSIGNABLE',
+          "Usage plans are priced from the customer's own selection at sign-up and cannot be assigned directly.",
+        );
+      }
       const [users, branches] = await Promise.all([
         this.repository.activeUserCount(tx, orgId),
         this.repository.activeBranchCount(tx, orgId),

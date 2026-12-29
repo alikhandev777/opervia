@@ -49,7 +49,8 @@ function xml(value: string) {
 
 function columnName(index: number) {
   let name = '';
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26))
+    name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
   return name;
 }
 
@@ -135,19 +136,32 @@ const PKG_REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships
 export function tableToXlsx<T>({ title, columns, rows }: ExportTable<T>): Blob {
   const sheetName = xml(title.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1');
   const lastCell = `${columnName(columns.length - 1)}${rows.length + 1}`;
-  const cell = (ref: string, value: string | number | null, kind: ExportColumn<T>['kind'], style = 0) => {
+  const cell = (
+    ref: string,
+    value: string | number | null,
+    kind: ExportColumn<T>['kind'],
+    style = 0,
+  ) => {
     const raw = text(value);
     if (kind && kind !== 'text' && NUMBER.test(raw)) {
       return `<c r="${ref}"${kind === 'money' ? ' s="2"' : ''}><v>${raw}</v></c>`;
     }
-    return raw ? `<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t xml:space="preserve">${xml(raw)}</t></is></c>` : '';
+    return raw
+      ? `<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t xml:space="preserve">${xml(raw)}</t></is></c>`
+      : '';
   };
   const headerRow = `<row r="1">${columns.map((c, i) => cell(`${columnName(i)}1`, c.header, 'text', 1)).join('')}</row>`;
   const bodyRows = rows
-    .map((row, r) => `<row r="${r + 2}">${columns.map((c, i) => cell(`${columnName(i)}${r + 2}`, c.value(row), c.kind)).join('')}</row>`)
+    .map(
+      (row, r) =>
+        `<row r="${r + 2}">${columns.map((c, i) => cell(`${columnName(i)}${r + 2}`, c.value(row), c.kind)).join('')}</row>`,
+    )
     .join('');
   const cols = columns
-    .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(c.width ?? 14, c.header.length + 2)}" customWidth="1"/>`)
+    .map(
+      (c, i) =>
+        `<col min="${i + 1}" max="${i + 1}" width="${Math.max(c.width ?? 14, c.header.length + 2)}" customWidth="1"/>`,
+    )
     .join('');
   const sheet =
     `${XML_HEAD}<worksheet xmlns="${SHEET_NS}"><sheetViews><sheetView workbookViewId="0">` +
@@ -193,21 +207,37 @@ export function tableToXlsx<T>({ title, columns, rows }: ExportTable<T>): Blob {
     { name: 'xl/worksheets/sheet1.xml', data: sheet },
     { name: 'xl/styles.xml', data: styles },
   ]);
-  return new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return new Blob([bytes], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
 }
 
 // ---------------------------------------------------------------- PDF
 
 /** Windows-1252 code points for the characters above Latin-1 that Helvetica can print. */
 const WIN_ANSI: Record<string, number> = {
-  '€': 0x80, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '™': 0x99,
+  '€': 0x80,
+  '…': 0x85,
+  '‘': 0x91,
+  '’': 0x92,
+  '“': 0x93,
+  '”': 0x94,
+  '•': 0x95,
+  '–': 0x96,
+  '—': 0x97,
+  '™': 0x99,
 };
 
 function pdfText(value: string) {
   let out = '';
   for (const ch of value) {
     const code = ch.codePointAt(0)!;
-    const byte = code < 32 ? 32 : (code >= 32 && code < 127) || (code >= 160 && code < 256) ? code : (WIN_ANSI[ch] ?? 63);
+    const byte =
+      code < 32
+        ? 32
+        : (code >= 32 && code < 127) || (code >= 160 && code < 256)
+          ? code
+          : (WIN_ANSI[ch] ?? 63);
     out += String.fromCharCode(byte);
   }
   return out;
@@ -279,7 +309,8 @@ export function tableToPdf<T>({ title, subtitle, columns, rows }: ExportTable<T>
   objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
   objects[2] = `<< /Type /Pages /Kids [${contents.map((_, i) => `${5 + i * 2} 0 R`).join(' ')}] /Count ${pages} >>`;
   objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-  objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objects[4] =
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
   contents.forEach((stream, i) => {
     objects[5 + i * 2] =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] ` +
@@ -296,7 +327,8 @@ export function tableToPdf<T>({ title, subtitle, columns, rows }: ExportTable<T>
   }
   const xref = out.length;
   out += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
-  for (let n = 1; n < objects.length; n++) out += `${String(offsets[n]).padStart(10, '0')} 00000 n \n`;
+  for (let n = 1; n < objects.length; n++)
+    out += `${String(offsets[n]).padStart(10, '0')} 00000 n \n`;
   out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 
   const bytes = new Uint8Array(out.length);

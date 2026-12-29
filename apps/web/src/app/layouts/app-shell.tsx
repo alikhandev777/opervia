@@ -3,7 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ContextSwitcher, UserMenu } from '../../features/auth/index.ts';
-import { ImpersonationBanner } from '../../features/platform-admin/index.ts';
+import { AnnouncementBanner, ImpersonationBanner } from '../../features/platform-admin/index.ts';
 import { BrandLogo } from '../../shared/brand-logo.tsx';
 import { installGridKeyboard } from '../../shared/grid-keyboard.ts';
 import { usePrefetchProductLookupIndex } from '../../shared/product-lookup-dialog.tsx';
@@ -79,11 +79,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
           <SidebarNavigation path={path} />
-          <UserMenu onSignedOut={() => void navigate({ to: '/login' })} />
+          <UserMenu
+            onSignedOut={() => void navigate({ to: isPlatform ? '/platform/login' : '/login' })}
+          />
         </aside>
       )}
       <div className="flex min-w-0 flex-1 flex-col md:min-h-0">
         <ImpersonationBanner />
+        <AnnouncementBanner />
         {fullHeight && !sidebarOpen && (
           <button
             type="button"

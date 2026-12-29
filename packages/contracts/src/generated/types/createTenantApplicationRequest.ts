@@ -16,12 +16,14 @@
 import type { CreateTenantApplicationRequestProofMime } from './createTenantApplicationRequestProofMime.ts';
 import type { CurrencyCode } from './currencyCode.ts';
 import type { Email } from './email.ts';
+import type { UsageSelection } from './usageSelection.ts';
 import type { Uuid } from './uuid.ts';
 import type { Version } from './version.ts';
 
 export interface CreateTenantApplicationRequest {
   planVersion: Version;
   planId: Uuid;
+  selection?: UsageSelection;
   proofMime?: CreateTenantApplicationRequestProofMime;
   /**
      * @minLength 8

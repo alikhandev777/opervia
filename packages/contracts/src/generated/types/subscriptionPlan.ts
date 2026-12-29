@@ -16,9 +16,11 @@
 import type { EntityStatus } from './entityStatus.ts';
 import type { PlanLimit } from './planLimit.ts';
 import type { PlanModule } from './planModule.ts';
+import type { PlanPricingModel } from './planPricingModel.ts';
 import type { PlanQuota } from './planQuota.ts';
 import type { SubscriptionPlanBillingInterval } from './subscriptionPlanBillingInterval.ts';
 import type { Timestamp } from './timestamp.ts';
+import type { UsagePricing } from './usagePricing.ts';
 import type { Uuid } from './uuid.ts';
 import type { Version } from './version.ts';
 
@@ -30,6 +32,13 @@ export interface SubscriptionPlan {
      */
   normalPrice: string | null;
   billingInterval: SubscriptionPlanBillingInterval;
+  pricingModel: PlanPricingModel;
+  /**
+     * Plan revision. Editing commercial terms publishes a new revision; tenants stay on the one they subscribed to.
+     * @minimum 1
+     */
+  revision: number;
+  usagePricing?: UsagePricing;
   /** Listed on the website and open for signup when active and commercially valid. */
   isPublic: boolean;
   maxParties: PlanQuota | null;

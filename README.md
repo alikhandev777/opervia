@@ -149,6 +149,14 @@ Signed-in administrators see a **Platform** section in the sidebar:
 - **Tenants**: every organization with its plan and active user/branch counts. You can change the plan, suspend with a reason (members lose access, data is kept), reactivate, or **view as a member**. Viewing as a member is read-only for up to one hour, shows a banner and is recorded in the tenant's audit trail.
 - **Plans**: free/paid/trial/private plans, editable Basic Free/Premium/Premium Plus templates, duplication, normal/selling prices, monthly/yearly terms, optional introductory trials, website visibility, module access and user/branch/party/daily-operation/storage limits. The editor previews the public card. Organizations created by the CLI get the default plan (initially `STANDARD`: all modules, no limits). Organization, users, roles, accounting and audit are always available.
 
+- **Overview**: tenant counts by status and plan, new tenants, pending applications, trials ending within 7 days, active users and branches.
+- **Usage and limits**: each tenant's users, branches, parties, storage and today's operations against its plan, flagged near (80%+) or over a limit.
+- **Announcements**: banners shown to every signed-in user of every tenant, with severity and an optional start/end window.
+- **System health**: API uptime and version, database status, latency, size and applied migrations, and the event-outbox backlog.
+- **Platform settings**: opens or closes public workspace sign-up and sets the support email shown while it is closed.
+
+The operator console signs in at `/platform/login` (tenant users use `/login`). Apply migration `0031_platform_operations` for announcements and settings.
+
 Apply migration `0028_platform_admin` before starting the updated API. It subscribes existing organizations to `STANDARD`, so their access is unchanged.
 
 The commercial-plan update also requires migrations through `0030_safe_stick` (use `pnpm db:migrate` on the intended, authorized environment before running the updated API). Existing public offers stay listed; new offers require **Show on website**. Free and trial signups activate immediately. Paid signups without a trial require payment proof and approval. Tenant management displays usage and trial expiry; select the same paid plan after verifying payment to activate continued access. No automatic billing or recurring renewal enforcement is configured. See [commercial-plan decisions](docs/DECISIONS.md#reference-commercial-plans-and-entitlements-2026-12-26) for quota semantics and differences from the reference application.

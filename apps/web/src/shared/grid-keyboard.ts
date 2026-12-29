@@ -12,11 +12,14 @@
  */
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
-const FIELD = 'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+const FIELD =
+  'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 const OWN_ARROWS = new Set(['date', 'time', 'datetime-local', 'month', 'week', 'number', 'range']);
 
 const isField = (el: EventTarget | null): el is Field =>
-  el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement;
+  el instanceof HTMLInputElement ||
+  el instanceof HTMLSelectElement ||
+  el instanceof HTMLTextAreaElement;
 
 /** Caret position checks; fields without a text caret (checkbox, select) are always "at the edge". */
 function atEdge(el: Field, side: 'start' | 'end') {
@@ -47,9 +50,11 @@ function focus(el: Field) {
 }
 
 function onKeyDown(e: KeyboardEvent) {
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing)
+    return;
   const key = e.key;
-  if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+  if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight')
+    return;
   const el = e.target;
   if (!isField(el)) return;
   const cell = el.closest('td, th');

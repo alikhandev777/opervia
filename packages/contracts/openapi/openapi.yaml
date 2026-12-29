@@ -446,6 +446,20 @@ paths:
     $ref: './features/platform-admin/paths.yaml#/plans'
   /platform/plans/{id}:
     $ref: './features/platform-admin/paths.yaml#/plan'
+  /platform/overview:
+    $ref: './features/platform-admin/paths.yaml#/platformOverview'
+  /platform/usage:
+    $ref: './features/platform-admin/paths.yaml#/platformUsage'
+  /platform/system-health:
+    $ref: './features/platform-admin/paths.yaml#/platformSystemHealth'
+  /platform/announcements:
+    $ref: './features/platform-admin/paths.yaml#/platformAnnouncements'
+  /platform/announcements/{id}:
+    $ref: './features/platform-admin/paths.yaml#/platformAnnouncement'
+  /platform/settings:
+    $ref: './features/platform-admin/paths.yaml#/platformSettings'
+  /announcements/active:
+    $ref: './features/platform-admin/paths.yaml#/activeAnnouncements'
   /notifications:
     $ref: './features/notifications/paths.yaml#/notifications'
   /notifications/push-subscription:

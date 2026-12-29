@@ -28,7 +28,7 @@ export function ImpersonationBanner() {
         disabled={end.isPending}
         onClick={() =>
           end.mutate(undefined, {
-            onSuccess: () => void navigate({ to: '/platform/tenants' }),
+            onSuccess: () => void navigate({ to: '/platform/overview' }),
             onError: () => {
               toast.info('Impersonation ended. Sign in again to continue.');
               void navigate({ to: '/login' });

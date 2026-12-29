@@ -20,6 +20,15 @@ import * as zod from 'zod';
  * @summary List published subscription plans
  */
 export const listPublicPlansResponseItemsItemNormalPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listPublicPlansResponseItemsItemUsagePricingBasePriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listPublicPlansResponseItemsItemUsagePricingModulePricesItemPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listPublicPlansResponseItemsItemUsagePricingModulePricesMax = 12;
+
+export const listPublicPlansResponseItemsItemUsagePricingUnitPricesPerUserRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listPublicPlansResponseItemsItemUsagePricingUnitPricesPerBranchRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listPublicPlansResponseItemsItemUsagePricingUnitPricesPerHundredPartiesRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listPublicPlansResponseItemsItemUsagePricingUnitPricesPerHundredDailyTransactionsRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listPublicPlansResponseItemsItemUsagePricingUnitPricesPerHundredStorageMbRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
 export const listPublicPlansResponseItemsItemMaxPartiesMin = 0;
 export const listPublicPlansResponseItemsItemMaxPartiesMax = 1000000;
 
@@ -46,6 +55,21 @@ export const ListPublicPlansResponse = zod.strictObject({
   "items": zod.array(zod.strictObject({
   "normalPrice": zod.string().regex(listPublicPlansResponseItemsItemNormalPriceRegExp).nullable().describe('Optional crossed-out price; must exceed the selling price.'),
   "billingInterval": zod.enum(['MONTH', 'YEAR']),
+  "pricingModel": zod.enum(['FIXED', 'USAGE']).describe('FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n'),
+  "usagePricing": zod.strictObject({
+  "basePrice": zod.string().regex(listPublicPlansResponseItemsItemUsagePricingBasePriceRegExp),
+  "modulePrices": zod.array(zod.strictObject({
+  "module": zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n'),
+  "price": zod.string().regex(listPublicPlansResponseItemsItemUsagePricingModulePricesItemPriceRegExp)
+})).max(listPublicPlansResponseItemsItemUsagePricingModulePricesMax),
+  "unitPrices": zod.strictObject({
+  "perUser": zod.string().regex(listPublicPlansResponseItemsItemUsagePricingUnitPricesPerUserRegExp),
+  "perBranch": zod.string().regex(listPublicPlansResponseItemsItemUsagePricingUnitPricesPerBranchRegExp),
+  "perHundredParties": zod.string().regex(listPublicPlansResponseItemsItemUsagePricingUnitPricesPerHundredPartiesRegExp),
+  "perHundredDailyTransactions": zod.string().regex(listPublicPlansResponseItemsItemUsagePricingUnitPricesPerHundredDailyTransactionsRegExp),
+  "perHundredStorageMb": zod.string().regex(listPublicPlansResponseItemsItemUsagePricingUnitPricesPerHundredStorageMbRegExp)
+}).describe('Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.')
+}).optional(),
   "isPublic": zod.boolean().describe('Listed on the website and open for signup when active and commercially valid.'),
   "maxParties": zod.int().min(listPublicPlansResponseItemsItemMaxPartiesMin).max(listPublicPlansResponseItemsItemMaxPartiesMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
   "maxDailyTransactions": zod.int().min(listPublicPlansResponseItemsItemMaxDailyTransactionsMin).max(listPublicPlansResponseItemsItemMaxDailyTransactionsMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
@@ -93,6 +117,21 @@ export const GetApplicationProofResponse = zod.strictObject({
  * @summary Apply for a new workspace (public sign-up)
  */
 
+export const createTenantApplicationBodySelectionModulesMax = 12;
+
+export const createTenantApplicationBodySelectionMaxUsersMax = 100000;
+
+export const createTenantApplicationBodySelectionMaxBranchesMax = 100000;
+
+export const createTenantApplicationBodySelectionMaxPartiesMin = 0;
+export const createTenantApplicationBodySelectionMaxPartiesMax = 1000000;
+
+export const createTenantApplicationBodySelectionMaxDailyTransactionsMin = 0;
+export const createTenantApplicationBodySelectionMaxDailyTransactionsMax = 1000000;
+
+export const createTenantApplicationBodySelectionMaxStorageMbMin = 0;
+export const createTenantApplicationBodySelectionMaxStorageMbMax = 1000000;
+
 export const createTenantApplicationBodyProofBase64Min = 8;
 export const createTenantApplicationBodyProofBase64Max = 700000;
 
@@ -114,6 +153,14 @@ export const createTenantApplicationBodyOwnerPasswordMax = 256;
 export const CreateTenantApplicationBody = zod.strictObject({
   "planVersion": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.'),
   "planId": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "selection": zod.strictObject({
+  "modules": zod.array(zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n')).max(createTenantApplicationBodySelectionModulesMax),
+  "maxUsers": zod.int().min(1).max(createTenantApplicationBodySelectionMaxUsersMax),
+  "maxBranches": zod.int().min(1).max(createTenantApplicationBodySelectionMaxBranchesMax),
+  "maxParties": zod.int().min(createTenantApplicationBodySelectionMaxPartiesMin).max(createTenantApplicationBodySelectionMaxPartiesMax),
+  "maxDailyTransactions": zod.int().min(createTenantApplicationBodySelectionMaxDailyTransactionsMin).max(createTenantApplicationBodySelectionMaxDailyTransactionsMax),
+  "maxStorageMb": zod.int().min(createTenantApplicationBodySelectionMaxStorageMbMin).max(createTenantApplicationBodySelectionMaxStorageMbMax)
+}).optional().describe('What the customer chose on a USAGE plan. Becomes the limits of a private plan snapshot.'),
   "proofMime": zod.enum(['image/png', 'image/jpeg', 'application/pdf']).optional(),
   "proofBase64": zod.string().min(createTenantApplicationBodyProofBase64Min).max(createTenantApplicationBodyProofBase64Max).optional(),
   "organizationCode": zod.string().regex(createTenantApplicationBodyOrganizationCodeRegExp).describe('Unique workspace code (2-32 upper-case letters, digits, \'-\' or \'_\').'),
@@ -341,6 +388,16 @@ export const GetTenantParams = zod.strictObject({
 })
 
 export const getTenantResponseSubscriptionPlanNormalPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+
+export const getTenantResponseSubscriptionPlanUsagePricingBasePriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const getTenantResponseSubscriptionPlanUsagePricingModulePricesItemPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const getTenantResponseSubscriptionPlanUsagePricingModulePricesMax = 12;
+
+export const getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerUserRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerBranchRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerHundredPartiesRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerHundredDailyTransactionsRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerHundredStorageMbRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
 export const getTenantResponseSubscriptionPlanMaxPartiesMin = 0;
 export const getTenantResponseSubscriptionPlanMaxPartiesMax = 1000000;
 
@@ -382,6 +439,22 @@ export const GetTenantResponse = zod.strictObject({
   "plan": zod.strictObject({
   "normalPrice": zod.string().regex(getTenantResponseSubscriptionPlanNormalPriceRegExp).nullable().describe('Optional crossed-out price; must exceed the selling price.'),
   "billingInterval": zod.enum(['MONTH', 'YEAR']),
+  "pricingModel": zod.enum(['FIXED', 'USAGE']).describe('FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n'),
+  "revision": zod.int().min(1).describe('Plan revision. Editing commercial terms publishes a new revision; tenants stay on the one they subscribed to.'),
+  "usagePricing": zod.strictObject({
+  "basePrice": zod.string().regex(getTenantResponseSubscriptionPlanUsagePricingBasePriceRegExp),
+  "modulePrices": zod.array(zod.strictObject({
+  "module": zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n'),
+  "price": zod.string().regex(getTenantResponseSubscriptionPlanUsagePricingModulePricesItemPriceRegExp)
+})).max(getTenantResponseSubscriptionPlanUsagePricingModulePricesMax),
+  "unitPrices": zod.strictObject({
+  "perUser": zod.string().regex(getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerUserRegExp),
+  "perBranch": zod.string().regex(getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerBranchRegExp),
+  "perHundredParties": zod.string().regex(getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerHundredPartiesRegExp),
+  "perHundredDailyTransactions": zod.string().regex(getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerHundredDailyTransactionsRegExp),
+  "perHundredStorageMb": zod.string().regex(getTenantResponseSubscriptionPlanUsagePricingUnitPricesPerHundredStorageMbRegExp)
+}).describe('Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.')
+}).optional(),
   "isPublic": zod.boolean().describe('Listed on the website and open for signup when active and commercially valid.'),
   "maxParties": zod.int().min(getTenantResponseSubscriptionPlanMaxPartiesMin).max(getTenantResponseSubscriptionPlanMaxPartiesMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
   "maxDailyTransactions": zod.int().min(getTenantResponseSubscriptionPlanMaxDailyTransactionsMin).max(getTenantResponseSubscriptionPlanMaxDailyTransactionsMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
@@ -737,6 +810,16 @@ export const ListSubscriptionPlansQueryParams = zod.strictObject({
 })
 
 export const listSubscriptionPlansResponseItemsItemNormalPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+
+export const listSubscriptionPlansResponseItemsItemUsagePricingBasePriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listSubscriptionPlansResponseItemsItemUsagePricingModulePricesItemPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listSubscriptionPlansResponseItemsItemUsagePricingModulePricesMax = 12;
+
+export const listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerUserRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerBranchRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerHundredPartiesRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerHundredDailyTransactionsRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerHundredStorageMbRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
 export const listSubscriptionPlansResponseItemsItemMaxPartiesMin = 0;
 export const listSubscriptionPlansResponseItemsItemMaxPartiesMax = 1000000;
 
@@ -770,6 +853,22 @@ export const ListSubscriptionPlansResponse = zod.strictObject({
   "items": zod.array(zod.strictObject({
   "normalPrice": zod.string().regex(listSubscriptionPlansResponseItemsItemNormalPriceRegExp).nullable().describe('Optional crossed-out price; must exceed the selling price.'),
   "billingInterval": zod.enum(['MONTH', 'YEAR']),
+  "pricingModel": zod.enum(['FIXED', 'USAGE']).describe('FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n'),
+  "revision": zod.int().min(1).describe('Plan revision. Editing commercial terms publishes a new revision; tenants stay on the one they subscribed to.'),
+  "usagePricing": zod.strictObject({
+  "basePrice": zod.string().regex(listSubscriptionPlansResponseItemsItemUsagePricingBasePriceRegExp),
+  "modulePrices": zod.array(zod.strictObject({
+  "module": zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n'),
+  "price": zod.string().regex(listSubscriptionPlansResponseItemsItemUsagePricingModulePricesItemPriceRegExp)
+})).max(listSubscriptionPlansResponseItemsItemUsagePricingModulePricesMax),
+  "unitPrices": zod.strictObject({
+  "perUser": zod.string().regex(listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerUserRegExp),
+  "perBranch": zod.string().regex(listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerBranchRegExp),
+  "perHundredParties": zod.string().regex(listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerHundredPartiesRegExp),
+  "perHundredDailyTransactions": zod.string().regex(listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerHundredDailyTransactionsRegExp),
+  "perHundredStorageMb": zod.string().regex(listSubscriptionPlansResponseItemsItemUsagePricingUnitPricesPerHundredStorageMbRegExp)
+}).describe('Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.')
+}).optional(),
   "isPublic": zod.boolean().describe('Listed on the website and open for signup when active and commercially valid.'),
   "maxParties": zod.int().min(listSubscriptionPlansResponseItemsItemMaxPartiesMin).max(listSubscriptionPlansResponseItemsItemMaxPartiesMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
   "maxDailyTransactions": zod.int().min(listSubscriptionPlansResponseItemsItemMaxDailyTransactionsMin).max(listSubscriptionPlansResponseItemsItemMaxDailyTransactionsMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
@@ -802,6 +901,15 @@ export const ListSubscriptionPlansResponse = zod.strictObject({
  * @summary Create a subscription plan
  */
 export const createSubscriptionPlanBodyNormalPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanBodyUsagePricingBasePriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanBodyUsagePricingModulePricesItemPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanBodyUsagePricingModulePricesMax = 12;
+
+export const createSubscriptionPlanBodyUsagePricingUnitPricesPerUserRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanBodyUsagePricingUnitPricesPerBranchRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanBodyUsagePricingUnitPricesPerHundredPartiesRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanBodyUsagePricingUnitPricesPerHundredDailyTransactionsRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanBodyUsagePricingUnitPricesPerHundredStorageMbRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
 export const createSubscriptionPlanBodyMaxPartiesMin = 0;
 export const createSubscriptionPlanBodyMaxPartiesMax = 1000000;
 
@@ -833,6 +941,21 @@ export const createSubscriptionPlanBodyPaymentInstructionsMax = 1000;
 export const CreateSubscriptionPlanBody = zod.strictObject({
   "normalPrice": zod.string().regex(createSubscriptionPlanBodyNormalPriceRegExp).nullish().describe('Optional crossed-out price; must exceed the selling price.'),
   "billingInterval": zod.enum(['MONTH', 'YEAR']).optional(),
+  "pricingModel": zod.enum(['FIXED', 'USAGE']).optional().describe('FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n'),
+  "usagePricing": zod.strictObject({
+  "basePrice": zod.string().regex(createSubscriptionPlanBodyUsagePricingBasePriceRegExp),
+  "modulePrices": zod.array(zod.strictObject({
+  "module": zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n'),
+  "price": zod.string().regex(createSubscriptionPlanBodyUsagePricingModulePricesItemPriceRegExp)
+})).max(createSubscriptionPlanBodyUsagePricingModulePricesMax),
+  "unitPrices": zod.strictObject({
+  "perUser": zod.string().regex(createSubscriptionPlanBodyUsagePricingUnitPricesPerUserRegExp),
+  "perBranch": zod.string().regex(createSubscriptionPlanBodyUsagePricingUnitPricesPerBranchRegExp),
+  "perHundredParties": zod.string().regex(createSubscriptionPlanBodyUsagePricingUnitPricesPerHundredPartiesRegExp),
+  "perHundredDailyTransactions": zod.string().regex(createSubscriptionPlanBodyUsagePricingUnitPricesPerHundredDailyTransactionsRegExp),
+  "perHundredStorageMb": zod.string().regex(createSubscriptionPlanBodyUsagePricingUnitPricesPerHundredStorageMbRegExp)
+}).describe('Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.')
+}).optional(),
   "isPublic": zod.boolean().optional().describe('Listed on the website and open for signup when active and commercially valid.'),
   "maxParties": zod.int().min(createSubscriptionPlanBodyMaxPartiesMin).max(createSubscriptionPlanBodyMaxPartiesMax).nullish().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
   "maxDailyTransactions": zod.int().min(createSubscriptionPlanBodyMaxDailyTransactionsMin).max(createSubscriptionPlanBodyMaxDailyTransactionsMax).nullish().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
@@ -850,6 +973,16 @@ export const CreateSubscriptionPlanBody = zod.strictObject({
 })
 
 export const createSubscriptionPlanResponseNormalPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+
+export const createSubscriptionPlanResponseUsagePricingBasePriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanResponseUsagePricingModulePricesItemPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanResponseUsagePricingModulePricesMax = 12;
+
+export const createSubscriptionPlanResponseUsagePricingUnitPricesPerUserRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanResponseUsagePricingUnitPricesPerBranchRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanResponseUsagePricingUnitPricesPerHundredPartiesRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanResponseUsagePricingUnitPricesPerHundredDailyTransactionsRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const createSubscriptionPlanResponseUsagePricingUnitPricesPerHundredStorageMbRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
 export const createSubscriptionPlanResponseMaxPartiesMin = 0;
 export const createSubscriptionPlanResponseMaxPartiesMax = 1000000;
 
@@ -877,6 +1010,22 @@ export const createSubscriptionPlanResponseTenantCountMin = 0;
 export const CreateSubscriptionPlanResponse = zod.strictObject({
   "normalPrice": zod.string().regex(createSubscriptionPlanResponseNormalPriceRegExp).nullable().describe('Optional crossed-out price; must exceed the selling price.'),
   "billingInterval": zod.enum(['MONTH', 'YEAR']),
+  "pricingModel": zod.enum(['FIXED', 'USAGE']).describe('FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n'),
+  "revision": zod.int().min(1).describe('Plan revision. Editing commercial terms publishes a new revision; tenants stay on the one they subscribed to.'),
+  "usagePricing": zod.strictObject({
+  "basePrice": zod.string().regex(createSubscriptionPlanResponseUsagePricingBasePriceRegExp),
+  "modulePrices": zod.array(zod.strictObject({
+  "module": zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n'),
+  "price": zod.string().regex(createSubscriptionPlanResponseUsagePricingModulePricesItemPriceRegExp)
+})).max(createSubscriptionPlanResponseUsagePricingModulePricesMax),
+  "unitPrices": zod.strictObject({
+  "perUser": zod.string().regex(createSubscriptionPlanResponseUsagePricingUnitPricesPerUserRegExp),
+  "perBranch": zod.string().regex(createSubscriptionPlanResponseUsagePricingUnitPricesPerBranchRegExp),
+  "perHundredParties": zod.string().regex(createSubscriptionPlanResponseUsagePricingUnitPricesPerHundredPartiesRegExp),
+  "perHundredDailyTransactions": zod.string().regex(createSubscriptionPlanResponseUsagePricingUnitPricesPerHundredDailyTransactionsRegExp),
+  "perHundredStorageMb": zod.string().regex(createSubscriptionPlanResponseUsagePricingUnitPricesPerHundredStorageMbRegExp)
+}).describe('Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.')
+}).optional(),
   "isPublic": zod.boolean().describe('Listed on the website and open for signup when active and commercially valid.'),
   "maxParties": zod.int().min(createSubscriptionPlanResponseMaxPartiesMin).max(createSubscriptionPlanResponseMaxPartiesMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
   "maxDailyTransactions": zod.int().min(createSubscriptionPlanResponseMaxDailyTransactionsMin).max(createSubscriptionPlanResponseMaxDailyTransactionsMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
@@ -901,16 +1050,27 @@ export const CreateSubscriptionPlanResponse = zod.strictObject({
 })
 
 /**
- * Changes apply to every subscribed tenant on their members' next request. Lowering a limit
- * below a subscribed tenant's current count is refused (422 PLAN_LIMIT_EXCEEDED). An INACTIVE
- * plan keeps its tenants but cannot be chosen for approvals or plan changes.
- * @summary Change a plan's name, limits, modules or status
+ * Plans are versioned. Changing price, limits, modules or other commercial terms retires the
+ * current revision and returns a new one (new id, same code); tenants and pending applications
+ * stay on the revision they chose until an administrator moves them. Editing a retired revision
+ * is refused (409 PLAN_SUPERSEDED). Listing, default and status changes apply in place. An
+ * INACTIVE plan keeps its tenants but cannot be chosen for approvals or plan changes.
+ * @summary Change a plan's terms, listing or status
  */
 export const UpdateSubscriptionPlanParams = zod.strictObject({
   "id": zod.uuid()
 })
 
 export const updateSubscriptionPlanBodyNormalPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanBodyUsagePricingBasePriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanBodyUsagePricingModulePricesItemPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanBodyUsagePricingModulePricesMax = 12;
+
+export const updateSubscriptionPlanBodyUsagePricingUnitPricesPerUserRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanBodyUsagePricingUnitPricesPerBranchRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanBodyUsagePricingUnitPricesPerHundredPartiesRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanBodyUsagePricingUnitPricesPerHundredDailyTransactionsRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanBodyUsagePricingUnitPricesPerHundredStorageMbRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
 export const updateSubscriptionPlanBodyMaxPartiesMin = 0;
 export const updateSubscriptionPlanBodyMaxPartiesMax = 1000000;
 
@@ -942,6 +1102,21 @@ export const updateSubscriptionPlanBodyPaymentInstructionsMax = 1000;
 export const UpdateSubscriptionPlanBody = zod.strictObject({
   "normalPrice": zod.string().regex(updateSubscriptionPlanBodyNormalPriceRegExp).nullish().describe('Optional crossed-out price; must exceed the selling price.'),
   "billingInterval": zod.enum(['MONTH', 'YEAR']).optional(),
+  "pricingModel": zod.enum(['FIXED', 'USAGE']).optional().describe('FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n'),
+  "usagePricing": zod.strictObject({
+  "basePrice": zod.string().regex(updateSubscriptionPlanBodyUsagePricingBasePriceRegExp),
+  "modulePrices": zod.array(zod.strictObject({
+  "module": zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n'),
+  "price": zod.string().regex(updateSubscriptionPlanBodyUsagePricingModulePricesItemPriceRegExp)
+})).max(updateSubscriptionPlanBodyUsagePricingModulePricesMax),
+  "unitPrices": zod.strictObject({
+  "perUser": zod.string().regex(updateSubscriptionPlanBodyUsagePricingUnitPricesPerUserRegExp),
+  "perBranch": zod.string().regex(updateSubscriptionPlanBodyUsagePricingUnitPricesPerBranchRegExp),
+  "perHundredParties": zod.string().regex(updateSubscriptionPlanBodyUsagePricingUnitPricesPerHundredPartiesRegExp),
+  "perHundredDailyTransactions": zod.string().regex(updateSubscriptionPlanBodyUsagePricingUnitPricesPerHundredDailyTransactionsRegExp),
+  "perHundredStorageMb": zod.string().regex(updateSubscriptionPlanBodyUsagePricingUnitPricesPerHundredStorageMbRegExp)
+}).describe('Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.')
+}).optional(),
   "isPublic": zod.boolean().optional().describe('Listed on the website and open for signup when active and commercially valid.'),
   "maxParties": zod.int().min(updateSubscriptionPlanBodyMaxPartiesMin).max(updateSubscriptionPlanBodyMaxPartiesMax).nullish().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
   "maxDailyTransactions": zod.int().min(updateSubscriptionPlanBodyMaxDailyTransactionsMin).max(updateSubscriptionPlanBodyMaxDailyTransactionsMax).nullish().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
@@ -961,6 +1136,16 @@ export const UpdateSubscriptionPlanBody = zod.strictObject({
 })
 
 export const updateSubscriptionPlanResponseNormalPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+
+export const updateSubscriptionPlanResponseUsagePricingBasePriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanResponseUsagePricingModulePricesItemPriceRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanResponseUsagePricingModulePricesMax = 12;
+
+export const updateSubscriptionPlanResponseUsagePricingUnitPricesPerUserRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanResponseUsagePricingUnitPricesPerBranchRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanResponseUsagePricingUnitPricesPerHundredPartiesRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanResponseUsagePricingUnitPricesPerHundredDailyTransactionsRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
+export const updateSubscriptionPlanResponseUsagePricingUnitPricesPerHundredStorageMbRegExp = new RegExp('^([0-9]{1,12})(\\.[0-9]{1,2})?$');
 export const updateSubscriptionPlanResponseMaxPartiesMin = 0;
 export const updateSubscriptionPlanResponseMaxPartiesMax = 1000000;
 
@@ -988,6 +1173,22 @@ export const updateSubscriptionPlanResponseTenantCountMin = 0;
 export const UpdateSubscriptionPlanResponse = zod.strictObject({
   "normalPrice": zod.string().regex(updateSubscriptionPlanResponseNormalPriceRegExp).nullable().describe('Optional crossed-out price; must exceed the selling price.'),
   "billingInterval": zod.enum(['MONTH', 'YEAR']),
+  "pricingModel": zod.enum(['FIXED', 'USAGE']).describe('FIXED plans carry one price plus fixed limits. USAGE plans carry per-item prices; the customer\nchooses modules and quantities at sign-up and the server prices that choice from these rates.\n'),
+  "revision": zod.int().min(1).describe('Plan revision. Editing commercial terms publishes a new revision; tenants stay on the one they subscribed to.'),
+  "usagePricing": zod.strictObject({
+  "basePrice": zod.string().regex(updateSubscriptionPlanResponseUsagePricingBasePriceRegExp),
+  "modulePrices": zod.array(zod.strictObject({
+  "module": zod.enum(['catalog', 'tax', 'parties', 'inventory', 'purchasing', 'sales', 'pos', 'treasury', 'hr', 'payroll', 'commissions', 'reports']).describe('Optional ERP module a subscription plan can enable. Organization, users, roles, audit and\naccounting are always available and are not listed.\n'),
+  "price": zod.string().regex(updateSubscriptionPlanResponseUsagePricingModulePricesItemPriceRegExp)
+})).max(updateSubscriptionPlanResponseUsagePricingModulePricesMax),
+  "unitPrices": zod.strictObject({
+  "perUser": zod.string().regex(updateSubscriptionPlanResponseUsagePricingUnitPricesPerUserRegExp),
+  "perBranch": zod.string().regex(updateSubscriptionPlanResponseUsagePricingUnitPricesPerBranchRegExp),
+  "perHundredParties": zod.string().regex(updateSubscriptionPlanResponseUsagePricingUnitPricesPerHundredPartiesRegExp),
+  "perHundredDailyTransactions": zod.string().regex(updateSubscriptionPlanResponseUsagePricingUnitPricesPerHundredDailyTransactionsRegExp),
+  "perHundredStorageMb": zod.string().regex(updateSubscriptionPlanResponseUsagePricingUnitPricesPerHundredStorageMbRegExp)
+}).describe('Price per staff user, per branch, and per 100 parties, daily transactions and MB of storage.')
+}).optional(),
   "isPublic": zod.boolean().describe('Listed on the website and open for signup when active and commercially valid.'),
   "maxParties": zod.int().min(updateSubscriptionPlanResponseMaxPartiesMin).max(updateSubscriptionPlanResponseMaxPartiesMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
   "maxDailyTransactions": zod.int().min(updateSubscriptionPlanResponseMaxDailyTransactionsMin).max(updateSubscriptionPlanResponseMaxDailyTransactionsMax).nullable().describe('Null is unlimited; zero prevents new usage. Parties counts unique records excluding the system walk-in customer. Storage counts retained images and branding in MiB. Daily transactions count committed audited business mutations once per atomic operation, on the organization local date.'),
@@ -1009,5 +1210,350 @@ export const UpdateSubscriptionPlanResponse = zod.strictObject({
   "createdAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
   "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})
+
+/**
+ * @summary Platform-wide counts for the operator dashboard
+ */
+export const getPlatformOverviewResponseTenantsTotalMin = 0;
+
+export const getPlatformOverviewResponseTenantsActiveMin = 0;
+
+export const getPlatformOverviewResponseTenantsSuspendedMin = 0;
+
+export const getPlatformOverviewResponseNewTenantsLast30DaysMin = 0;
+
+export const getPlatformOverviewResponsePendingApplicationsMin = 0;
+
+export const getPlatformOverviewResponseTrialsEndingSoonMin = 0;
+
+export const getPlatformOverviewResponseActiveUsersMin = 0;
+
+export const getPlatformOverviewResponseActiveBranchesMin = 0;
+
+export const getPlatformOverviewResponseByPlanItemTenantsMin = 0;
+
+
+
+export const GetPlatformOverviewResponse = zod.strictObject({
+  "generatedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "tenants": zod.strictObject({
+  "total": zod.int().min(getPlatformOverviewResponseTenantsTotalMin),
+  "active": zod.int().min(getPlatformOverviewResponseTenantsActiveMin),
+  "suspended": zod.int().min(getPlatformOverviewResponseTenantsSuspendedMin)
+}),
+  "newTenantsLast30Days": zod.int().min(getPlatformOverviewResponseNewTenantsLast30DaysMin),
+  "pendingApplications": zod.int().min(getPlatformOverviewResponsePendingApplicationsMin),
+  "trialsEndingSoon": zod.int().min(getPlatformOverviewResponseTrialsEndingSoonMin).describe('Active tenants whose trial ends within the next 7 days.'),
+  "activeUsers": zod.int().min(getPlatformOverviewResponseActiveUsersMin).describe('Distinct users with an active membership in a non-suspended tenant.'),
+  "activeBranches": zod.int().min(getPlatformOverviewResponseActiveBranchesMin),
+  "byPlan": zod.array(zod.strictObject({
+  "planId": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "code": zod.string(),
+  "name": zod.string(),
+  "tenants": zod.int().min(getPlatformOverviewResponseByPlanItemTenantsMin)
+}))
+})
+
+/**
+ * @summary Per-tenant usage against plan limits
+ */
+export const listTenantUsageQueryPageDefault = 1;
+export const listTenantUsageQueryPageMax = 100000;
+
+export const listTenantUsageQueryPageSizeDefault = 25;
+export const listTenantUsageQueryPageSizeMax = 200;
+
+export const listTenantUsageQueryQMax = 100;
+
+
+
+export const ListTenantUsageQueryParams = zod.strictObject({
+  "page": zod.coerce.number().int().min(1).max(listTenantUsageQueryPageMax).default(listTenantUsageQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(listTenantUsageQueryPageSizeMax).default(listTenantUsageQueryPageSizeDefault),
+  "q": zod.string().min(1).max(listTenantUsageQueryQMax).optional().describe('Matches code or name, ignoring case.')
+})
+
+export const listTenantUsageResponseItemsItemUsersUsedMin = 0;
+
+export const listTenantUsageResponseItemsItemUsersLimitMin = 0;
+
+export const listTenantUsageResponseItemsItemBranchesUsedMin = 0;
+
+export const listTenantUsageResponseItemsItemBranchesLimitMin = 0;
+
+export const listTenantUsageResponseItemsItemPartiesUsedMin = 0;
+
+export const listTenantUsageResponseItemsItemPartiesLimitMin = 0;
+
+export const listTenantUsageResponseItemsItemStorageMbUsedMin = 0;
+
+export const listTenantUsageResponseItemsItemStorageMbLimitMin = 0;
+
+export const listTenantUsageResponseItemsItemDailyTransactionsUsedMin = 0;
+
+export const listTenantUsageResponseItemsItemDailyTransactionsLimitMin = 0;
+
+
+
+export const listTenantUsageResponseTotalMin = 0;
+
+
+
+export const ListTenantUsageResponse = zod.strictObject({
+  "items": zod.array(zod.strictObject({
+  "tenantId": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "code": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED']),
+  "plan": zod.strictObject({
+  "id": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "code": zod.string(),
+  "name": zod.string()
+}),
+  "users": zod.strictObject({
+  "used": zod.int().min(listTenantUsageResponseItemsItemUsersUsedMin),
+  "limit": zod.int().min(listTenantUsageResponseItemsItemUsersLimitMin).nullable().describe('Plan limit; null means unlimited.')
+}),
+  "branches": zod.strictObject({
+  "used": zod.int().min(listTenantUsageResponseItemsItemBranchesUsedMin),
+  "limit": zod.int().min(listTenantUsageResponseItemsItemBranchesLimitMin).nullable().describe('Plan limit; null means unlimited.')
+}),
+  "parties": zod.strictObject({
+  "used": zod.int().min(listTenantUsageResponseItemsItemPartiesUsedMin),
+  "limit": zod.int().min(listTenantUsageResponseItemsItemPartiesLimitMin).nullable().describe('Plan limit; null means unlimited.')
+}),
+  "storageMb": zod.strictObject({
+  "used": zod.int().min(listTenantUsageResponseItemsItemStorageMbUsedMin),
+  "limit": zod.int().min(listTenantUsageResponseItemsItemStorageMbLimitMin).nullable().describe('Plan limit; null means unlimited.')
+}),
+  "dailyTransactions": zod.strictObject({
+  "used": zod.int().min(listTenantUsageResponseItemsItemDailyTransactionsUsedMin),
+  "limit": zod.int().min(listTenantUsageResponseItemsItemDailyTransactionsLimitMin).nullable().describe('Plan limit; null means unlimited.')
+}),
+  "attention": zod.enum(['OK', 'NEAR_LIMIT', 'OVER_LIMIT']).describe('NEAR_LIMIT at 80% or more of any plan limit; OVER_LIMIT above a limit.')
+})),
+  "page": zod.int().min(1),
+  "pageSize": zod.int().min(1),
+  "total": zod.int().min(listTenantUsageResponseTotalMin)
+})
+
+/**
+ * @summary API process, database and outbox health
+ */
+export const getPlatformSystemHealthResponseUptimeSecondsMin = 0;
+
+export const getPlatformSystemHealthResponseDatabaseLatencyMsMin = 0;
+
+export const getPlatformSystemHealthResponseDatabaseAppliedMigrationsMin = 0;
+
+export const getPlatformSystemHealthResponseDatabaseSizeBytesMin = 0;
+
+export const getPlatformSystemHealthResponseOutboxPendingEventsMin = 0;
+
+
+
+export const GetPlatformSystemHealthResponse = zod.strictObject({
+  "status": zod.enum(['ok', 'degraded']),
+  "serverTime": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "startedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "uptimeSeconds": zod.int().min(getPlatformSystemHealthResponseUptimeSecondsMin),
+  "apiVersion": zod.string(),
+  "nodeVersion": zod.string(),
+  "environment": zod.string(),
+  "database": zod.strictObject({
+  "status": zod.enum(['up', 'down']),
+  "latencyMs": zod.int().min(getPlatformSystemHealthResponseDatabaseLatencyMsMin).nullable(),
+  "appliedMigrations": zod.int().min(getPlatformSystemHealthResponseDatabaseAppliedMigrationsMin).nullable(),
+  "sizeBytes": zod.int().min(getPlatformSystemHealthResponseDatabaseSizeBytesMin).nullable()
+}),
+  "outbox": zod.strictObject({
+  "pendingEvents": zod.int().min(getPlatformSystemHealthResponseOutboxPendingEventsMin).nullable(),
+  "oldestPendingAt": zod.union([zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),zod.null()])
+})
+})
+
+/**
+ * @summary Announcements, newest first
+ */
+export const listAnnouncementsQueryPageDefault = 1;
+export const listAnnouncementsQueryPageMax = 100000;
+
+export const listAnnouncementsQueryPageSizeDefault = 25;
+export const listAnnouncementsQueryPageSizeMax = 200;
+
+
+
+export const ListAnnouncementsQueryParams = zod.strictObject({
+  "page": zod.coerce.number().int().min(1).max(listAnnouncementsQueryPageMax).default(listAnnouncementsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(listAnnouncementsQueryPageSizeMax).default(listAnnouncementsQueryPageSizeDefault)
+})
+
+export const listAnnouncementsResponseItemsItemTitleMax = 120;
+
+export const listAnnouncementsResponseItemsItemMessageMax = 1000;
+
+
+
+
+export const listAnnouncementsResponseTotalMin = 0;
+
+
+
+export const ListAnnouncementsResponse = zod.strictObject({
+  "items": zod.array(zod.strictObject({
+  "id": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "title": zod.string().min(1).max(listAnnouncementsResponseItemsItemTitleMax),
+  "message": zod.string().min(1).max(listAnnouncementsResponseItemsItemMessageMax),
+  "severity": zod.enum(['INFO', 'WARNING', 'CRITICAL']),
+  "startsAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "endsAt": zod.union([zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),zod.null()]),
+  "active": zod.boolean(),
+  "status": zod.enum(['SCHEDULED', 'LIVE', 'EXPIRED', 'INACTIVE']).describe('Derived from the active flag and the display window at read time.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "updatedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})),
+  "page": zod.int().min(1),
+  "pageSize": zod.int().min(1),
+  "total": zod.int().min(listAnnouncementsResponseTotalMin)
+})
+
+/**
+ * Shown to signed-in users of all tenants between startsAt (default now) and endsAt. 422 INVALID_WINDOW when endsAt is not after startsAt.
+ * @summary Publish an announcement banner to every workspace
+ */
+export const createAnnouncementBodyTitleMax = 120;
+
+export const createAnnouncementBodyMessageMax = 1000;
+
+
+
+export const CreateAnnouncementBody = zod.strictObject({
+  "title": zod.string().min(1).max(createAnnouncementBodyTitleMax),
+  "message": zod.string().min(1).max(createAnnouncementBodyMessageMax),
+  "severity": zod.enum(['INFO', 'WARNING', 'CRITICAL']),
+  "startsAt": zod.iso.datetime({"offset":true}).optional().describe('UTC instant in ISO 8601 format.'),
+  "endsAt": zod.union([zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),zod.null()]).optional()
+})
+
+export const createAnnouncementResponseTitleMax = 120;
+
+export const createAnnouncementResponseMessageMax = 1000;
+
+
+
+
+export const CreateAnnouncementResponse = zod.strictObject({
+  "id": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "title": zod.string().min(1).max(createAnnouncementResponseTitleMax),
+  "message": zod.string().min(1).max(createAnnouncementResponseMessageMax),
+  "severity": zod.enum(['INFO', 'WARNING', 'CRITICAL']),
+  "startsAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "endsAt": zod.union([zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),zod.null()]),
+  "active": zod.boolean(),
+  "status": zod.enum(['SCHEDULED', 'LIVE', 'EXPIRED', 'INACTIVE']).describe('Derived from the active flag and the display window at read time.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "updatedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})
+
+/**
+ * @summary Edit, schedule, end or deactivate an announcement
+ */
+export const UpdateAnnouncementParams = zod.strictObject({
+  "id": zod.uuid()
+})
+
+export const updateAnnouncementBodyTitleMax = 120;
+
+export const updateAnnouncementBodyMessageMax = 1000;
+
+
+
+
+export const UpdateAnnouncementBody = zod.strictObject({
+  "title": zod.string().min(1).max(updateAnnouncementBodyTitleMax).optional(),
+  "message": zod.string().min(1).max(updateAnnouncementBodyMessageMax).optional(),
+  "severity": zod.enum(['INFO', 'WARNING', 'CRITICAL']).optional(),
+  "startsAt": zod.iso.datetime({"offset":true}).optional().describe('UTC instant in ISO 8601 format.'),
+  "endsAt": zod.union([zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),zod.null()]).optional(),
+  "active": zod.boolean().optional(),
+  "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})
+
+export const updateAnnouncementResponseTitleMax = 120;
+
+export const updateAnnouncementResponseMessageMax = 1000;
+
+
+
+
+export const UpdateAnnouncementResponse = zod.strictObject({
+  "id": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "title": zod.string().min(1).max(updateAnnouncementResponseTitleMax),
+  "message": zod.string().min(1).max(updateAnnouncementResponseMessageMax),
+  "severity": zod.enum(['INFO', 'WARNING', 'CRITICAL']),
+  "startsAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "endsAt": zod.union([zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),zod.null()]),
+  "active": zod.boolean(),
+  "status": zod.enum(['SCHEDULED', 'LIVE', 'EXPIRED', 'INACTIVE']).describe('Derived from the active flag and the display window at read time.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "updatedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})
+
+/**
+ * @summary Global platform settings
+ */
+export const getPlatformSettingsResponseSupportEmailMax = 254;
+
+
+
+
+export const GetPlatformSettingsResponse = zod.strictObject({
+  "signupsEnabled": zod.boolean().describe('When false, public workspace sign-up is closed (403 SIGNUPS_DISABLED).'),
+  "supportEmail": zod.string().max(getPlatformSettingsResponseSupportEmailMax).nullable().describe('Shown to visitors when sign-up is closed.'),
+  "updatedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})
+
+/**
+ * 409 STALE_VERSION when the settings changed since they were read. 422 INVALID_SUPPORT_EMAIL.
+ * @summary Change global platform settings
+ */
+export const updatePlatformSettingsBodySupportEmailMax = 254;
+
+
+
+
+export const UpdatePlatformSettingsBody = zod.strictObject({
+  "signupsEnabled": zod.boolean(),
+  "supportEmail": zod.string().max(updatePlatformSettingsBodySupportEmailMax).nullable(),
+  "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})
+
+export const updatePlatformSettingsResponseSupportEmailMax = 254;
+
+
+
+
+export const UpdatePlatformSettingsResponse = zod.strictObject({
+  "signupsEnabled": zod.boolean().describe('When false, public workspace sign-up is closed (403 SIGNUPS_DISABLED).'),
+  "supportEmail": zod.string().max(updatePlatformSettingsResponseSupportEmailMax).nullable().describe('Shown to visitors when sign-up is closed.'),
+  "updatedAt": zod.iso.datetime({"offset":true}).describe('UTC instant in ISO 8601 format.'),
+  "version": zod.int().min(1).describe('Optimistic concurrency version. Send the version you read; a stale version returns 409 STALE_VERSION.')
+})
+
+/**
+ * @summary Announcements currently shown to every signed-in user
+ */
+export const ListActiveAnnouncementsResponse = zod.strictObject({
+  "items": zod.array(zod.strictObject({
+  "id": zod.uuid().describe('Opaque identifier (UUID v7 where generated by the server).'),
+  "title": zod.string(),
+  "message": zod.string(),
+  "severity": zod.enum(['INFO', 'WARNING', 'CRITICAL'])
+}))
 })
 

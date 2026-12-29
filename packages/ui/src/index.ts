@@ -6,6 +6,11 @@ export { cn } from './lib/cn.ts';
 export { Button, buttonVariants, type ButtonProps } from './primitives/button.tsx';
 export { SelectMenu } from './primitives/select-menu.tsx';
 export {
+  ActionMenu,
+  type ActionMenuItem,
+  type ActionMenuProps,
+} from './primitives/action-menu.tsx';
+export {
   SEARCHABLE_THRESHOLD,
   SearchableSelect,
   type SearchableOption,

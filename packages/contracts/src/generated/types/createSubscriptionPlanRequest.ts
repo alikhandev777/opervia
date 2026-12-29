@@ -17,7 +17,9 @@ import type { Code } from './code.ts';
 import type { CreateSubscriptionPlanRequestBillingInterval } from './createSubscriptionPlanRequestBillingInterval.ts';
 import type { PlanLimit } from './planLimit.ts';
 import type { PlanModule } from './planModule.ts';
+import type { PlanPricingModel } from './planPricingModel.ts';
 import type { PlanQuota } from './planQuota.ts';
+import type { UsagePricing } from './usagePricing.ts';
 
 export interface CreateSubscriptionPlanRequest {
   /**
@@ -27,6 +29,8 @@ export interface CreateSubscriptionPlanRequest {
      */
   normalPrice?: string | null;
   billingInterval?: CreateSubscriptionPlanRequestBillingInterval;
+  pricingModel?: PlanPricingModel;
+  usagePricing?: UsagePricing;
   /** Listed on the website and open for signup when active and commercially valid. */
   isPublic?: boolean;
   maxParties?: PlanQuota | null;

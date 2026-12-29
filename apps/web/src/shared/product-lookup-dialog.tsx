@@ -24,7 +24,11 @@ export type LookupPick = { entry: ProductLookupEntry; unitId: string | null };
 
 // Loaded once per organization/branch-scoped QueryClient and reused for every open. Product,
 // price and barcode changes invalidate '/products', which refetches it once in the background.
-const indexCache = { staleTime: 15 * 60_000, gcTime: Infinity, refetchOnWindowFocus: false } as const;
+const indexCache = {
+  staleTime: 15 * 60_000,
+  gcTime: Infinity,
+  refetchOnWindowFocus: false,
+} as const;
 const unitsCache = { staleTime: 10 * 60_000, gcTime: 30 * 60_000 };
 
 /** Loads the lookup index right after sign-in so the first F1/F6 opens instantly. */
@@ -32,7 +36,8 @@ export function usePrefetchProductLookupIndex() {
   const canRead = useCan('catalog.read');
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (canRead) void queryClient.prefetchQuery(getGetProductLookupIndexQueryOptions({ query: indexCache }));
+    if (canRead)
+      void queryClient.prefetchQuery(getGetProductLookupIndexQueryOptions({ query: indexCache }));
   }, [canRead, queryClient]);
 }
 
@@ -584,28 +589,31 @@ export function ProductLookupDialog({
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
           {showUnit ? (
-          <label className="flex items-center gap-2">
-            Sale unit{' '}
-            <NativeSelect
-              aria-label="Lookup sale unit"
-              className="max-w-40"
-              disabled={loading || priceInvalid || !selectedRow}
-              value={selectedUnit}
-              onChange={(e) => {
-                if (selectedRow)
-                  setUnitChoice({ variantId: selectedRow.entry.variantId, unitId: e.target.value });
-              }}
-            >
-              <option value="">Barcode / default</option>
-              {units.data?.items
-                .filter((u) => allowedUnits.has(u.id))
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code}
-                  </option>
-                ))}
-            </NativeSelect>
-          </label>
+            <label className="flex items-center gap-2">
+              Sale unit{' '}
+              <NativeSelect
+                aria-label="Lookup sale unit"
+                className="max-w-40"
+                disabled={loading || priceInvalid || !selectedRow}
+                value={selectedUnit}
+                onChange={(e) => {
+                  if (selectedRow)
+                    setUnitChoice({
+                      variantId: selectedRow.entry.variantId,
+                      unitId: e.target.value,
+                    });
+                }}
+              >
+                <option value="">Barcode / default</option>
+                {units.data?.items
+                  .filter((u) => allowedUnits.has(u.id))
+                  .map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.code}
+                    </option>
+                  ))}
+              </NativeSelect>
+            </label>
           ) : (
             <span />
           )}

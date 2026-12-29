@@ -126,7 +126,7 @@ function DecisionDialog({ decision, onClose }: { decision: Decision; onClose: ()
                     <>
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         disabled={loadingProof}
                         onClick={() => void downloadProof()}
                       >
@@ -260,13 +260,13 @@ export function ApplicationsPage() {
       align: 'right',
       cell: (a) =>
         a.status === 'PENDING' ? (
-          <div className="flex justify-end gap-1">
+          <div className="flex flex-wrap justify-end gap-1.5">
             <Button size="sm" onClick={() => setDecision({ application: a, kind: 'approve' })}>
               Approve
             </Button>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => setDecision({ application: a, kind: 'reject' })}
             >
               Reject

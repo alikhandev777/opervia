@@ -1,5 +1,9 @@
 import {
   Activity,
+  Gauge,
+  HeartPulse,
+  Megaphone,
+  LayoutGrid,
   ArrowLeftRight,
   BadgePercent,
   Banknote,
@@ -79,6 +83,7 @@ const NAV: NavGroup[] = [
     section: 'Platform',
     icon: Server,
     items: [
+      { to: '/platform/overview', label: 'Overview', icon: LayoutGrid, platformOnly: true },
       { to: '/platform/tenants', label: 'Tenants', icon: Building2, platformOnly: true },
       {
         to: '/platform/applications',
@@ -87,6 +92,10 @@ const NAV: NavGroup[] = [
         platformOnly: true,
       },
       { to: '/platform/plans', label: 'Plans', icon: CreditCard, platformOnly: true },
+      { to: '/platform/usage', label: 'Usage and limits', icon: Gauge, platformOnly: true },
+      { to: '/platform/announcements', label: 'Announcements', icon: Megaphone, platformOnly: true },
+      { to: '/platform/health', label: 'System health', icon: HeartPulse, platformOnly: true },
+      { to: '/platform/settings', label: 'Platform settings', icon: Settings, platformOnly: true },
     ],
   },
   {
